@@ -49,6 +49,9 @@ class ProjectEngine {
   private latency = loadLatency()
   /** 最近排进去的拍头（每拍第一步、有声音）的排程时间，测量延迟用 */
   private beatClicks: number[] = []
+  /** 这次播放从音频时钟的哪一刻、项目的哪一秒开始（算"听到的位置"用） */
+  private startedAt = 0
+  private startedFrom = 0
 
   get playing(): boolean {
     return this.isPlaying
@@ -63,6 +66,8 @@ class ProjectEngine {
   get heardSeconds(): number {
     if (!this.isPlaying) return this.seconds
     const heardAt = Tone.getContext().rawContext.currentTime - this.latency
+    // 刚开始播放、第一声还没传到耳朵时，停在起点（Transport 对开始之前的时刻会给出上一次播放的旧位置）
+    if (heardAt < this.startedAt) return this.startedFrom
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
@@ -153,6 +158,9 @@ class ProjectEngine {
   async play(): Promise<void> {
     if (this.isPlaying) return
     this.isPlaying = true
+    // 等音频开启期间，播放线停在起点
+    this.startedAt = Infinity
+    this.startedFrom = this.seconds
     await Tone.start() // 浏览器要求在用户操作后才能开启音频
     if (!this.isPlaying) return // 等待期间又被暂停了
     this.ensureSynth()
@@ -160,6 +168,8 @@ class ProjectEngine {
     const startAt = Tone.now() + 0.05
     const from = this.seconds
     transport.start(startAt)
+    this.startedAt = startAt
+    this.startedFrom = from
     this.scheduledUntil = from
     this.beatClicks = []
     this.scheduleWindow(from, startAt)

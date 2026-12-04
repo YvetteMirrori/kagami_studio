@@ -132,3 +132,48 @@ select {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* 页面出错时显示的面板（代替白屏） */
+.crash {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-color: var(--danger);
+}
+
+.crash h2 {
+  margin: 0;
+  color: var(--danger);
+}
+
+.crash p {
+  margin: 0;
+}
+
+.crash-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.crash-actions button {
+  padding: 8px 14px;
+}
+
+.crash-actions .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.crash-details {
+  margin: 0;
+  max-height: 320px;
+  overflow: auto;
+  padding: 12px;
+  border-radius: 8px;
+  background: var(--control);
+  font-size: 12px;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
