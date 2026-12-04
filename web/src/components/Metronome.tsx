@@ -21,6 +21,28 @@ const SUBDIVISIONS = [
   { value: 4, label: '十六分' },
 ]
 
+/**
+ * 格子提示：
+ * - onbeat：听到哪一下，那一格就亮着，直到下一下
+ * - ahead：听到这一下时，下一格就亮着等着（预告）
+ */
+type CueMode = 'onbeat' | 'ahead'
+const CUE_KEY = 'kagami.cueMode'
+const CUE_MODES: { value: CueMode; label: string }[] = [
+  { value: 'onbeat', label: '踩在拍上' },
+  { value: 'ahead', label: '提前一拍' },
+]
+
+/** 测量延迟：跟着拍子敲几下，丢掉最开始的几下（还没跟上），取中位数 */
+const MEASURE_TAPS = 10
+const MEASURE_SKIP = 2
+const MAX_LATENCY_MS = 500
+
+const median = (xs: number[]) => {
+  const s = [...xs].sort((a, b) => a - b)
+  return s[Math.floor(s.length / 2)]
+}
+
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
 
 export default function Metronome({ model, onTempoChange, meter, onMeterChange }: Props) {
@@ -31,17 +53,50 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   // 拍号从外面被改掉（例如应用片段速度）时，按新拍号重建步进图案
   if (pattern.length !== meter.beatsPerBar * meter.subdivision) setPattern(defaultPattern(meter))
   const [volume, setVolume] = useState(-6)
-  const [currentStep, setCurrentStep] = useState(-1)
+  // 刚听到的是哪一格（-1 表示停止）
+  const [heard, setHeard] = useState(-1)
+  const [cueMode, setCueMode] = useState<CueMode>(() => (localStorage.getItem(CUE_KEY) === 'ahead' ? 'ahead' : 'onbeat'))
+  const [latencyMs, setLatencyMs] = useState(() => Math.round(engine.outputLatency * 1000))
+  // 正在测量延迟时，记录每次敲击比拍头晚了多少秒；null 表示没在测量
+  const [taps, setTaps] = useState<number[] | null>(null)
   // 正在编辑速度输入框时的草稿；null 表示没在编辑，直接显示项目速度
   const [tempoDraft, setTempoDraft] = useState<string | null>(null)
 
   const tapsRef = useRef<number[]>([])
 
-  useEffect(() => engine.onStep(setCurrentStep), [])
+  useEffect(() => engine.onStep(setHeard), [])
 
   useEffect(() => {
     engine.setClickVolume(volume)
   }, [volume])
+
+  useEffect(() => {
+    localStorage.setItem(CUE_KEY, cueMode)
+  }, [cueMode])
+
+  useEffect(() => {
+    engine.setOutputLatency(latencyMs / 1000)
+  }, [latencyMs])
+
+  const startMeasure = () => {
+    setTaps([])
+    if (!engine.playing) void engine.play()
+  }
+
+  /** 测量时每敲一下：算出比最近一个拍头晚了多少（这就是声音传到耳朵的延迟） */
+  const measureTap = (timeStamp: number) => {
+    const t = engine.contextTimeAt(timeStamp)
+    const click = engine.lastBeatClickBefore(t + 0.05)
+    if (click === null || t - click > MAX_LATENCY_MS / 1000) return
+    const next = [...(taps ?? []), t - click]
+    if (next.length < MEASURE_TAPS) {
+      setTaps(next)
+      return
+    }
+    const ms = Math.round(median(next.slice(MEASURE_SKIP)) * 1000)
+    setLatencyMs(Math.min(MAX_LATENCY_MS, Math.max(0, ms)))
+    setTaps(null)
+  }
 
   useEffect(() => {
     engine.setPattern(pattern)
@@ -80,8 +135,15 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
     }
   }
 
+  const steps = meter.beatsPerBar * meter.subdivision
+  const lit = heard < 0 ? -1 : cueMode === 'ahead' ? (heard + 1) % steps : heard
   const stepClass = (level: StepLevel, index: number) =>
-    ['step', `level-${level}`, index === currentStep ? 'current' : '', index % meter.subdivision === 0 ? 'beat-start' : '']
+    [
+      'step',
+      `level-${level}`,
+      index === lit ? 'current' : '',
+      index % meter.subdivision === 0 ? 'beat-start' : '',
+    ]
       .filter(Boolean)
       .join(' ')
 
@@ -167,11 +229,45 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
             ))}
           </select>
         </label>
+        <label title="踩在拍上：听到哪一下，那一格就亮着。提前一拍：听到这一下时，下一格就亮着等着，用来预告">
+          格子提示
+          <select value={cueMode} onChange={(e) => setCueMode(e.target.value as CueMode)}>
+            {CUE_MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label title="声音从电脑传到耳朵要一点时间（蓝牙耳机尤其明显）。格子和播放线会晚这么多再动，才能和听到的对上">
+          声音延迟
+          <input
+            type="range"
+            min={0}
+            max={MAX_LATENCY_MS}
+            step={5}
+            value={latencyMs}
+            onChange={(e) => setLatencyMs(Number(e.target.value))}
+          />
+          <span className="latency-value">{latencyMs} ms</span>
+        </label>
+        <button className="measure" onClick={() => (taps ? setTaps(null) : startMeasure())}>
+          {taps ? '取消测量' : '跟着敲测量'}
+        </button>
         <label>
           音量
           <input type="range" min={-40} max={0} step={1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
         </label>
       </div>
+
+      {taps && (
+        <button className="tap-pad" onPointerDown={(e) => measureTap(e.timeStamp)}>
+          <strong>听到拍子就在这里点一下</strong>
+          <span>
+            {taps.length} / {MEASURE_TAPS}（跟着重音和拍点，不用管格子）
+          </span>
+        </button>
+      )}
 
       <div className="sequencer" role="group" aria-label="步进音序器">
         {Array.from({ length: meter.beatsPerBar }, (_, beat) => (

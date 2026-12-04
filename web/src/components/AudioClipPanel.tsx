@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
 import { decodeAudioFile, formatClock, waveformBlob, type AudioClip } from '../audio/clip'
-import { engine, usePlayhead } from '../audio/engine'
+import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { activeMarkers, addMarker, isMoved, moveMarker, removeMarker, type FlexState } from '../audio/flex'
 import type { Meter } from '../audio/metronome'
 import type { BeatAnalysis } from '../audio/tempo'
@@ -29,6 +29,10 @@ interface Props {
 
 const MIN_ZOOM = 10
 const MAX_ZOOM = 400
+/** 翻页时播放线回到左边，离左边缘留多少像素 */
+const PAGE_MARGIN = 24
+const CATCH_KEY = 'kagami.catch'
+const CENTER_KEY = 'kagami.scrollInPlay'
 
 function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
@@ -96,6 +100,15 @@ export default function AudioClipPanel(props: Props) {
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const seconds = usePlayhead()
+  const playing = usePlaying()
+  // 跟随播放（像 Logic Pro 的 Catch）：catchOn 是按钮开关；播放中手动拖动 / 滚动波形会暂时脱离跟随（suspended），
+  // 下次开始播放、点击波形跳转或再点一下按钮就恢复
+  const [catchOn, setCatchOn] = useState(() => localStorage.getItem(CATCH_KEY) !== 'off')
+  const [centered, setCentered] = useState(() => localStorage.getItem(CENTER_KEY) === 'on')
+  const [suspended, setSuspended] = useState(false)
+  const following = catchOn && !suspended
+  // 区分"程序自己滚的"和"用户手动滚的"
+  const scrollRef = useRef({ lastSet: 0, ignoreUntil: 0, playing: false, ready: false })
   const duration = playBuffer?.duration ?? 0
 
   const srcDuration = clip?.buffer.duration ?? 0
@@ -139,7 +152,16 @@ export default function AudioClipPanel(props: Props) {
     const subs = [
       ws.on('load', () => setReady(false)),
       ws.on('ready', () => setReady(true)),
-      ws.on('interaction', (t) => engine.seek(t)),
+      ws.on('interaction', (t) => {
+        engine.seek(t)
+        setSuspended(false)
+      }),
+      // 播放中波形被滚动了、而且不是程序自己滚的 → 用户在手动看别处，暂时不跟随
+      ws.on('scroll', (_start, _end, left) => {
+        const st = scrollRef.current
+        if (!st.playing || !st.ready || performance.now() < st.ignoreUntil) return
+        if (Math.abs(left - st.lastSet) > 2) setSuspended(true)
+      }),
       ws.on('error', () => setError('这个文件无法显示波形，换一个格式试试（WAV / MP3 / M4A / FLAC / OGG）')),
       // Flex 标记：拖完松手时更新位置（超出范围会被限制回来）
       flexRegions.on('region-updated', (region) => {
@@ -188,14 +210,38 @@ export default function AudioClipPanel(props: Props) {
   }, [ready, clip, model, meter, duration, zoom])
 
   useEffect(() => {
-    if (ready) wsRef.current?.zoom(zoom)
+    if (!ready) return
+    scrollRef.current.ignoreUntil = performance.now() + 300 // 缩放会顺带改滚动位置，不算手动滚动
+    wsRef.current?.zoom(zoom)
   }, [ready, zoom])
+
+  useEffect(() => {
+    scrollRef.current.playing = playing
+    scrollRef.current.ready = ready
+  }, [playing, ready])
+
+  // 每次从停止变成播放，都重新跟随
+  useEffect(() => {
+    let was = engine.playing
+    return engine.onState(() => {
+      if (engine.playing && !was) setSuspended(false)
+      was = engine.playing
+    })
+  }, [])
+
+  useEffect(() => {
+    localStorage.setItem(CATCH_KEY, catchOn ? 'on' : 'off')
+    localStorage.setItem(CENTER_KEY, centered ? 'on' : 'off')
+  }, [catchOn, centered])
 
   useEffect(() => {
     engine.setClipVolume(clipVolume)
   }, [clipVolume])
 
-  // 播放头：跟着项目位置走，走出可见范围就自动滚动
+  // 播放头：跟着项目位置走。跟随打开时（规则同 Logic Pro）：
+  // - 默认翻页：播放线走到右边缘，整页翻过去，播放线回到左边
+  // - 居中滚动（Logic 的 Scroll in Play）：播放线走到中间后停在中间，波形往后滚
+  // - 暂停时只在播放线不在视野里（例如跳转了）才滚过去
   useEffect(() => {
     const ws = wsRef.current
     const head = playheadRef.current
@@ -205,8 +251,14 @@ export default function AudioClipPanel(props: Props) {
     const px = (seconds / duration) * ws.getWrapper().scrollWidth
     const scroll = ws.getScroll()
     const width = ws.getWidth()
-    if (seconds <= duration && (px < scroll || px > scroll + width - 20)) ws.setScroll(Math.max(0, px - width * 0.1))
-  }, [ready, clip, seconds, duration])
+    if (seconds > duration || !following) return
+    const scrollTo = (x: number) => {
+      ws.setScroll(Math.max(0, x))
+      scrollRef.current.lastSet = ws.getScroll()
+    }
+    if (playing && centered) scrollTo(px - width / 2)
+    else if (px < scroll || px > scroll + width - 20) scrollTo(playing ? px - PAGE_MARGIN : px - width * 0.1)
+  }, [ready, clip, seconds, duration, playing, following, centered])
 
   // 检测到的拍点：普通拍是淡色细线，小节首拍用主色。Flex 打开时隐藏，避免和 Flex 标记混在一起
   useEffect(() => {
@@ -336,6 +388,24 @@ export default function AudioClipPanel(props: Props) {
                 onChange={(e) => setZoom(Number(e.target.value))}
                 disabled={!ready}
               />
+            </label>
+            <button
+              className={`catch ${following ? 'is-on' : ''}`}
+              aria-pressed={following}
+              onClick={() => {
+                if (following) setCatchOn(false)
+                else {
+                  setCatchOn(true)
+                  setSuspended(false)
+                }
+              }}
+              title="播放时波形跟着播放线走。播放中手动拖动 / 滚动波形会暂时停止跟随，下次播放或点击波形时恢复"
+            >
+              跟随
+            </button>
+            <label className="center-toggle" title="打开：播放线走到中间后停在中间，波形往后滚。关闭：走到右边缘时整页翻过去">
+              <input type="checkbox" checked={centered} onChange={(e) => setCentered(e.target.checked)} />
+              居中滚动
             </label>
             <button onClick={() => fileInputRef.current?.click()} disabled={loading}>
               {loading ? '正在解码…' : '更换文件'}
