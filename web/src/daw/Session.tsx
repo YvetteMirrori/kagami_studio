@@ -24,6 +24,8 @@ const initialUi: UiState = {
   editorOpen: true,
   flexView: false,
   mascots: loadMascots(),
+  inspector: true,
+  globalTracks: true,
 }
 
 function loadMascots(): boolean {

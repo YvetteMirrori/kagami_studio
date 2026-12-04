@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { MIN_DB } from '../audio/mixer'
 import { useSession } from '../daw/sessionContext'
+import { isFollowing } from '../daw/follow'
+import { setFlexOn } from '../daw/ops'
 import type { Track } from '../daw/types'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 
@@ -98,7 +100,23 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
             onChange={(e) => patch({ volume: Number(e.target.value) }, `vol-${track.id}`)}
             onDoubleClick={() => patch({ volume: 0 })}
           />
-          {flexing && <span className={`flex-badge ${rendering ? 'busy' : ''}`} title={rendering ? 'Flex 渲染中…' : 'Flex 开'}>F</span>}
+          {ui.flexView && group ? (
+            <button
+              className={`flex-toggle ${group.flexOn ? 'on flex' : ''} ${rendering ? 'busy' : ''}`}
+              title={
+                group.flexOn
+                  ? `Flex 开${isFollowing(group) ? '，跟随速度' : ''}（点一下关掉；同一首歌的分轨一起）`
+                  : 'Flex 关：点一下打开。打开后这首歌跟随速度轨：改速度它就跟着变快变慢（音高不变）'
+              }
+              aria-pressed={group.flexOn}
+              aria-label={`Flex ${track.name}`}
+              onClick={() => setFlexOn(s, group, !group.flexOn)}
+            >
+              Flex
+            </button>
+          ) : (
+            flexing && <span className={`flex-badge ${rendering ? 'busy' : ''}`} title={rendering ? 'Flex 渲染中…' : 'Flex 开（⌘F 显示 Flex 按钮）'}>F</span>
+          )}
         </div>
       </div>
       {menu && <ContextMenu {...menu} onClose={() => setMenu(null)} />}

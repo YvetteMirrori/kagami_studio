@@ -58,10 +58,10 @@ export interface Group {
   flexOn: boolean
   flex: FlexState | null
   /**
-   * Flex 跟随项目速度：标记绑定到拍上（beats 里是每个标记对应的拍），改速度时音频跟着伸缩（变速不变调）。
-   * originBeat 是原始音频 0 秒对应的拍。
+   * Flex 和跟随（Logic 的 Flex & Follow）：音频按拍绑定到网格上的锚点（本地位置 pos ↔ 拍 beat），
+   * 改速度时音频跟着伸缩（变速不变调）。Flex 关着时不起作用。见 follow.ts
    */
-  follow: { originBeat: number; beats: Record<number, number> } | null
+  follow: { anchors: { pos: number; beat: number }[] } | null
   analysis: BeatAnalysis | null
 }
 
@@ -110,7 +110,8 @@ export interface RangeSelection {
 }
 
 export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'off'
-export type Tool = 'pointer' | 'scissors'
+/** 工具（同 Logic）：指针、选取框（按范围选）、剪刀、胶水（合并）、橡皮擦 */
+export type Tool = 'pointer' | 'marquee' | 'scissors' | 'glue' | 'eraser'
 
 /** 剪贴板：相对选区开头的片段 */
 export interface Clipboard {

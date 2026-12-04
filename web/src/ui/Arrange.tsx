@@ -15,6 +15,8 @@ import {
   duplicateSelection,
   insertBeat,
   moveBeat,
+  scaleTempoRange,
+  toTempoTrack,
   moveRegions,
   pasteAt,
   removeMeterAt,
@@ -22,11 +24,13 @@ import {
   splitAt,
   splitRange,
   splitRegionAt,
+  joinRegions,
   trimRegion,
 } from '../daw/ops'
 import { placement } from '../daw/regions'
 import { useSession, type Session } from '../daw/sessionContext'
-import { effectiveFlex } from '../daw/store'
+import { finalOf, isFollowing, localOf } from '../daw/follow'
+import type { TempoModel } from '../audio/tempoModel'
 import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
 import { alpha, useCanvas, useSize } from './canvas'
@@ -49,6 +53,7 @@ interface View {
 type Drag =
   | { kind: 'move'; ids: string[]; startBeat: number; startRow: number; delta: number; rows: number; copy: boolean; moved: boolean }
   | { kind: 'range'; startBeat: number; startRow: number }
+  | { kind: 'band'; startBeat: number; startRow: number; base: string[] }
   | { kind: 'trim'; id: string; side: 'left' | 'right'; key: string }
   | { kind: 'flex'; groupId: string; markerId: number; t0: number; o0: number; key: string }
 
@@ -162,6 +167,8 @@ export default function Arrange() {
         </div>
         <Ruler view={view} />
       </div>
+      {ui.globalTracks && (
+        <>
       <div className="arr-row global chord-row">
         <div className="arr-head global-head">和弦</div>
         <ChordLane view={view} />
@@ -177,6 +184,8 @@ export default function Arrange() {
         <div className="arr-head global-head">拍号</div>
         <SignatureLane view={view} />
       </div>
+        </>
+      )}
       <div className="tracks" onContextMenu={(e) => openMenu(e)}>
         {doc.tracks.map((t, i) => (
           <div className={`arr-row track-row ${ui.currentTrack === t.id ? 'current' : ''}`} key={t.id} style={{ height: ROW_H }}>
@@ -408,24 +417,37 @@ function ChordLane({ view }: { view: View }) {
 
 function TempoLane({ view }: { view: View }) {
   const s = useSession()
-  const { doc } = s
-  const drag = useRef<{ index: number; key: string } | { bpm: number; y: number; key: string } | null>(null)
-  const range = useMemo(() => {
-    if (doc.tempo.kind === 'fixed') return [doc.tempo.bpm - 10, doc.tempo.bpm + 10]
+  const { doc, ui } = s
+  const BEAT_ZONE = 12 // 最下面这么高是拍点区：拖拍点修正网格
+  type TempoDrag =
+    | { kind: 'beat'; index: number; key: string }
+    | { kind: 'tempo'; base: TempoModel; a: number; b: number; bpm0: number; y: number; key: string }
+  const drag = useRef<TempoDrag | null>(null)
+  const [seg, setSeg] = useState<{ a: number; b: number; bpm: number; x: number; lo: number; hi: number } | null>(null)
+  const autoRange = useMemo(() => {
+    if (doc.tempo.kind === 'fixed') return [doc.tempo.bpm - 20, doc.tempo.bpm + 20]
     const b = doc.tempo.beats
     const vals: number[] = []
     for (let i = 1; i < b.length; i++) vals.push((60 / (b[i] - b[i - 1])) * (4 / doc.beatUnit))
     vals.sort((x, y) => x - y)
     const lo = vals[Math.floor(vals.length * 0.02)] ?? 60
     const hi = vals[Math.floor(vals.length * 0.98)] ?? 180
-    return [lo - 6, hi + 6]
+    return [Math.min(lo - 8, (lo + hi) / 2 - 20), Math.max(hi + 8, (lo + hi) / 2 + 20)]
   }, [doc.tempo, doc.beatUnit])
+  // 拖动时纵轴范围不变，不然线会跟着跳
+  const range = seg ? [seg.lo, seg.hi] : autoRange
   const ref = useCanvas(
     (g, w, h) => {
       g.fillStyle = '#1d1e22'
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
-      const y = (bpm: number) => 4 + (1 - (bpm - range[0]) / (range[1] - range[0])) * (h - 14)
+      if (seg) {
+        const x0 = Math.max(0, view.x(timeOf(doc, seg.a)))
+        const x1 = Math.min(w, view.x(timeOf(doc, seg.b)))
+        g.fillStyle = 'rgba(105,210,155,0.12)'
+        g.fillRect(x0, 0, x1 - x0, h)
+      }
+      const y = (bpm: number) => 4 + (1 - (bpm - range[0]) / (range[1] - range[0])) * (h - BEAT_ZONE - 8)
       g.strokeStyle = '#69d29b'
       g.lineWidth = 1.5
       g.beginPath()
@@ -435,7 +457,7 @@ function TempoLane({ view }: { view: View }) {
         else g.lineTo(px, y(bpm))
       }
       g.stroke()
-      // 速度轨道：每一拍一个可以拖的小竖线（小节首拍高一点）
+      // 速度轨道：每一拍一个小竖线（小节首拍高一点），拖它修正网格
       if (doc.tempo.kind === 'track') {
         const pxPerBeat = (60 / averageOf(doc)) * view.zoom
         if (pxPerBeat > 5) {
@@ -444,21 +466,20 @@ function TempoLane({ view }: { view: View }) {
             if (x < -2 || x > w + 2) return
             const n = i - (doc.tempo.kind === 'track' ? doc.tempo.anchor : 0)
             const down = barAtBeat(doc.meters, n).inBar < 1e-6
-            g.fillStyle = down ? '#f2f3f5' : 'rgba(242,243,245,0.5)'
-            g.fillRect(Math.round(x) - 1, down ? h - 12 : h - 7, 2, down ? 12 : 7)
+            g.fillStyle = down ? '#f2f3f5' : 'rgba(242,243,245,0.45)'
+            g.fillRect(Math.round(x) - 1, down ? h - BEAT_ZONE : h - 6, 2, down ? BEAT_ZONE : 6)
           })
         }
       }
       g.font = '10px -apple-system, sans-serif'
       g.fillStyle = '#8d8f97'
       g.textBaseline = 'top'
-      g.fillText(`${Math.round(range[1] - 6)}`, 3, 2)
-      g.textBaseline = 'bottom'
-      g.fillText(`${Math.round(range[0] + 6)}`, 3, h - 1)
+      g.fillText(`${Math.round(range[1])}`, 3, 2)
     },
-    [view, doc.tempo, doc.meters, doc.beatUnit, range],
+    [view, doc.tempo, doc.meters, doc.beatUnit, range[0], range[1], seg],
   )
   const tAt = (e: React.MouseEvent) => view.t(e.clientX - e.currentTarget.getBoundingClientRect().left)
+  const inBeatZone = (e: React.MouseEvent) => e.clientY - e.currentTarget.getBoundingClientRect().top > e.currentTarget.clientHeight - BEAT_ZONE
   const nearestBeat = (t: number) => {
     if (doc.tempo.kind !== 'track') return -1
     let best = -1
@@ -476,37 +497,66 @@ function TempoLane({ view }: { view: View }) {
       className="lane tempo-lane"
       title={
         doc.tempo.kind === 'track'
-          ? '拖动拍点（白色竖线）微调这一拍的位置；双击加一拍；按住 Option / Alt 点拍点删掉'
-          : '上下拖动改速度；要一拍一拍地调，先在「速度与拍子」里转成速度轨道'
+          ? '上下拖动改速度：默认改鼠标所在的小节，有选区时改选区，按住 Option / Alt 改整首。最下面的白色竖线是拍点：拖动修正网格（音频不动），双击加一拍，Option / Alt 点删掉'
+          : '上下拖动改整首的速度。要一段一段地改，双击转成速度轨道'
       }
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         const key = `tempo-${Date.now()}`
-        if (doc.tempo.kind === 'track') {
-          const i = nearestBeat(tAt(e))
+        const t = tAt(e)
+        if (doc.tempo.kind === 'track' && inBeatZone(e)) {
+          const i = nearestBeat(t)
           if (i < 0) return
-          if (e.altKey) {
-            deleteBeat(s, i)
-            return
-          }
-          drag.current = { index: i, key }
-        } else {
-          drag.current = { bpm: doc.tempo.bpm, y: e.clientY, key }
+          if (e.altKey) deleteBeat(s, i)
+          else drag.current = { kind: 'beat', index: i, key }
+          return
         }
+        // 改哪一段：Option 整首；选区里就是选区；否则鼠标所在的小节
+        const beat = beatOf(doc, t)
+        let a = -1e9
+        let b = 1e9
+        if (doc.tempo.kind === 'track' && !e.altKey) {
+          if (ui.range && beat >= ui.range.start && beat < ui.range.end) {
+            a = ui.range.start
+            b = ui.range.end
+          } else {
+            const bar = barAtBeat(doc.meters, beat).bar
+            a = barStart(doc.meters, bar)
+            b = barStart(doc.meters, bar + 1)
+          }
+        }
+        const bpm0 = tempoAtTime(doc, t)
+        drag.current = { kind: 'tempo', base: doc.tempo, a, b, bpm0, y: e.clientY, key }
+        setSeg({ a, b, bpm: bpm0, x: e.clientX - e.currentTarget.getBoundingClientRect().left, lo: autoRange[0], hi: autoRange[1] })
       }}
       onPointerMove={(e) => {
         const d = drag.current
         if (!d) return
-        if ('index' in d) moveBeat(s, d.index, tAt(e), d.key)
-        else if (doc.tempo.kind === 'fixed') {
-          const bpm = Math.min(300, Math.max(20, Math.round((d.bpm + (d.y - e.clientY) * 0.25) * 10) / 10))
-          s.dispatch({ type: 'tempo', tempo: { ...doc.tempo, bpm }, coalesce: d.key })
+        if (d.kind === 'beat') {
+          moveBeat(s, d.index, tAt(e), d.key)
+          return
         }
+        const bpm = Math.min(300, Math.max(20, d.bpm0 + (d.y - e.clientY) * 0.2))
+        scaleTempoRange(s, d.base, d.a, d.b, bpm / d.bpm0, d.key)
+        setSeg((x) => (x ? { ...x, bpm } : x))
       }}
-      onPointerUp={() => (drag.current = null)}
-      onDoubleClick={(e) => doc.tempo.kind === 'track' && insertBeat(s, tAt(e))}
+      onPointerUp={() => {
+        drag.current = null
+        setSeg(null)
+      }}
+      onDoubleClick={(e) => {
+        if (doc.tempo.kind === 'fixed') {
+          toTempoTrack(s)
+          s.setStatus({ text: '已转成速度轨道：现在可以一小节一小节地拖速度了' })
+        } else if (inBeatZone(e)) insertBeat(s, tAt(e))
+      }}
     >
       <canvas ref={ref} />
+      {seg && (
+        <span className="tempo-readout mono" style={{ left: seg.x + 8 }}>
+          {seg.bpm.toFixed(1)} BPM{seg.a < -1e8 ? '（整首）' : ''}
+        </span>
+      )}
     </div>
   )
 }
@@ -587,6 +637,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
 
   // 别的轨拖过来的片段也要画（移动预览是按片段 id 记在全局的）
   const movePreview = useMovePreview()
+  const band = useBand()
 
 
   const ref = useCanvas(
@@ -631,6 +682,11 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         g.textBaseline = 'middle'
         const src = doc.sources[r.sourceId]
         g.fillText(src?.stem ? track.name : (src?.name.replace(/\.[^.]+$/, '') ?? ''), Math.max(x0, 0) + 4, top + 7)
+        if (isFollowing(doc.groups[src?.groupId ?? '']) && x1 - x0 > 90) {
+          g.textAlign = 'right'
+          g.fillText('Flex · 跟随速度', Math.min(x1, w) - 5, top + 7)
+          g.textAlign = 'left'
+        }
         // 波形
         const audio = s.flexedBuffer(r.sourceId) ?? s.buffers.get(r.sourceId)
         const env = audio ? envelopeOf(audio) : { peaks: new Float32Array(2), duration: 1 }
@@ -659,12 +715,10 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         // Flex 标记
         const group = doc.groups[src?.groupId ?? '']
         if (ui.flexView && group?.flexOn && group.flex) {
-          const f = effectiveFlex(doc, group)!
-          for (const m of activeMarkers(f)) {
+          const pts = s.pointsOf(group.id)
+          for (const m of activeMarkers(group.flex)) {
             if (m.src < r.srcStart || m.src > r.srcEnd) continue
-            const pts = s.pointsOf(group.id)
-            const dst = pts ? m.dst : m.src
-            const x = view.x(p.t0 + dst - p.o0)
+            const x = view.x(p.t0 + (pts ? finalOf(doc, group, m.dst) : m.src) - p.o0)
             const moved = Math.abs(m.dst - m.src) > 1e-4
             g.fillStyle = moved ? '#f39a3c' : 'rgba(243,154,60,0.55)'
             g.fillRect(Math.round(x), top + 13, moved ? 2 : 1, hh - 13)
@@ -676,6 +730,17 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
       for (const r of track.regions) {
         const hidden = movePreview.ids.includes(r.id) && !movePreview.copy
         if (!hidden) drawRegion(r, false)
+      }
+      // 橡皮筋框选
+      if (band && row >= band.r0 && row <= band.r1) {
+        const xa = view.x(timeOf(doc, band.a))
+        const xb = view.x(timeOf(doc, band.b))
+        g.fillStyle = 'rgba(255,255,255,0.08)'
+        g.fillRect(xa, 0, xb - xa, h)
+        g.strokeStyle = 'rgba(255,255,255,0.6)'
+        g.setLineDash([3, 3])
+        g.strokeRect(xa + 0.5, 0.5, xb - xa - 1, h - 1)
+        g.setLineDash([])
       }
       // 拖动中的片段（可能来自别的轨）
       if (movePreview.ids.length) {
@@ -689,7 +754,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         }
       }
     },
-    [view, track, doc, s.ctx, ui.range, selected, ui.flexView, movePreview, s.buffers, s.pointsOf],
+    [view, track, doc, s.ctx, ui.range, selected, ui.flexView, movePreview, band, s.buffers, s.pointsOf],
   )
 
   const pos = (e: React.PointerEvent | React.MouseEvent) => {
@@ -709,11 +774,10 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
       const src = doc.sources[r.sourceId]
       const group = doc.groups[src?.groupId ?? '']
       if (ui.flexView && group?.flexOn && group.flex) {
-        const f = effectiveFlex(doc, group)!
         const pts = s.pointsOf(group.id)
-        for (const m of activeMarkers(f)) {
+        for (const m of activeMarkers(group.flex)) {
           if (m.src < r.srcStart || m.src > r.srcEnd) continue
-          const x = view.x(p.t0 + (pts ? m.dst : m.src) - p.o0)
+          const x = view.x(p.t0 + (pts ? finalOf(doc, group, m.dst) : m.src) - p.o0)
           if (Math.abs(x - px) <= 4) return { r, p, edge: null, marker: m.id, group }
         }
       }
@@ -724,6 +788,17 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
   }
 
   const [cursor, setCursor] = useState('default')
+  /** 胶水：点一个片段时，和它首尾相接的前后片段 */
+  const neighbours = (r: Region) => {
+    const p = placement(s.ctx, r)
+    return track.regions
+      .filter((x) => x.id !== r.id && x.sourceId === r.sourceId)
+      .filter((x) => {
+        const q = placement(s.ctx, x)
+        return Math.abs(q.b1 - p.b0) < 0.01 || Math.abs(p.b1 - q.b0) < 0.01
+      })
+      .map((x) => x.id)
+  }
 
   return (
     <div
@@ -739,10 +814,24 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           if (h) splitRegionAt(s, h.r.id, snapBeat(doc.meters, beat, ui.snap))
           return
         }
+        if (ui.tool === 'eraser') {
+          if (h) s.dispatch({ type: 'tracks', tracks: doc.tracks.map((t) => ({ ...t, regions: t.regions.filter((r) => r.id !== h.r.id) })) })
+          return
+        }
+        if (ui.tool === 'glue') {
+          if (h) joinRegions(s, [...new Set([...ui.selected, h.r.id, ...neighbours(h.r)])])
+          return
+        }
+        // 选取框工具，或按住 ⌘ 拖：按小节 / 拍选范围（Logic 的 Marquee）
+        if (ui.tool === 'marquee' || e.metaKey) {
+          setUi({ selected: [], range: null })
+          drag.current = { kind: 'range', startBeat: beat, startRow: row }
+          return
+        }
         if (h?.marker !== null && h?.marker !== undefined && h.group) {
           if (e.altKey) {
             const flex = removeMarker(h.group.flex!, h.marker)
-            s.dispatch({ type: 'group', id: h.group.id, patch: { flex, follow: null } })
+            s.dispatch({ type: 'group', id: h.group.id, patch: { flex } })
             return
           }
           drag.current = { kind: 'flex', groupId: h.group.id, markerId: h.marker, t0: h.p.t0, o0: h.p.o0, key: `flex-${Date.now()}` }
@@ -758,16 +847,21 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           drag.current = { kind: 'move', ids, startBeat: beat, startRow: row, delta: 0, rows: 0, copy: e.altKey, moved: false }
           return
         }
-        // 空白处：拖出选区
-        setUi({ selected: [], range: null })
-        drag.current = { kind: 'range', startBeat: beat, startRow: row }
+        // 空白处：橡皮筋框选片段（按住 Shift 加选）
+        const base = e.shiftKey ? ui.selected : []
+        setUi({ selected: base, range: null })
+        drag.current = { kind: 'band', startBeat: beat, startRow: row, base }
       }}
       onPointerMove={(e) => {
         const { px, beat, t } = pos(e)
         const d = drag.current
         if (!d) {
-          const h = ui.tool === 'pointer' ? hit(px) : null
-          setCursor(ui.tool === 'scissors' ? 'crosshair' : h?.marker != null ? 'ew-resize' : h?.edge ? 'col-resize' : h ? 'grab' : 'default')
+          if (ui.tool !== 'pointer') {
+            setCursor({ marquee: 'crosshair', scissors: 'crosshair', glue: 'copy', eraser: 'cell', pointer: 'default' }[ui.tool])
+            return
+          }
+          const h = hit(px)
+          setCursor(e.metaKey ? 'crosshair' : h?.marker != null ? 'ew-resize' : h?.edge ? 'col-resize' : h ? 'grab' : 'default')
           return
         }
         const rows = Math.round((e.clientY - e.currentTarget.getBoundingClientRect().top - ROW_H / 2) / ROW_H)
@@ -790,14 +884,27 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           const r0 = Math.max(0, Math.min(row, row + rows))
           const r1 = Math.min(doc.tracks.length - 1, Math.max(row, row + rows))
           setUi({ range: { start, end: Math.max(end, start + 0.25), trackIds: doc.tracks.slice(r0, r1 + 1).map((x) => x.id) } })
+        } else if (d.kind === 'band') {
+          const a = Math.min(d.startBeat, beat)
+          const b = Math.max(d.startBeat, beat)
+          const r0 = Math.max(0, Math.min(row, row + rows))
+          const r1 = Math.min(doc.tracks.length - 1, Math.max(row, row + rows))
+          setBand({ a, b, r0, r1 })
+          const hitIds = doc.tracks.slice(r0, r1 + 1).flatMap((t) =>
+            t.regions.filter((r) => {
+              const p = placement(s.ctx, r)
+              return p.b1 > a && p.b0 < b
+            }).map((r) => r.id),
+          )
+          setUi({ selected: [...new Set([...d.base, ...hitIds])] })
         } else if (d.kind === 'trim') {
           trimRegion(s, d.id, d.side, snapBeat(doc.meters, beat, ui.snap), d.key)
         } else if (d.kind === 'flex') {
           const g = doc.groups[d.groupId]
           if (!g?.flex) return
-          const dst = d.o0 + (t - d.t0)
-          const flex = moveMarker(effectiveFlex(doc, g) ?? g.flex, d.markerId, dst)
-          s.dispatch({ type: 'group', id: d.groupId, patch: { flex, follow: null }, coalesce: d.key })
+          // 拖到的时间线位置 → 本地位置（跟随速度时经过锚点换算）；跟随保持打开
+          const flex = moveMarker(g.flex, d.markerId, localOf(doc, g, d.o0 + (t - d.t0)))
+          s.dispatch({ type: 'group', id: d.groupId, patch: { flex }, coalesce: d.key })
         }
       }}
       onPointerUp={() => {
@@ -808,17 +915,23 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           if (d.moved && (Math.abs(d.delta) > 1e-6 || d.rows !== 0)) moveRegions(s, d.ids, d.delta, d.rows, d.copy)
         } else if (d?.kind === 'range') {
           if (ui.range && ui.range.end - ui.range.start <= 0.26) setUi({ range: null })
+        } else if (d?.kind === 'band') {
+          setBand(null)
         }
       }}
       onDoubleClick={(e) => {
         const { px, t } = pos(e)
         const h = hit(px)
-        if (!h || !ui.flexView || !h.group) return
+        if (!h || !h.group) return
+        // Logic：双击片段打开编辑器；Flex 视图里双击加标记
+        if (!ui.flexView) {
+          setUi({ editor: 'flex', editorOpen: true })
+          return
+        }
         const g = h.group
         const dur = doc.sources[g.fileSourceId]?.duration ?? 0
-        const base = effectiveFlex(doc, g) ?? g.flex ?? { markers: [], threshold: 0.2 }
-        const flex = addMarker(base, h.p.o0 + (t - h.p.t0), dur)
-        s.dispatch({ type: 'group', id: g.id, patch: { flex, flexOn: true, follow: null } })
+        const flex = addMarker(g.flex ?? { markers: [], threshold: 0.2 }, localOf(doc, g, h.p.o0 + (t - h.p.t0)), dur)
+        s.dispatch({ type: 'group', id: g.id, patch: { flex, flexOn: true } })
       }}
       onContextMenu={(e) => {
         e.stopPropagation()
@@ -848,6 +961,23 @@ function useMovePreview(): MovePreview {
     return () => void previewListeners.delete(setP)
   }, [])
   return p
+}
+
+/* —— 橡皮筋框：同样要跨轨显示 —— */
+type Band = { a: number; b: number; r0: number; r1: number } | null
+let globalBand: Band = null
+const bandListeners = new Set<(b: Band) => void>()
+function setBand(b: Band) {
+  globalBand = b
+  bandListeners.forEach((fn) => fn(b))
+}
+function useBand(): Band {
+  const [b, setB] = useState(globalBand)
+  useEffect(() => {
+    bandListeners.add(setB)
+    return () => void bandListeners.delete(setB)
+  }, [])
+  return b
 }
 
 function findRegion(doc: Session['doc'], id: string): Region | undefined {

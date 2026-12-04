@@ -53,9 +53,10 @@
 
 #### Flex
 
-- `group.flex`：`{ "threshold": 0.2, "markers": [{ "id": 0, "src": 1.23, "dst": 1.25, "strength": 0.8 }] }`。src 是标记在原始音频里的秒，dst 是 Flex 之后的秒；strength 是瞬变强度（手动加的是 Infinity，删掉的检测标记是 -1）。
-- `group.follow`：跟随项目速度时 `{ "originBeat": -0.7, "beats": { "标记 id": 拍 } }`：每个标记绑定到一拍上，dst 由当前项目速度算出（`timeOf(拍) - timeOf(originBeat)`），改速度时音频跟着伸缩。不跟随时是 null。
-- 播放片段时：先按组的 Flex 时间映射把 `[srcStart, srcEnd)` 换成渲染后音频里的位置，再放到时间线上 `start` 拍对应的时间。
+- `group.flexOn`：Flex 开关（Logic 轨道头上的 Flex）。关着时 flex 和 follow 都不起作用，播原始音频。
+- `group.flex`：瞬变标记（手动微调）`{ "threshold": 0.2, "markers": [{ "id": 0, "src": 1.23, "dst": 1.25, "strength": 0.8 }] }`。src 是标记在原始音频里的秒，dst 是挪过之后的「本地位置」；strength 是瞬变强度（手动加的是 Infinity，删掉的检测标记是 -1）。
+- `group.follow`：Flex 和跟随（跟随速度）`{ "anchors": [{ "pos": 0.52, "beat": -3 }, …] }`，把本地位置绑定到拍上（一般每拍一个）。最终位置 = `timeOf(这个位置插值出的拍) − timeOf(本地 0 秒插值出的拍)`，所以项目速度变了音频就跟着伸缩。不跟随时是 null。
+- 播放片段时：原始时间 →（瞬变标记）本地位置 →（跟随锚点）最终位置，用最终位置在渲染后的音频里取 `[srcStart, srcEnd)` 对应的一段，放到时间线上 `start` 拍对应的时间。
 
 JSON 不能表示无穷大，所以非有限数写成 `{"$num": "Infinity"}`。
 

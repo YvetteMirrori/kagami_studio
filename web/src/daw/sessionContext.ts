@@ -26,6 +26,10 @@ export interface UiState {
   flexView: boolean
   /** 编排区下面的 3D 小角色 */
   mascots: boolean
+  /** 检查器（I） */
+  inspector: boolean
+  /** 全局轨道：和弦、速度、拍号（G） */
+  globalTracks: boolean
 }
 
 export interface Session {

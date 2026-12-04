@@ -14,6 +14,7 @@ import {
   scaleTempo,
   setDownbeatAt,
   setMeterAt,
+  setBpm,
   setTempo,
   shiftGrid,
   toFixedTempo,
@@ -48,8 +49,7 @@ export default function TempoEditor() {
     const v = Number(bpmDraft)
     setBpmDraft(null)
     if (!Number.isFinite(v) || !bpmDraft.trim()) return
-    const bpm = clampBpm(v)
-    setTempo(s, doc.tempo.kind === 'fixed' ? { ...doc.tempo, bpm } : { kind: 'fixed', bpm, offset: doc.tempo.beats[doc.tempo.anchor] })
+    setBpm(s, clampBpm(v))
   }
 
   const playheadBar = Math.max(0, barAtBeat(doc.meters, beatOf(doc, engine.seconds)).bar)
@@ -162,9 +162,9 @@ export default function TempoEditor() {
         </div>
         <p className="hint">
           {isTrack
-            ? '速度轨上：拖白色竖线微调某一拍，双击加一拍，按住 Option / Alt 点拍点删掉。'
-            : '速度轨上上下拖动也能改速度。要逐拍调整（歌曲本身忽快忽慢），先转为速度轨道。'}
-          这些操作都能 ⌘Z 撤销；没开「跟随速度」的音频保持原位，只是网格变了。
+            ? '速度轨上上下拖动改速度（和 Logic 一样）：默认改鼠标所在的小节，有选区时改选区，按住 Option / Alt 改整首。最下面的白色竖线是拍点：拖动修正网格，双击加一拍，Option / Alt 点删掉。'
+            : '速度轨上上下拖动改整首的速度；双击速度轨转成速度轨道，就能一小节一小节地改。'}
+          打开了 Flex 的轨会跟着速度变快变慢；×2 / ÷2、挪网格、设小节首拍只是修正网格，音频不动。都能 ⌘Z 撤销。
         </p>
       </section>
 
@@ -187,7 +187,7 @@ export default function TempoEditor() {
           <select
             value={doc.beatUnit}
             aria-label="以几分音符为一拍"
-            onChange={(e) => setTempo(s, doc.tempo, undefined, Number(e.target.value))}
+            onChange={(e) => setTempo(s, doc.tempo, { beatUnit: Number(e.target.value), rebase: true })}
           >
             {[2, 4, 8, 16].map((n) => (
               <option key={n} value={n}>

@@ -2,10 +2,11 @@ import { useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { clampBpm } from '../audio/metronome'
 import { barAtBeat, beatOf, formatPosition, formatTime, tempoAtTime } from '../daw/grid'
-import { averageBpm, setTempo } from '../daw/ops'
+import { averageBpm, setBpm } from '../daw/ops'
 import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
 import { keyName } from './music'
+import { TOOLS } from './tools'
 
 const SNAPS: { value: Snap; label: string }[] = [
   { value: 'bar', label: '小节' },
@@ -34,11 +35,8 @@ export default function ControlBar() {
     setBpmDraft(null)
     if (!Number.isFinite(v) || bpmDraft.trim() === '') return
     const bpm = clampBpm(v)
-    if (doc.tempo.kind === 'fixed') setTempo(s, { ...doc.tempo, bpm })
-    else {
-      setTempo(s, { kind: 'fixed', bpm, offset: doc.tempo.beats[doc.tempo.anchor] })
-      s.setStatus({ text: `项目速度改成固定 ${bpm} BPM（原来跟随片段的速度轨道，可以撤销）` })
-    }
+    if (doc.tempo.kind === 'track') s.setStatus({ text: `项目速度改成固定 ${bpm} BPM（原来是速度轨道，可以撤销）` })
+    setBpm(s, bpm)
   }
 
   /** 敲击测速：最近几次敲击的平均间隔；超过 2 秒没敲重新计 */
@@ -49,9 +47,7 @@ export default function ControlBar() {
     taps.current = list.slice(-6)
     if (taps.current.length >= 2) {
       const l = taps.current
-      const bpm = clampBpm(Math.round(60000 / ((l[l.length - 1] - l[0]) / (l.length - 1))))
-      if (doc.tempo.kind === 'fixed') setTempo(s, { ...doc.tempo, bpm })
-      else setTempo(s, { kind: 'fixed', bpm, offset: doc.tempo.beats[doc.tempo.anchor] })
+      setBpm(s, clampBpm(Math.round(60000 / ((l[l.length - 1] - l[0]) / (l.length - 1)))), 'tap')
     }
   }
 
@@ -137,12 +133,18 @@ export default function ControlBar() {
       </div>
 
       <div className="cb-group" role="group" aria-label="工具">
-        <button className={ui.tool === 'pointer' ? 'on' : ''} title="指针（T 切换）：选择、拖动、拖边缘修剪" onClick={() => setUi({ tool: 'pointer' })}>
-          ↖
-        </button>
-        <button className={ui.tool === 'scissors' ? 'on' : ''} title="剪刀（T 切换）：点片段在那里切开" onClick={() => setUi({ tool: 'scissors' })}>
-          ✂
-        </button>
+        {TOOLS.map((t) => (
+          <button
+            key={t.id}
+            className={`tool-btn ${ui.tool === t.id ? 'on' : ''}`}
+            title={`${t.label}（T 打开工具菜单后按 ${t.key.toUpperCase()}）：${t.hint}`}
+            aria-label={t.label}
+            aria-pressed={ui.tool === t.id}
+            onClick={() => setUi({ tool: t.id })}
+          >
+            {t.icon}
+          </button>
+        ))}
         <label className="cb-label">
           吸附
           <select value={ui.snap} onChange={(e) => setUi({ snap: e.target.value as Snap })} aria-label="吸附">
@@ -155,10 +157,10 @@ export default function ControlBar() {
         </label>
         <button
           className={ui.flexView ? 'on flex' : ''}
-          title="在片段上显示 Flex 标记（拖动标记变速）"
+          title="显示 Flex（⌘F）：轨道头上出现 Flex 开关，片段上显示瞬变标记"
           onClick={() => setUi((u) => ({ flexView: !u.flexView }))}
         >
-          Flex
+          Flex ⌘F
         </button>
       </div>
 
@@ -178,7 +180,21 @@ export default function ControlBar() {
         <button title="放大（+）" onClick={() => setUi((u) => ({ zoom: Math.min(800, u.zoom * 1.25) }))}>
           +
         </button>
-        <button className={ui.editorOpen ? 'on' : ''} title="编辑器（X）" onClick={() => setUi((u) => ({ editorOpen: !u.editorOpen }))}>
+        <button className={ui.inspector ? 'on' : ''} title="检查器（I）" onClick={() => setUi((u) => ({ inspector: !u.inspector }))}>
+          检查器
+        </button>
+        <button
+          className={ui.editorOpen && ui.editor === 'mixer' ? 'on' : ''}
+          title="调音台（X）"
+          onClick={() => setUi((u) => (u.editorOpen && u.editor === 'mixer' ? { editorOpen: false } : { editorOpen: true, editor: 'mixer' }))}
+        >
+          调音台
+        </button>
+        <button
+          className={ui.editorOpen && ui.editor !== 'mixer' ? 'on' : ''}
+          title="编辑器（E）"
+          onClick={() => setUi((u) => (u.editorOpen && u.editor !== 'mixer' ? { editorOpen: false } : { editorOpen: true, editor: u.editor === 'mixer' ? 'flex' : u.editor }))}
+        >
           编辑器
         </button>
       </div>

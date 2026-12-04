@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 
 export type MenuItem =
-  | { label: string; shortcut?: string; disabled?: boolean; checked?: boolean; action: () => void; separator?: undefined }
+  | { label: string; shortcut?: string; disabled?: boolean; checked?: boolean; action: () => void; separator?: undefined; /** 菜单打开时按这个键直接选 */ key?: string }
   | { separator: true }
 
 /** 右键菜单 / 下拉菜单：点外面或按 Esc 关掉 */
@@ -23,20 +23,29 @@ export default function ContextMenu({ x, y, items, onClose }: { x: number; y: nu
       if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return
       onClose()
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') return onClose()
+      const it = items.find((x) => !x.separator && x.key && x.key === e.key.toLowerCase())
+      if (it && !it.separator && !it.disabled) {
+        e.preventDefault()
+        e.stopPropagation()
+        onClose()
+        it.action()
+      }
+    }
     // 等这次点击结束再监听，不然打开菜单的那一下会马上关掉它
     const timer = setTimeout(() => {
       window.addEventListener('pointerdown', close, true)
       window.addEventListener('blur', onClose)
     })
-    window.addEventListener('keydown', onKey)
+    window.addEventListener('keydown', onKey, true)
     return () => {
       clearTimeout(timer)
       window.removeEventListener('pointerdown', close, true)
       window.removeEventListener('blur', onClose)
-      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onKey, true)
     }
-  }, [onClose])
+  }, [onClose, items])
 
   return createPortal(
     <div className="menu" role="menu" ref={ref} style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}>

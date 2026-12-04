@@ -5,14 +5,15 @@
 import * as Tone from 'tone'
 import { analyzeOnBackend } from '../audio/api'
 import { decodeAudioFile } from '../audio/clip'
-import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst, type FlexMarker, type FlexState } from '../audio/flex'
+import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
 import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { analyzeBeats, type BeatAnalysis } from '../audio/tempo'
 import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoModel'
 import { barAtBeat, barStart, beatOf, timeOf } from './grid'
 import { clearRange, copyRange, paste, placement, rippleDelete, splitRegion, type Ctx } from './regions'
-import { effectiveFlex, idMaker, STEM_COLORS, TRACK_COLORS } from './store'
+import { beatAtPos, finalOf, followAnchors, groupPoints, homeRegion, localOf, localPos } from './follow'
+import { idMaker, STEM_COLORS, TRACK_COLORS } from './store'
 import type { Session } from './sessionContext'
 import type { ChordSegment, Doc, Group, KeyInfo, MeterChange, Region, Track } from './types'
 
@@ -72,19 +73,12 @@ export function currentGroup(s: Session): Group | null {
   return s.doc.groups[s.doc.sources[t.sourceId]?.groupId ?? ''] ?? null
 }
 
-/** 组里放原始文件的那条轨上、最早的片段：用它把原始音频的时间换算到时间线上 */
-function homeRegion(doc: Doc, g: Group): Region | null {
-  let best: Region | null = null
-  for (const t of doc.tracks) for (const r of t.regions) if (r.sourceId === g.fileSourceId && (!best || r.start < best.start)) best = r
-  return best
-}
-
-/** 原始音频的时间 → 时间线上的秒（按这一组的主片段，不在片段里的部分往两边延伸） */
+/** 原始音频的时间 → 时间线上的秒（按这一组的主片段和现在的 Flex / 跟随，不在片段里的部分往两边延伸） */
 function srcToTimeline(s: Session, g: Group, times: number[]): number[] {
   const r = homeRegion(s.doc, g)
   if (!r) return times
-  const p = placement(s.ctx, r)
-  const pts = s.pointsOf(g.id)
+  const pts = groupPoints(s.doc, g)
+  const p = placement({ doc: s.doc, points: (id) => (id === g.id ? pts : null) }, r)
   return times.map((t) => p.t0 + (pts ? srcToDst(pts, t) : t) - p.o0)
 }
 
@@ -142,7 +136,7 @@ export async function analyzeTempo(s: Session, g: Group, signal?: AbortSignal): 
   return analysis
 }
 
-/** 把识别出的拍点应用为项目速度（速度轨道）；factor 修正 ×2 / ÷2；拍号按识别结果 */
+/** 把识别出的拍点应用为项目速度（速度轨道，网格跟着歌走，音频不动）；factor 修正 ×2 / ÷2；拍号按识别结果 */
 export function applyDetectedTempo(s: Session, g: Group, factor: number, setMeter = true): void {
   if (!g.analysis) return
   const a = g.analysis
@@ -152,18 +146,28 @@ export function applyDetectedTempo(s: Session, g: Group, factor: number, setMete
     say(s, '拍点太少，没法生成速度轨道', { error: true })
     return
   }
-  setTempo(s, built.model, setMeter && built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : undefined)
-  say(s, `项目速度已跟随「${g.name}」${built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''}`)
+  setTempo(s, built.model, { rebase: true, meters: setMeter && built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : undefined })
+  say(s, `项目速度已跟随「${g.name}」${built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''}。打开这条轨的 Flex 后，改速度音频会跟着变`)
 }
 
-/** 改项目速度（片段保持在原来的时间位置）；meters 给了就同时改拍号 */
-export function setTempo(s: Session, tempo: TempoModel, meters?: MeterChange[], beatUnit?: number): void {
-  if (meters) {
-    const pattern = defaultPattern({ beatsPerBar: meters[0].beatsPerBar, beatUnit: beatUnit ?? s.doc.beatUnit, subdivision: s.doc.subdivision })
-    s.dispatch({ type: 'tempo', tempo, beatUnit, after: () => ({ meters, pattern }) })
-  } else {
-    s.dispatch({ type: 'tempo', tempo, beatUnit })
-  }
+/**
+ * 改项目速度。
+ * - 默认是"改速度"：打开了 Flex（跟随速度）的音频跟着伸缩，其他音频保持在原来的时间位置
+ * - rebase：修网格，所有音频都不动
+ */
+export function setTempo(
+  s: Session,
+  tempo: TempoModel,
+  opts: { meters?: MeterChange[]; beatUnit?: number; rebase?: boolean; coalesce?: string } = {},
+): void {
+  const { meters, beatUnit, rebase, coalesce } = opts
+  const after = meters
+    ? () => ({
+        meters,
+        pattern: defaultPattern({ beatsPerBar: meters[0].beatsPerBar, beatUnit: beatUnit ?? s.doc.beatUnit, subdivision: s.doc.subdivision }),
+      })
+    : undefined
+  s.dispatch({ type: 'tempo', tempo, beatUnit, rebase, coalesce, after })
 }
 
 /** 项目平均速度（BPM，四分音符计） */
@@ -172,11 +176,37 @@ export function averageBpm(doc: Doc): number {
   return (doc.tempo.average * 4) / doc.beatUnit
 }
 
-/** 速度 ×2 / ÷2（固定速度改 BPM；速度轨道插中点 / 隔拍取） */
+/** 改成固定 BPM（速度轨道时，第 1 小节位置不变）；跟随速度的音频跟着变 */
+export function setBpm(s: Session, bpm: number, coalesce?: string): void {
+  const t = s.doc.tempo
+  setTempo(s, t.kind === 'fixed' ? { ...t, bpm } : { kind: 'fixed', bpm, offset: t.beats[t.anchor] }, { coalesce })
+}
+
+/**
+ * 把第 [a, b) 拍的速度乘以 factor（Logic 里在速度轨上拖一段）：这一段每拍变短 / 变长，后面的拍整体前移 / 后移。
+ * 固定速度时 a、b 不起作用，改整首的 BPM。base 是拖动开始时的速度（拖动过程中按它算，不会越拖越偏）
+ */
+export function scaleTempoRange(s: Session, base: TempoModel, a: number, b: number, factor: number, coalesce?: string): void {
+  if (base.kind === 'fixed') {
+    setTempo(s, { ...base, bpm: Math.min(300, Math.max(20, Math.round(base.bpm * factor * 10) / 10)) }, { coalesce })
+    return
+  }
+  const i0 = Math.max(0, Math.min(base.beats.length - 1, Math.round(a) + base.anchor))
+  const i1 = Math.max(0, Math.min(base.beats.length - 1, Math.round(b) + base.anchor))
+  const beats = base.beats.slice()
+  for (let i = i0 + 1; i < beats.length; i++) {
+    const gap = base.beats[i] - base.beats[i - 1]
+    beats[i] = beats[i - 1] + (i <= i1 ? gap / factor : gap)
+  }
+  const average = (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0])
+  setTempo(s, { ...base, beats, average }, { coalesce })
+}
+
+/** 速度 ×2 / ÷2（修网格：每拍拆成两拍 / 两拍并成一拍，音频不动） */
 export function scaleTempo(s: Session, factor: 2 | 0.5): void {
   const t = s.doc.tempo
   if (t.kind === 'fixed') {
-    setTempo(s, { ...t, bpm: Math.round(t.bpm * factor * 100) / 100 })
+    setTempo(s, { ...t, bpm: Math.round(t.bpm * factor * 100) / 100 }, { rebase: true })
     return
   }
   let beats: number[]
@@ -189,18 +219,18 @@ export function scaleTempo(s: Session, factor: 2 | 0.5): void {
     anchor = Math.floor(t.anchor / 2)
   }
   if (beats.length < 2) return
-  setTempo(s, { ...t, beats, anchor, average: t.average * factor })
+  setTempo(s, { ...t, beats, anchor, average: t.average * factor }, { rebase: true })
 }
 
-/** 整个网格挪 n 拍（让小节线对上真正的强拍） */
+/** 整个网格挪 n 拍（让小节线对上真正的强拍；音频不动） */
 export function shiftGrid(s: Session, n: number): void {
   const t = s.doc.tempo
   if (t.kind === 'fixed') {
     const step = fixedBeatSeconds(t.bpm, { beatsPerBar: 4, beatUnit: s.doc.beatUnit, subdivision: 1 })
-    setTempo(s, { ...t, offset: (t.offset ?? 0) + n * step })
+    setTempo(s, { ...t, offset: (t.offset ?? 0) + n * step }, { rebase: true })
   } else {
     const anchor = Math.min(t.beats.length - 1, Math.max(0, t.anchor + n))
-    setTempo(s, { ...t, anchor })
+    setTempo(s, { ...t, anchor }, { rebase: true })
   }
 }
 
@@ -213,27 +243,31 @@ export function setDownbeatAt(s: Session, t: number): void {
   shiftGrid(s, k <= beatsPerBar / 2 ? k : k - beatsPerBar)
 }
 
-/** 固定速度 → 速度轨道（覆盖整个工程），之后可以一拍一拍地调 */
+/** 固定速度 → 速度轨道（覆盖整个工程），之后可以一段一段、一拍一拍地调 */
 export function toTempoTrack(s: Session): void {
   const doc = s.doc
   if (doc.tempo.kind === 'track') return
   const end = Math.max(30, ...doc.tracks.flatMap((t) => t.regions.map((r) => placement(s.ctx, r).t1))) + 4
   const first = Math.floor(beatOf(doc, 0)) - 1
-  const last = Math.ceil(beatOf(doc, end))
+  const last = Math.ceil(beatOf(doc, end)) + 16
   const beats: number[] = []
   for (let n = first; n <= last; n++) beats.push(timeOf(doc, n))
-  setTempo(s, { kind: 'track', beats, anchor: -first, average: (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0]), source: '手动' })
+  setTempo(
+    s,
+    { kind: 'track', beats, anchor: -first, average: (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0]), source: '手动' },
+    { rebase: true },
+  )
 }
 
-/** 速度轨道 → 固定速度（用平均速度，第 1 小节位置不变） */
+/** 速度轨道 → 固定速度（平均速度，第 1 小节位置不变；修网格，音频不动） */
 export function toFixedTempo(s: Session, round = false): void {
   const t = s.doc.tempo
   if (t.kind === 'fixed') return
   const bpm = averageBpm(s.doc)
-  setTempo(s, { kind: 'fixed', bpm: round ? Math.round(bpm) : Math.round(bpm * 100) / 100, offset: t.beats[t.anchor] })
+  setTempo(s, { kind: 'fixed', bpm: round ? Math.round(bpm) : Math.round(bpm * 100) / 100, offset: t.beats[t.anchor] }, { rebase: true })
 }
 
-/** 速度轨道上拖一拍（第 index 个拍点）到时间 time；夹在相邻两拍之间 */
+/** 速度轨上拖一个拍点（修正网格，音频不动）；夹在相邻两拍之间 */
 export function moveBeat(s: Session, index: number, time: number, coalesce?: string): void {
   const t = s.doc.tempo
   if (t.kind !== 'track') return
@@ -241,14 +275,14 @@ export function moveBeat(s: Session, index: number, time: number, coalesce?: str
   const hi = index < t.beats.length - 1 ? t.beats[index + 1] - 0.05 : Infinity
   const beats = t.beats.slice()
   beats[index] = Math.min(hi, Math.max(lo, time))
-  s.dispatch({ type: 'tempo', tempo: { ...t, beats }, coalesce })
+  setTempo(s, { ...t, beats }, { rebase: true, coalesce })
 }
 
 export function deleteBeat(s: Session, index: number): void {
   const t = s.doc.tempo
   if (t.kind !== 'track' || t.beats.length <= 3) return
   const beats = t.beats.filter((_, i) => i !== index)
-  setTempo(s, { ...t, beats, anchor: index < t.anchor ? t.anchor - 1 : t.anchor })
+  setTempo(s, { ...t, beats, anchor: index < t.anchor ? t.anchor - 1 : t.anchor }, { rebase: true })
 }
 
 export function insertBeat(s: Session, time: number): void {
@@ -258,7 +292,7 @@ export function insertBeat(s: Session, time: number): void {
   if (i <= 0) return
   if (time - t.beats[i - 1] < 0.08 || t.beats[i] - time < 0.08) return
   const beats = [...t.beats.slice(0, i), time, ...t.beats.slice(i)]
-  setTempo(s, { ...t, beats, anchor: i <= t.anchor ? t.anchor + 1 : t.anchor })
+  setTempo(s, { ...t, beats, anchor: i <= t.anchor ? t.anchor + 1 : t.anchor }, { rebase: true })
 }
 
 /** 拍号变化：在第 bar 小节（0 起算）设成每小节 beatsPerBar 拍；和前一段一样就删掉这个变化点 */
@@ -280,109 +314,114 @@ export function removeMeterAt(s: Session, bar: number): void {
 }
 
 /**
- * 用平均速度替代：项目速度改成固定的平均速度，这一组的每一拍用 Flex 拉到这个网格上，
- * 并且打开"跟随速度"：之后改 BPM，音频跟着变速（不变调）。片段回到原始音频的自然位置。
+ * 用平均速度对齐：项目速度改成固定的平均速度，这一组识别出的每一拍绑定到网格上的对应拍（打开 Flex 和跟随），
+ * 所以整首歌被拉成稳定的速度；之后改速度，音频跟着变。第一个小节首拍留在原来的时间位置。
  */
 export function alignToGrid(s: Session, g: Group, factor: number, round: boolean): void {
   if (!g.analysis) return
   const built = buildTrack(g.analysis, factor, g.name)
   if (!built || built.model.kind !== 'track') return
   const { beats, anchor, average } = built.model
-  const bpm = round ? Math.round((average * 4) / s.doc.beatUnit) : Math.round(((average * 4) / s.doc.beatUnit) * 10) / 10
-  // 第一个小节首拍留在原位（原始音频的时间），之后每拍按固定间隔
-  const offset = beats[anchor]
-  const step = fixedBeatSeconds(bpm, { beatsPerBar: 4, beatUnit: s.doc.beatUnit, subdivision: 1 })
-  const duration = s.doc.sources[g.fileSourceId]?.duration ?? 0
-  const markers: FlexMarker[] = []
-  const follow: Record<number, number> = {}
-  beats.forEach((src, i) => {
-    const dst = offset + (i - anchor) * step
-    if (src <= 0.02 || src >= duration - 0.02 || dst <= 0.02) return
-    markers.push({ id: i, src, dst, strength: 1 })
-    follow[i] = i - anchor
-  })
-  const flex: FlexState = { markers: settle(markers), threshold: 0 }
+  const exact = (average * 4) / s.doc.beatUnit
+  const bpm = round ? Math.round(exact) : Math.round(exact * 10) / 10
+  const offset = srcToTimeline(s, g, [beats[anchor]])[0]
   const tempo: TempoModel = { kind: 'fixed', bpm, offset }
-  const originBeat = beatOf({ ...s.doc, tempo }, 0)
-  const groups = { ...s.doc.groups, [g.id]: { ...g, flex, flexOn: true, follow: { originBeat, beats: follow } } }
-  // 这一组的片段：按原始音频的自然位置放（原始 0 秒 = originBeat）
+  const anchors = beats.map((src, i) => ({ pos: localPos(s.doc, g, src), beat: i - anchor }))
+  const next: Group = { ...g, flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: { anchors } }
   const meters = built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : s.doc.meters
-  const last = flex.markers.at(-1)
-  const map = [{ src: 0, dst: 0 }, ...flex.markers, { src: duration, dst: (last?.dst ?? 0) + duration - (last?.src ?? 0) }]
   s.dispatch({
     type: 'tempo',
     tempo,
-    groups,
+    groups: { ...s.doc.groups, [g.id]: next },
     after: (d) => ({
       meters,
-      pattern: built.beatsPerBar
-        ? defaultPattern({ beatsPerBar: built.beatsPerBar, beatUnit: d.beatUnit, subdivision: d.subdivision })
-        : d.pattern,
+      pattern: built.beatsPerBar ? defaultPattern({ beatsPerBar: built.beatsPerBar, beatUnit: d.beatUnit, subdivision: d.subdivision }) : d.pattern,
+      // 这一组的片段放到绑定后的位置：原始音频的每一段落在它对应的拍上
       tracks: d.tracks.map((t) => ({
         ...t,
-        regions: t.regions.map((r) => (d.sources[r.sourceId]?.groupId === g.id ? { ...r, start: beatOf(d, srcToDst(map, r.srcStart)) } : r)),
+        regions: t.regions.map((r) => (d.sources[r.sourceId]?.groupId === g.id ? { ...r, start: beatAtPos(anchors, localPos(d, next, r.srcStart)) } : r)),
       })),
     }),
   })
-  say(s, `已用平均速度 ${bpm} BPM 对齐：「${g.name}」的每一拍拉到网格上，之后改速度音频会跟着变速`)
+  say(s, `已用平均速度 ${bpm} BPM 对齐「${g.name}」：每一拍都拉到网格上，之后改速度音频会跟着变`)
 }
 
 /* ============================== Flex ============================== */
 
-export async function detectFlex(s: Session, g: Group): Promise<void> {
-  const buffer = s.buffers.get(g.fileSourceId)
-  if (!buffer) return
-  say(s, '正在检测瞬变…', { busy: true })
-  const onsets = await detectOnsets(buffer)
-  const flex = createFlex(onsets, buffer.duration)
-  s.dispatch({ type: 'group', id: g.id, patch: { flex, flexOn: true, follow: null } })
-  say(s, `检测到 ${flex.markers.length} 个瞬变`)
+/**
+ * 打开 / 关掉一组的 Flex（Logic 轨道头上的 Flex 按钮）。打开时默认「Flex 和跟随」：音频按拍绑定到当前网格，
+ * 之后改速度轨里的速度，片段跟着变快变慢；还没检测过瞬变的话在后台检测（用来手动微调）
+ */
+export function setFlexOn(s: Session, g: Group, on: boolean): void {
+  if (!on) {
+    s.dispatch({ type: 'group', id: g.id, patch: { flexOn: false, follow: null } })
+    say(s, `「${g.name}」Flex 关：播放原始音频`)
+    return
+  }
+  const off = { ...g, flexOn: false, follow: null }
+  const anchors = followAnchors(s.doc, s.doc, off)
+  s.dispatch({ type: 'group', id: g.id, patch: { flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: anchors.length >= 2 ? { anchors } : null } })
+  say(s, `「${g.name}」Flex 开，跟随速度：改速度轨里的速度，这首歌会跟着变快变慢（音高不变）`)
+  if (!g.flex) void detectFlex(s, g, true)
 }
 
-/** 量化：把起作用的标记往最近的网格点（按时间线位置）挪 */
+/** 「Flex 和跟随」开关（Logic 片段检查器里的选项）：关掉时 Flex 只做手动微调，不跟随速度 */
+export function setFollow(s: Session, g: Group, on: boolean): void {
+  if (!on) {
+    s.dispatch({ type: 'group', id: g.id, patch: { follow: null } })
+    return
+  }
+  const anchors = followAnchors(s.doc, s.doc, { ...g, follow: null })
+  s.dispatch({ type: 'group', id: g.id, patch: { flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: { anchors } } })
+}
+
+/** 检测瞬变（手动微调用的标记）；quiet = true 时不打开 Flex 编辑器 */
+export async function detectFlex(s: Session, g: Group, quiet = false): Promise<void> {
+  const buffer = s.buffers.get(g.fileSourceId)
+  if (!buffer) return
+  if (!quiet) say(s, '正在检测瞬变…', { busy: true })
+  const onsets = await detectOnsets(buffer)
+  const markers = createFlex(onsets, buffer.duration).markers
+  s.dispatch({
+    type: 'update',
+    fn: (doc) => {
+      const cur = doc.groups[g.id]
+      if (!cur) return null
+      const flex = { markers, threshold: cur.flex?.threshold ?? 0.2 }
+      return { groups: { ...doc.groups, [g.id]: { ...cur, flex, flexOn: quiet ? cur.flexOn : true } } }
+    },
+  })
+  say(s, `检测到 ${markers.length} 个瞬变`)
+}
+
+/** 量化：把起作用的瞬变标记往最近的网格点（按时间线位置）挪 */
 export function quantizeFlex(s: Session, g: Group, perBeat: number, amount: number): void {
   if (!g.flex) return
   const r = homeRegion(s.doc, g)
   if (!r) return
-  const p = placement({ ...s.ctx, points: () => null }, r)
-  const home = p.t0 - r.srcStart // 原始音频 0 秒在时间线上的位置（不带 Flex）
+  const doc = s.doc
+  const t0 = timeOf(doc, r.start)
+  const f0 = finalOf(doc, g, localPos(doc, g, r.srcStart))
+  // 本地位置 P 在时间线上的时间，以及反过来（跟随速度时经过锚点换算）
+  const timeOfPos = (P: number) => t0 + finalOf(doc, g, P) - f0
+  const posOfTime = (T: number) => localOf(doc, g, T - t0 + f0)
   const active = g.flex.markers.filter((m) => m.strength >= 0 && (m.strength >= g.flex!.threshold || Math.abs(m.dst - m.src) > 1e-4))
   const taken = new Map<number, number>()
   const target = new Map<number, number>()
   for (const m of active) {
-    const beat = beatOf(s.doc, home + m.src)
+    const beat = beatOf(doc, timeOfPos(m.src))
     const slot = Math.round(beat * perBeat)
-    const gt = timeOf(s.doc, slot / perBeat) - home
-    const d = Math.abs(gt - m.src)
+    const goal = posOfTime(timeOf(doc, slot / perBeat))
+    const d = Math.abs(goal - m.src)
     const prev = taken.get(slot)
     if (prev !== undefined && Math.abs(target.get(prev)! - m.src) <= d) continue
     if (prev !== undefined) target.delete(prev)
     taken.set(slot, m.id)
-    target.set(m.id, m.src + (gt - m.src) * amount)
+    target.set(m.id, m.src + (goal - m.src) * amount)
   }
   const markers = settle(g.flex.markers.map((m) => (target.has(m.id) ? { ...m, dst: target.get(m.id)! } : m)))
-  s.dispatch({ type: 'group', id: g.id, patch: { flex: { ...g.flex, markers }, flexOn: true, follow: null } })
+  s.dispatch({ type: 'group', id: g.id, patch: { flex: { ...g.flex, markers }, flexOn: true } })
 }
-
-/** Flex 跟随项目速度：打开时把每个起作用的标记绑定到它现在所在的拍上；关掉时保持现在的位置 */
-export function setFollow(s: Session, g: Group, on: boolean): void {
-  if (!g.flex) return
-  if (!on) {
-    const flex = effectiveFlexOf(s, g) ?? g.flex
-    s.dispatch({ type: 'group', id: g.id, patch: { flex, follow: null } })
-    return
-  }
-  const r = homeRegion(s.doc, g)
-  if (!r) return
-  const p = placement(s.ctx, r)
-  const home = p.t0 - p.o0 // Flex 之后的 0 秒在时间线上的位置
-  const beats: Record<number, number> = {}
-  for (const m of g.flex.markers) if (m.strength >= 0 && (m.strength >= g.flex.threshold || Math.abs(m.dst - m.src) > 1e-4)) beats[m.id] = beatOf(s.doc, home + m.dst)
-  s.dispatch({ type: 'group', id: g.id, patch: { follow: { originBeat: beatOf(s.doc, home), beats }, flexOn: true } })
-  say(s, `「${g.name}」的 Flex 已跟随项目速度：改速度时音频会跟着变速（不变调）`)
-}
-
-const effectiveFlexOf = (s: Session, g: Group) => effectiveFlex(s.doc, g)
 
 /* ============================== 和弦 ============================== */
 
@@ -430,6 +469,45 @@ export function splitRegionAt(s: Session, regionId: string, beat: number): void 
   withIds(s, (next) =>
     s.doc.tracks.map((t) => ({ ...t, regions: t.regions.flatMap((r) => (r.id === regionId ? (splitRegion(s.ctx, r, beat, next) ?? [r]) : [r])) })),
   )
+}
+
+/** 合并（⌘J / 胶水）：同一条轨上首尾相接、用的是同一段音频的相邻片段合成一个 */
+export function joinRegions(s: Session, ids: string[]): void {
+  const sel = new Set(ids)
+  let joined = 0
+  const tracks = s.doc.tracks.map((t) => {
+    const sorted = [...t.regions].sort((a, b) => a.start - b.start)
+    const out: Region[] = []
+    for (const r of sorted) {
+      const prev = out[out.length - 1]
+      if (
+        prev &&
+        sel.has(prev.id) &&
+        sel.has(r.id) &&
+        prev.sourceId === r.sourceId &&
+        Math.abs(prev.srcEnd - r.srcStart) < 0.01 &&
+        Math.abs(placement(s.ctx, prev).b1 - r.start) < 0.01
+      ) {
+        out[out.length - 1] = { ...prev, srcEnd: r.srcEnd }
+        joined++
+        continue
+      }
+      out.push(r)
+    }
+    return { ...t, regions: out }
+  })
+  if (!joined) {
+    say(s, '没有可以合并的片段：要选中同一条轨上首尾相接、来自同一段音频的片段', { error: true })
+    return
+  }
+  s.dispatch({ type: 'tracks', tracks })
+  say(s, `合并了 ${joined + 1} 个片段`)
+}
+
+/** 微移选中的片段 delta 拍（⌥←/→） */
+export function nudgeRegions(s: Session, delta: number): void {
+  if (!s.ui.selected.length) return
+  moveRegions(s, s.ui.selected, delta, 0, false)
 }
 
 /** 按选区的两端切开（不删） */

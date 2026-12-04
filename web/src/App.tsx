@@ -2,24 +2,31 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { engine } from './audio/engine'
 import { beatOf, snapBeat, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
+import { barAtBeat, barStart } from './daw/grid'
 import {
   copySelection,
   cutSelection,
   deleteSelection,
   duplicateSelection,
   importAudio,
+  joinRegions,
+  nudgeRegions,
   pasteAt,
   splitAt,
   splitRange,
 } from './daw/ops'
+import type { Tool } from './daw/types'
 import { SessionProvider } from './daw/Session'
 import { useSession } from './daw/sessionContext'
 import { isProjectFile, openProjectFile } from './project/projectFile'
 import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
+import ContextMenu from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
+import Inspector from './ui/Inspector'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
+import { TOOLS } from './ui/tools'
 import './ui/daw.css'
 
 export default function App() {
@@ -39,6 +46,13 @@ function Shell() {
     if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine } })
   })
   const [dragOver, setDragOver] = useState(false)
+  const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)
+  const mouse = useRef({ x: 300, y: 200 })
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => (mouse.current = { x: e.clientX, y: e.clientY })
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [])
 
   // 全局快捷键（输入框里打字时不算）
   useEffect(() => {
@@ -90,10 +104,37 @@ function Shell() {
         s.setUi((u) => ({ cycleOn: !u.cycleOn && !!u.cycle }))
       } else if (key === 'k' && !mod) {
         s.dispatch({ type: 'patch', patch: { click: { ...s.doc.click, mute: !s.doc.click.mute } } })
+      } else if (mod && key === 'j') {
+        handled()
+        joinRegions(s, s.ui.selected)
+      } else if (mod && key === 'f') {
+        // Logic：⌘F 显示 / 隐藏 Flex
+        handled()
+        s.setUi((u) => ({ flexView: !u.flexView }))
       } else if (key === 'x' && !mod) {
-        s.setUi((u) => ({ editorOpen: !u.editorOpen }))
+        // Logic：X 开关调音台
+        s.setUi((u) => (u.editorOpen && u.editor === 'mixer' ? { editorOpen: false } : { editorOpen: true, editor: 'mixer' }))
+      } else if (key === 'e' && !mod) {
+        // Logic：E 开关编辑器（这里是 Flex 编辑）
+        s.setUi((u) => (u.editorOpen && u.editor === 'flex' ? { editorOpen: false } : { editorOpen: true, editor: 'flex' }))
+      } else if (key === 'i' && !mod) {
+        s.setUi((u) => ({ inspector: !u.inspector }))
+      } else if (key === 'g' && !mod) {
+        s.setUi((u) => ({ globalTracks: !u.globalTracks }))
       } else if (key === 't' && !mod) {
-        s.setUi((u) => ({ tool: u.tool === 'pointer' ? 'scissors' : 'pointer' }))
+        // Logic：T 在鼠标处打开工具菜单
+        setToolMenu({ ...mouse.current })
+      } else if ((key === ',' || key === '.') && !mod) {
+        // 播放头前后移一小节
+        const b = beatOf(s.doc, engine.seconds)
+        const { bar, inBar } = barAtBeat(s.doc.meters, b + 1e-6)
+        const target = key === '.' ? bar + 1 : inBar > 0.01 ? bar : bar - 1
+        engine.seek(Math.max(0, timeOf(s.doc, barStart(s.doc.meters, target))))
+      } else if ((key === 'arrowleft' || key === 'arrowright') && e.altKey) {
+        // Logic：⌥←/→ 微移片段（按吸附单位）
+        handled()
+        const step = { bar: s.doc.meters[0].beatsPerBar, beat: 1, half: 0.5, quarter: 0.25, off: 0.0625 }[s.ui.snap]
+        nudgeRegions(s, key === 'arrowleft' ? -step : step)
       } else if ((key === '=' || key === '+') && !mod) {
         s.setUi((u) => ({ zoom: Math.min(800, u.zoom * 1.25) }))
       } else if (key === '-' && !mod) {
@@ -136,7 +177,24 @@ function Shell() {
     >
       <MenuBar />
       <ControlBar />
-      <Arrange />
+      <div className="main-row">
+        {s.ui.inspector && <Inspector />}
+        <Arrange />
+      </div>
+      {toolMenu && (
+        <ContextMenu
+          x={toolMenu.x}
+          y={toolMenu.y}
+          onClose={() => setToolMenu(null)}
+          items={TOOLS.map((t) => ({
+            label: `${t.icon}  ${t.label}`,
+            shortcut: t.key.toUpperCase(),
+            key: t.key,
+            checked: s.ui.tool === t.id,
+            action: () => s.setUi({ tool: t.id as Tool }),
+          }))}
+        />
+      )}
       {s.ui.editorOpen && <EditorPane />}
       <StatusBar />
     </div>

@@ -181,7 +181,11 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
       out.set(src.id, f)
     }
   }
-  return { doc: { ...emptyDoc(), ...doc }, buffers, files: out, ui: m.ui ?? {} }
+  // 早期版本 2 的「跟随」存的是标记绑定（没有 anchors），打开时去掉，重新打开 Flex 就会按新的方式绑定
+  const groups = Object.fromEntries(
+    Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
+  )
+  return { doc: { ...emptyDoc(), ...doc, groups }, buffers, files: out, ui: m.ui ?? {} }
 }
 
 /** 版本 1：一个片段 + 可选分轨，单一拍号 */

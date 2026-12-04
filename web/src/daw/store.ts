@@ -2,8 +2,8 @@
  * 工程状态（Doc）和撤销 / 重做。
  * 所有改工程的操作都走 reducer；连续拖推子之类的操作用 coalesce 合并成一步撤销。
  */
-import { hasChanges, settle, timeMap, type FlexState, type MapPoint } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
+import { followAnchors, isFollowing } from './follow'
 import { beatOf, timeOf } from './grid'
 import type { Doc, Group, Region, Track } from './types'
 
@@ -35,23 +35,7 @@ export function emptyDoc(): Doc {
   }
 }
 
-/** 实际起作用的 Flex：跟随速度时，标记按绑定的拍重新算位置 */
-export function effectiveFlex(doc: Doc, g: Group): FlexState | null {
-  if (!g.flexOn || !g.flex) return null
-  if (!g.follow) return g.flex
-  const origin = timeOf(doc, g.follow.originBeat)
-  const beats = g.follow.beats
-  const markers = g.flex.markers.map((m) => (m.id in beats ? { ...m, dst: timeOf(doc, beats[m.id]) - origin } : m))
-  return { ...g.flex, markers: settle(markers) }
-}
-
-/** 某组的 Flex 时间映射；没有改动时是 null（直接播原始音频） */
-export function groupPoints(doc: Doc, g: Group): MapPoint[] | null {
-  const f = effectiveFlex(doc, g)
-  if (!f || !hasChanges(f)) return null
-  const src = doc.sources[g.fileSourceId]
-  return timeMap(f, src?.duration ?? 0)
-}
+export { groupPoints } from './follow'
 
 export type Action =
   | { type: 'load'; doc: Doc }
@@ -63,10 +47,17 @@ export type Action =
       beatUnit?: number
       groups?: Doc['groups']
       coalesce?: string
+      /**
+       * 修网格（×2 / ÷2、挪一拍、设小节首拍、应用识别出的速度、拖拍点）：所有音频都不动，
+       * 跟随速度的组重新绑定到新网格。不设时是改速度：跟随速度的音频跟着伸缩
+       */
+      rebase?: boolean
       /** 换完速度之后再改的东西（同一步撤销） */
       after?: (doc: Doc) => Partial<Doc>
     }
   | { type: 'tracks'; tracks: Track[] }
+  /** 按最新的工程算改动（异步操作完成时用，避免用到旧状态）；返回 null 表示不改 */
+  | { type: 'update'; fn: (doc: Doc) => Partial<Doc> | null; coalesce?: string }
   | { type: 'track'; id: string; patch: Partial<Track>; coalesce?: string }
   | { type: 'group'; id: string; patch: Partial<Group>; coalesce?: string }
   | { type: 'undo' }
@@ -83,14 +74,20 @@ export interface History {
 
 const LIMIT = 200
 
-/** 换速度：没跟随速度的组，片段保持时间不变 */
-function retime(doc: Doc, next: Doc): Doc {
-  const follows = (r: Region) => !!doc.groups[doc.sources[r.sourceId]?.groupId ?? '']?.follow
+/** 换速度：没跟随速度的组（rebase 时是所有组）片段保持时间不变；rebase 时跟随的组重新绑定锚点 */
+function retime(doc: Doc, next: Doc, rebase: boolean): Doc {
+  const follows = (r: Region) => !rebase && isFollowing(doc.groups[doc.sources[r.sourceId]?.groupId ?? ''])
   const tracks = doc.tracks.map((t) => ({
     ...t,
     regions: t.regions.map((r) => (follows(r) ? r : { ...r, start: beatOf(next, timeOf(doc, r.start)) })),
   }))
-  return { ...next, tracks }
+  let groups = next.groups
+  if (rebase) {
+    groups = Object.fromEntries(
+      Object.entries(next.groups).map(([id, g]) => [id, isFollowing(doc.groups[id]) ? { ...g, follow: { anchors: followAnchors(doc, next, doc.groups[id]) } } : g]),
+    )
+  }
+  return { ...next, tracks, groups }
 }
 
 function apply(doc: Doc, a: Action): Doc {
@@ -100,11 +97,15 @@ function apply(doc: Doc, a: Action): Doc {
     case 'patch':
       return { ...doc, ...a.patch }
     case 'tempo': {
-      const next = retime(doc, { ...doc, tempo: a.tempo, beatUnit: a.beatUnit ?? doc.beatUnit, groups: a.groups ?? doc.groups })
+      const next = retime(doc, { ...doc, tempo: a.tempo, beatUnit: a.beatUnit ?? doc.beatUnit, groups: a.groups ?? doc.groups }, !!a.rebase)
       return a.after ? { ...next, ...a.after(next) } : next
     }
     case 'tracks':
       return { ...doc, tracks: a.tracks }
+    case 'update': {
+      const patch = a.fn(doc)
+      return patch ? { ...doc, ...patch } : doc
+    }
     case 'track':
       return { ...doc, tracks: doc.tracks.map((t) => (t.id === a.id ? { ...t, ...a.patch } : t)) }
     case 'group':
