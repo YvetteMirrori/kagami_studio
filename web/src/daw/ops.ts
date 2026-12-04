@@ -14,6 +14,7 @@ import { barAtBeat, barStart, beatOf, timeOf } from './grid'
 import { clearRange, copyRange, paste, placement, rippleDelete, splitRegion, type Ctx } from './regions'
 import { beatAtPos, finalOf, followAnchors, groupPoints, homeRegion, localOf, localPos } from './follow'
 import { idMaker, STEM_COLORS, TRACK_COLORS } from './store'
+import { addNode, averageSpan, clearNodes, indexOfBeat, moveNode, nearestIndex, rampSpan, remapNodes, removeNode, scaleNodes, type TrackTempo } from './tempoNodes'
 import type { Session } from './sessionContext'
 import type { ChordSegment, Doc, Group, KeyInfo, MeterChange, Region, Track } from './types'
 
@@ -199,7 +200,7 @@ export function scaleTempoRange(s: Session, base: TempoModel, a: number, b: numb
     beats[i] = beats[i - 1] + (i <= i1 ? gap / factor : gap)
   }
   const average = (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0])
-  setTempo(s, { ...base, beats, average }, { coalesce })
+  setTempo(s, { ...base, beats, average, nodes: scaleNodes(base.nodes, i0, i1, factor) }, { coalesce })
 }
 
 /** 速度 ×2 / ÷2（修网格：每拍拆成两拍 / 两拍并成一拍，音频不动） */
@@ -211,15 +212,22 @@ export function scaleTempo(s: Session, factor: 2 | 0.5): void {
   }
   let beats: number[]
   let anchor = t.anchor
+  let nodes = t.nodes
   if (factor === 2) {
     beats = t.beats.flatMap((b, i) => (i + 1 < t.beats.length ? [b, (b + t.beats[i + 1]) / 2] : [b]))
     anchor *= 2
+    nodes = remapNodes(nodes, (n) => ({ i: n.i * 2, bpm: n.bpm * 2 }))
   } else {
-    beats = t.beats.filter((_, i) => (i - t.anchor) % 2 === 0)
+    const kept = t.beats.map((_, i) => i).filter((i) => (i - t.anchor) % 2 === 0)
+    beats = kept.map((i) => t.beats[i])
     anchor = Math.floor(t.anchor / 2)
+    nodes = remapNodes(nodes, (n) => {
+      const k = kept.findIndex((i) => i >= n.i)
+      return { i: k < 0 ? kept.length - 1 : k, bpm: n.bpm / 2 }
+    })
   }
   if (beats.length < 2) return
-  setTempo(s, { ...t, beats, anchor, average: t.average * factor }, { rebase: true })
+  setTempo(s, { ...t, beats, anchor, average: t.average * factor, nodes }, { rebase: true })
 }
 
 /** 整个网格挪 n 拍（让小节线对上真正的强拍；音频不动） */
@@ -245,18 +253,20 @@ export function setDownbeatAt(s: Session, t: number): void {
 
 /** 固定速度 → 速度轨道（覆盖整个工程），之后可以一段一段、一拍一拍地调 */
 export function toTempoTrack(s: Session): void {
+  if (s.doc.tempo.kind === 'track') return
+  setTempo(s, trackFromFixed(s), { rebase: true })
+}
+
+/** 固定速度换成等价的速度轨道（每一拍一个拍点，覆盖整个工程再多 16 拍） */
+function trackFromFixed(s: Session): TrackTempo {
   const doc = s.doc
-  if (doc.tempo.kind === 'track') return
+  if (doc.tempo.kind === 'track') return doc.tempo
   const end = Math.max(30, ...doc.tracks.flatMap((t) => t.regions.map((r) => placement(s.ctx, r).t1))) + 4
   const first = Math.floor(beatOf(doc, 0)) - 1
   const last = Math.ceil(beatOf(doc, end)) + 16
   const beats: number[] = []
   for (let n = first; n <= last; n++) beats.push(timeOf(doc, n))
-  setTempo(
-    s,
-    { kind: 'track', beats, anchor: -first, average: (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0]), source: '手动' },
-    { rebase: true },
-  )
+  return { kind: 'track', beats, anchor: -first, average: (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0]), source: '手动' }
 }
 
 /** 速度轨道 → 固定速度（平均速度，第 1 小节位置不变；修网格，音频不动） */
@@ -282,7 +292,8 @@ export function deleteBeat(s: Session, index: number): void {
   const t = s.doc.tempo
   if (t.kind !== 'track' || t.beats.length <= 3) return
   const beats = t.beats.filter((_, i) => i !== index)
-  setTempo(s, { ...t, beats, anchor: index < t.anchor ? t.anchor - 1 : t.anchor }, { rebase: true })
+  const nodes = remapNodes(t.nodes, (n) => (n.i > index ? { ...n, i: n.i - 1 } : n))
+  setTempo(s, { ...t, beats, nodes, anchor: index < t.anchor ? t.anchor - 1 : t.anchor }, { rebase: true })
 }
 
 export function insertBeat(s: Session, time: number): void {
@@ -292,7 +303,55 @@ export function insertBeat(s: Session, time: number): void {
   if (i <= 0) return
   if (time - t.beats[i - 1] < 0.08 || t.beats[i] - time < 0.08) return
   const beats = [...t.beats.slice(0, i), time, ...t.beats.slice(i)]
-  setTempo(s, { ...t, beats, anchor: i <= t.anchor ? t.anchor + 1 : t.anchor }, { rebase: true })
+  const nodes = remapNodes(t.nodes, (n) => (n.i >= i ? { ...n, i: n.i + 1 } : n))
+  setTempo(s, { ...t, beats, nodes, anchor: i <= t.anchor ? t.anchor + 1 : t.anchor }, { rebase: true })
+}
+
+/* —— 速度自动化点（Logic 速度轨上的点）—— */
+
+/** 在时间 t 最近的拍点上加一个速度点（速度不变；固定速度先转成速度轨道）。返回点在数组里的位置 */
+export function addTempoNode(s: Session, t: number): number {
+  const track = trackFromFixed(s)
+  const { tempo, index } = addNode(track, nearestIndex(track, t), s.doc.beatUnit)
+  if (tempo !== s.doc.tempo) setTempo(s, tempo, { rebase: true })
+  return index
+}
+
+/** 拖第 j 个点（base 是开始拖时的速度）。只有一个点时改不了，返回 false */
+export function moveTempoNode(s: Session, base: TrackTempo, j: number, bpm: number, coalesce?: string): boolean {
+  const next = moveNode(base, j, bpm, s.doc.beatUnit)
+  if (!next) return false
+  setTempo(s, next, { coalesce })
+  return true
+}
+
+export function deleteTempoNode(s: Session, j: number): void {
+  if (s.doc.tempo.kind === 'track') setTempo(s, removeNode(s.doc.tempo, j), { rebase: true })
+}
+
+/** 第 [a, b) 拍之间的点删掉（不传就是全部）；速度不变 */
+export function clearTempoNodes(s: Session, a?: number, b?: number): void {
+  const t = s.doc.tempo
+  if (t.kind !== 'track' || !t.nodes?.length) return
+  setTempo(s, a === undefined || b === undefined ? clearNodes(t) : clearNodes(t, indexOfBeat(t, a), indexOfBeat(t, b)), { rebase: true })
+}
+
+/** 第 [a, b) 拍取平均速度（Logic：在速度轨上选一段再拉平）。总时长不变，后面不动；跟随速度的音频在这一段里变得稳定 */
+export function averageTempoRange(s: Session, a: number, b: number): void {
+  const t = trackFromFixed(s)
+  const next = averageSpan(t, indexOfBeat(t, a), indexOfBeat(t, b), s.doc.beatUnit)
+  if (!next) return say(s, '选区太短：至少要一拍')
+  setTempo(s, next)
+  const i0 = indexOfBeat(t, a)
+  say(s, `选区的速度已拉平到 ${((60 / (next.beats[i0 + 1] - next.beats[i0])) * (4 / s.doc.beatUnit)).toFixed(1)} BPM`)
+}
+
+/** 第 [a, b) 拍从第一拍的速度直线渐变到最后一拍的速度 */
+export function rampTempoRange(s: Session, a: number, b: number): void {
+  const t = trackFromFixed(s)
+  const next = rampSpan(t, indexOfBeat(t, a), indexOfBeat(t, b), s.doc.beatUnit)
+  if (!next) return say(s, '选区太短：至少要两拍')
+  setTempo(s, next)
 }
 
 /** 拍号变化：在第 bar 小节（0 起算）设成每小节 beatsPerBar 拍；和前一段一样就删掉这个变化点 */
