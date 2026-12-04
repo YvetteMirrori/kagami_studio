@@ -8,7 +8,7 @@
 - `server/`：Python 后端（FastAPI + PyTorch），跑音频分析。速度分析用 [Beat This!](https://github.com/CPJKU/beat_this)（MIT），瞬变分析用 [librosa](https://github.com/librosa/librosa)（ISC）
 
 Flex 的变速不变调用 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)（MIT），在浏览器里运行。
-分轨用 [Demucs](https://github.com/adefossez/demucs)（MIT）的 htdemucs / htdemucs_ft 模型，在后端运行；第一次使用时会自动从 HuggingFace 下载模型（约 80 MB / 320 MB）。
+分轨用 [Demucs](https://github.com/adefossez/demucs)（MIT）的 htdemucs / htdemucs_ft / htdemucs_6s 模型，在后端运行；第一次使用时会自动从 HuggingFace 下载模型（约 80 MB / 320 MB / 55 MB）。
 
 ## 本地运行
 
@@ -54,5 +54,5 @@ npm run dev
 - 应用片段速度到项目：项目速度改成跟随片段的速度轨道（可变速度），小节线和节拍器对齐到检测到的拍点，拍号按检测结果自动调整；可一键改回固定速度（用平均速度）
 - Flex（瞬变分析）：用 librosa 检测片段里的瞬变，作为标记显示在波形上；拖动标记移动瞬变，两边的音频变速不变调地拉伸或压缩；可调灵敏度、双击加 / 删标记、按项目速度的网格量化（拍 / 半拍 / 三连音 / 1/4 拍，可调强度）、一键复原；关掉 Flex 播放原始音频，标记保留
 - 用平均速度替代：项目速度改成固定的平均速度（可取整），第 1 小节从片段的第一个小节首拍开始；片段的每一拍自动变成 Flex 标记，拉伸到这个速度的网格上（变速不变调）；可一键撤销。拍点来自 Beat This!，片段开头 / 结尾的检测偶尔不准，可以手动拖动那几个 Flex 标记修正
-- 分轨：用 Demucs 把片段分成 人声 / 鼓 / 贝斯 / 其他（可选标准或高质量模型，显示进度、可取消）；分完默认听分轨（主音轨关掉），各轨波形显示在主音轨下面；和 Flex 一起用时，每一轨按同样的 Flex 对齐
+- 分轨：用 Demucs 把片段分成 人声 / 鼓 / 贝斯 / 其他（可选标准、高质量模型，或多分出 吉他 / 钢琴 的六轨模型；显示进度、可取消）；分完默认听分轨（主音轨关掉），各轨波形显示在主音轨下面；和 Flex 一起用时，每一轨按同样的 Flex 对齐
 - 调音台：音频分区下面，每一轨（节拍器、主音轨、各分轨）一条竖着的推子（-40 ~ +6 dB，推到底静音，双击回到默认），轨名按钮开关；分轨后有预设「原始」「全部分轨」「只听人声」「伴奏（去人声）」；可下载每一轨或伴奏（16 位 WAV，Flex 打开时是对齐之后的）

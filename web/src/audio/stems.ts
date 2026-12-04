@@ -1,13 +1,15 @@
 import * as Tone from 'tone'
 
-/** Demucs 分出来的四轨，按显示顺序 */
-export const STEM_IDS = ['vocals', 'drums', 'bass', 'other'] as const
+/** Demucs 分出来的轨，按显示顺序；吉他和钢琴只有六轨模型才有 */
+export const STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'] as const
 export type StemId = (typeof STEM_IDS)[number]
 
 export const STEM_LABELS: Record<StemId, string> = {
   vocals: '人声',
   drums: '鼓',
   bass: '贝斯',
+  guitar: '吉他',
+  piano: '钢琴',
   other: '其他',
 }
 
@@ -19,7 +21,10 @@ export interface Stem {
 export const SEPARATION_MODELS = [
   { id: 'htdemucs', label: '标准（快）' },
   { id: 'htdemucs_ft', label: '高质量（慢约 4 倍）' },
+  { id: 'htdemucs_6s', label: '六轨（多吉他、钢琴）' },
 ] as const
+
+export const isSeparationModel = (id: string | null): id is SeparationModel => SEPARATION_MODELS.some((m) => m.id === id)
 export type SeparationModel = (typeof SEPARATION_MODELS)[number]['id']
 
 export type SeparationPhase = 'uploading' | 'queued' | 'loading' | 'running' | 'downloading'

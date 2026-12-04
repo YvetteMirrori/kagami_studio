@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { AudioClip } from '../audio/clip'
-import { separateStems, SEPARATION_MODELS, type SeparationModel, type SeparationPhase, type Stem } from '../audio/stems'
+import { isSeparationModel, separateStems, SEPARATION_MODELS, type SeparationModel, type SeparationPhase, type Stem } from '../audio/stems'
 import './StemSeparator.css'
 
 interface Props {
@@ -24,9 +24,10 @@ const MODEL_KEY = 'kagami.separationModel'
 
 /** 分轨（Demucs）：把片段分成 人声 / 鼓 / 贝斯 / 其他；分好的轨显示在主音轨下面，音量在调音台里调 */
 export default function StemSeparator({ clip, stems, onStems, flexRendering }: Props) {
-  const [model, setModel] = useState<SeparationModel>(() =>
-    localStorage.getItem(MODEL_KEY) === 'htdemucs_ft' ? 'htdemucs_ft' : 'htdemucs',
-  )
+  const [model, setModel] = useState<SeparationModel>(() => {
+    const saved = localStorage.getItem(MODEL_KEY)
+    return isSeparationModel(saved) ? saved : 'htdemucs'
+  })
   const [progress, setProgress] = useState<{ phase: SeparationPhase; value: number; started: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -96,7 +97,7 @@ export default function StemSeparator({ clip, stems, onStems, flexRendering }: P
           onChange={(e) => setModel(e.target.value as SeparationModel)}
           disabled={busy}
           aria-label="分轨模型"
-          title="高质量：4 个模型一起算，人声更干净，速度慢约 4 倍；第一次用要下载约 320 MB"
+          title="标准：四轨，最快。高质量：四轨，4 个模型一起算，人声更干净，慢约 4 倍，第一次用要下载约 320 MB。六轨：多分出吉他和钢琴（钢琴效果一般，串音较多），第一次用要下载约 55 MB"
         >
           {SEPARATION_MODELS.map((m) => (
             <option key={m.id} value={m.id}>
@@ -115,8 +116,8 @@ export default function StemSeparator({ clip, stems, onStems, flexRendering }: P
           {stems
             ? flexRendering
               ? '分轨正在按 Flex 渲染，渲染好之前先播放整段。'
-              : 'Demucs：人声 / 鼓 / 贝斯 / 其他，显示在主音轨下面；音量在下面的调音台里调。'
-            : 'Demucs（MIT）把片段分成 人声 / 鼓 / 贝斯 / 其他。有 NVIDIA 显卡时一首歌十几秒，只用 CPU 会慢很多。'}
+              : '分好的轨显示在主音轨下面；音量在下面的调音台里调。'
+            : 'Demucs（MIT）把片段分成 人声 / 鼓 / 贝斯 / 其他，六轨模型再多分出 吉他 / 钢琴。有 NVIDIA 显卡时一首歌十几秒，只用 CPU 会慢很多。'}
         </span>
       </div>
 
