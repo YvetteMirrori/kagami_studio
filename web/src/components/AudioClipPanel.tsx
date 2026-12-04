@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
+import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
 import TimelinePlugin from 'wavesurfer.js/dist/plugins/timeline.esm.js'
 import { beatSeconds, decodeAudioFile, formatBarsBeats, formatClock, type AudioClip } from '../audio/clip'
 import type { Meter } from '../audio/metronome'
+import type { BeatAnalysis } from '../audio/tempo'
 import './AudioClipPanel.css'
 
 interface Props {
@@ -10,6 +12,10 @@ interface Props {
   meter: Meter
   clip: AudioClip | null
   onClipChange: (clip: AudioClip | null) => void
+  /** 速度分析结果：在波形上画拍点（小节首拍更醒目） */
+  analysis: BeatAnalysis | null
+  /** 外部请求跳转（例如点击速度曲线）；n 每次递增，保证同一时间也能重复跳 */
+  seekRequest: { time: number; n: number } | null
 }
 
 const MIN_ZOOM = 10
@@ -19,11 +25,12 @@ function cssVar(name: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 }
 
-export default function AudioClipPanel({ tempo, meter, clip, onClipChange }: Props) {
+export default function AudioClipPanel({ tempo, meter, clip, onClipChange, analysis, seekRequest }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const wsRef = useRef<WaveSurfer | null>(null)
   const timelineRef = useRef<ReturnType<typeof TimelinePlugin.create> | null>(null)
+  const regionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null)
 
   const [ready, setReady] = useState(false)
   const [playing, setPlaying] = useState(false)
@@ -48,6 +55,7 @@ export default function AudioClipPanel({ tempo, meter, clip, onClipChange }: Pro
       dragToSeek: true,
     })
     wsRef.current = ws
+    regionsRef.current = ws.registerPlugin(RegionsPlugin.create())
     const subs = [
       ws.on('ready', () => setReady(true)),
       ws.on('play', () => setPlaying(true)),
@@ -62,6 +70,7 @@ export default function AudioClipPanel({ tempo, meter, clip, onClipChange }: Pro
       ws.destroy()
       wsRef.current = null
       timelineRef.current = null
+      regionsRef.current = null
       setReady(false)
       setPlaying(false)
       setTime(0)
@@ -93,6 +102,30 @@ export default function AudioClipPanel({ tempo, meter, clip, onClipChange }: Pro
   useEffect(() => {
     if (ready) wsRef.current?.zoom(zoom)
   }, [ready, zoom])
+
+  // 拍点标记：普通拍是淡色细线，小节首拍用主色。
+  // 不标小节号，免得和上面按项目速度画的标尺编号混淆；检测到的小节号在速度分析的提示和表格里
+  useEffect(() => {
+    const regions = regionsRef.current
+    if (!regions || !ready) return
+    regions.clearRegions()
+    if (!analysis) return
+    const beatColor = cssVar('--beat-marker')
+    const downbeatColor = cssVar('--accent')
+    const downbeats = new Set(analysis.downbeats.map((t) => t.toFixed(3)))
+    for (const t of analysis.beats) {
+      regions.addRegion({
+        start: t,
+        color: downbeats.has(t.toFixed(3)) ? downbeatColor : beatColor,
+        drag: false,
+        resize: false,
+      })
+    }
+  }, [ready, analysis])
+
+  useEffect(() => {
+    if (seekRequest && ready) wsRef.current?.setTime(seekRequest.time)
+  }, [seekRequest, ready])
 
   const loadFile = async (file: File | undefined) => {
     if (!file) return
