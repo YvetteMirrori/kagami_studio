@@ -139,28 +139,6 @@
   transform: scale(1.04);
 }
 
-/* 踩在拍上：听到的那一下闪一下。两个同样的动画轮流用，连续闪同一格时也会重新播放 */
-.step.flash-a {
-  animation: step-flash-a 220ms ease-out;
-}
-.step.flash-b {
-  animation: step-flash-b 220ms ease-out;
-}
-@keyframes step-flash-a {
-  from {
-    box-shadow: 0 0 0 3px var(--text);
-    transform: scale(1.08);
-    filter: brightness(1.4);
-  }
-}
-@keyframes step-flash-b {
-  from {
-    box-shadow: 0 0 0 3px var(--text);
-    transform: scale(1.08);
-    filter: brightness(1.4);
-  }
-}
-
 .latency-value {
   min-width: 4em;
   color: var(--text);

@@ -23,7 +23,7 @@ const SUBDIVISIONS = [
 
 /**
  * 格子提示：
- * - onbeat：听到哪一下，那一格就闪一下
+ * - onbeat：听到哪一下，那一格就亮着，直到下一下
  * - ahead：听到这一下时，下一格就亮着等着（预告）
  */
 type CueMode = 'onbeat' | 'ahead'
@@ -53,8 +53,8 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   // 拍号从外面被改掉（例如应用片段速度）时，按新拍号重建步进图案
   if (pattern.length !== meter.beatsPerBar * meter.subdivision) setPattern(defaultPattern(meter))
   const [volume, setVolume] = useState(-6)
-  // 刚听到的是哪一格；count 每听到一下加 1，用来让"闪一下"的动画每次都重新播放
-  const [heard, setHeard] = useState({ index: -1, count: 0 })
+  // 刚听到的是哪一格（-1 表示停止）
+  const [heard, setHeard] = useState(-1)
   const [cueMode, setCueMode] = useState<CueMode>(() => (localStorage.getItem(CUE_KEY) === 'ahead' ? 'ahead' : 'onbeat'))
   const [latencyMs, setLatencyMs] = useState(() => Math.round(engine.outputLatency * 1000))
   // 正在测量延迟时，记录每次敲击比拍头晚了多少秒；null 表示没在测量
@@ -64,7 +64,7 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
 
   const tapsRef = useRef<number[]>([])
 
-  useEffect(() => engine.onStep((index) => setHeard((h) => ({ index, count: h.count + 1 }))), [])
+  useEffect(() => engine.onStep(setHeard), [])
 
   useEffect(() => {
     engine.setClickVolume(volume)
@@ -136,14 +136,12 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   }
 
   const steps = meter.beatsPerBar * meter.subdivision
-  const cued = cueMode === 'ahead' && heard.index >= 0 ? (heard.index + 1) % steps : -1
-  const flashing = cueMode === 'onbeat' && heard.index >= 0 ? heard.index : -1
+  const lit = heard < 0 ? -1 : cueMode === 'ahead' ? (heard + 1) % steps : heard
   const stepClass = (level: StepLevel, index: number) =>
     [
       'step',
       `level-${level}`,
-      index === cued ? 'current' : '',
-      index === flashing ? `flash-${heard.count % 2 ? 'a' : 'b'}` : '',
+      index === lit ? 'current' : '',
       index % meter.subdivision === 0 ? 'beat-start' : '',
     ]
       .filter(Boolean)
@@ -231,7 +229,7 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
             ))}
           </select>
         </label>
-        <label title="踩在拍上：听到哪一下，那一格闪一下。提前一拍：听到这一下时，下一格就亮着等着，用来预告">
+        <label title="踩在拍上：听到哪一下，那一格就亮着。提前一拍：听到这一下时，下一格就亮着等着，用来预告">
           格子提示
           <select value={cueMode} onChange={(e) => setCueMode(e.target.value as CueMode)}>
             {CUE_MODES.map((m) => (
