@@ -34,20 +34,52 @@ export async function waveformBlob(buffer: AudioBuffer): Promise<Blob> {
   source.connect(offline.destination)
   source.start()
   const mono = (await offline.startRendering()).getChannelData(0)
-  const view = new DataView(new ArrayBuffer(44 + mono.length * 2))
+  return encodeWav([mono], sampleRate)
+}
+
+/** 把若干声道（每个声道一个 Float32Array，长度相同）编码成 16 位 PCM WAV */
+export function encodeWav(channels: Float32Array[], sampleRate: number): Blob {
+  const n = channels.length
+  const frames = channels[0]?.length ?? 0
+  const bytes = frames * n * 2
+  const view = new DataView(new ArrayBuffer(44 + bytes))
   const text = (offset: number, s: string) => [...s].forEach((c, i) => view.setUint8(offset + i, c.charCodeAt(0)))
   text(0, 'RIFF')
-  view.setUint32(4, 36 + mono.length * 2, true)
+  view.setUint32(4, 36 + bytes, true)
   text(8, 'WAVEfmt ')
   view.setUint32(16, 16, true)
   view.setUint16(20, 1, true) // PCM
-  view.setUint16(22, 1, true) // 单声道
+  view.setUint16(22, n, true)
   view.setUint32(24, sampleRate, true)
-  view.setUint32(28, sampleRate * 2, true)
-  view.setUint16(32, 2, true)
+  view.setUint32(28, sampleRate * n * 2, true)
+  view.setUint16(32, n * 2, true)
   view.setUint16(34, 16, true)
   text(36, 'data')
-  view.setUint32(40, mono.length * 2, true)
-  for (let i = 0; i < mono.length; i++) view.setInt16(44 + i * 2, Math.max(-1, Math.min(1, mono[i])) * 0x7fff, true)
+  view.setUint32(40, bytes, true)
+  let offset = 44
+  for (let i = 0; i < frames; i++) {
+    for (let c = 0; c < n; c++) {
+      view.setInt16(offset, Math.max(-1, Math.min(1, channels[c][i])) * 0x7fff, true)
+      offset += 2
+    }
+  }
   return new Blob([view.buffer], { type: 'audio/wav' })
+}
+
+/** AudioBuffer → WAV 文件 */
+export function bufferToWav(buffer: AudioBuffer): Blob {
+  return encodeWav(
+    Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c)),
+    buffer.sampleRate,
+  )
+}
+
+/** 让浏览器下载一个文件 */
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }

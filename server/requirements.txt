@@ -8,3 +8,5 @@ numpy
 beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
 # 瞬变（音头）检测，ISC：https://github.com/librosa/librosa
 librosa
+# 分轨（人声 / 鼓 / 贝斯 / 其他），MIT：https://github.com/adefossez/demucs
+demucs>=4.1.0

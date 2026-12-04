@@ -1,0 +1,134 @@
+.stems-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.stems-row,
+.stems-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.stems-row button,
+.stems-presets button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.stems-row .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.stems-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.stems-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stems-progress .bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.stems-progress .fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 300ms ease;
+}
+
+/* 还不知道进度的阶段（上传、加载模型）：来回滑动的一小段 */
+.stems-progress .fill.indeterminate {
+  width: 30%;
+  animation: stems-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes stems-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
+
+.stems-mixer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.stems-mixer.is-off {
+  opacity: 0.55;
+}
+
+.stem {
+  display: grid;
+  grid-template-columns: 3em auto auto minmax(60px, 1fr) 4.2em auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.stem.is-silent .stem-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.stem-name {
+  font-size: 14px;
+}
+
+.stem-btn {
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.stem-btn.mute.is-on {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.stem-btn.solo.is-on {
+  background: #eab308;
+  border-color: #eab308;
+  color: #1d1b22;
+}
+
+.stem input[type='range'] {
+  accent-color: var(--accent);
+  width: 100%;
+  min-width: 0;
+}
+
+.stem-db {
+  min-width: 4.5em;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.stem-download {
+  padding: 4px 10px;
+  font-size: 13px;
+}

@@ -9,6 +9,12 @@ const VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
 const WINDOW = 0.1
 
 type Listener = () => void
+
+/** 一条要播放的音轨：原始片段（或 Flex 之后的），或者分轨后的某一轨 */
+export interface PlayTrack {
+  id: string
+  buffer: AudioBuffer
+}
 const LATENCY_KEY = 'kagami.outputLatency'
 
 /**
@@ -25,7 +31,11 @@ class ProjectEngine {
   private clickVolume = -6
   private clipVolume = 0
   private synth: Tone.Synth | null = null
-  private player: Tone.Player | null = null
+  /** 片段的音轨都接到这条总线上，总线音量就是"片段音量" */
+  private clipBus: Tone.Volume | null = null
+  private players = new Map<string, Tone.Player>()
+  /** 每条音轨的音量（dB，-Infinity 表示静音），换音频时保留 */
+  private trackLevels = new Map<string, number>()
   private clipDuration = 0
   private repeatId: number | null = null
   /** 已经排到哪一秒（Transport 时间），避免重复或漏排 */
@@ -110,23 +120,37 @@ class ProjectEngine {
 
   setClipVolume(db: number): void {
     this.clipVolume = db
-    if (this.player) this.player.volume.value = db
+    if (this.clipBus) this.clipBus.volume.value = db
   }
 
-  /** 换片段（或换成 Flex 之后的音频）：片段从项目的 0 秒开始播放；正在播放的话从当前位置接着播 */
-  setClip(buffer: AudioBuffer | null): void {
+  /**
+   * 换要播放的音轨（片段、Flex 之后的音频、或分轨）：都从项目的 0 秒开始播放；
+   * 正在播放的话从当前位置接着播
+   */
+  setTracks(tracks: PlayTrack[]): void {
     const wasPlaying = this.isPlaying
     if (wasPlaying) this.pause()
-    this.player?.unsync().dispose()
-    this.player = null
+    this.players.forEach((p) => p.unsync().dispose())
+    this.players.clear()
     this.clipDuration = 0
-    if (buffer) {
-      this.player = new Tone.Player(new Tone.ToneAudioBuffer(buffer)).toDestination()
-      this.player.volume.value = this.clipVolume
-      this.player.sync().start(0)
-      this.clipDuration = buffer.duration
+    if (tracks.length && !this.clipBus) {
+      this.clipBus = new Tone.Volume(this.clipVolume).toDestination()
+    }
+    for (const track of tracks) {
+      const player = new Tone.Player(new Tone.ToneAudioBuffer(track.buffer)).connect(this.clipBus!)
+      player.volume.value = this.trackLevels.get(track.id) ?? 0
+      player.sync().start(0)
+      this.players.set(track.id, player)
+      this.clipDuration = Math.max(this.clipDuration, track.buffer.duration)
     }
     if (wasPlaying) void this.play()
+  }
+
+  /** 某条音轨的音量（dB）；-Infinity 表示静音 */
+  setTrackLevel(id: string, db: number): void {
+    this.trackLevels.set(id, db)
+    const player = this.players.get(id)
+    if (player) player.volume.value = db
   }
 
   get clipLength(): number {
