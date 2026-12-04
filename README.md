@@ -5,7 +5,9 @@
 ## 目录
 
 - `web/`：前端（Vite + React + TypeScript，音频用 [Tone.js](https://tonejs.github.io/)，波形用 [wavesurfer.js](https://wavesurfer.xyz/)）
-- `server/`：Python 后端（FastAPI + PyTorch），跑需要模型的分析。速度分析用 [Beat This!](https://github.com/CPJKU/beat_this)（MIT）
+- `server/`：Python 后端（FastAPI + PyTorch），跑音频分析。速度分析用 [Beat This!](https://github.com/CPJKU/beat_this)（MIT），瞬变分析用 [librosa](https://github.com/librosa/librosa)（ISC）
+
+Flex 的变速不变调用 [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/)（MIT），在浏览器里运行。
 
 ## 本地运行
 
@@ -30,6 +32,8 @@ cd server
 
 第一次分析时会自动下载 Beat This! 的模型文件（约 80MB）。
 
+拉取新代码后如果 `requirements.txt` 有变化（例如新加了 librosa），再运行一次上面的 `pip install -r requirements.txt`。
+
 ### 前端
 
 ```powershell
@@ -47,3 +51,4 @@ npm run dev
 - 音频导入与波形：拖入或选择音频文件（WAV / MP3 / M4A / FLAC / OGG），显示波形和按项目速度画的小节标尺，点击跳转、缩放、片段音量
 - 速度分析：用 Beat This! 检测每一拍和小节首拍，得到随时间变化的速度曲线；可调平滑程度、修正 ×2 / ÷2；显示平均速度、速度范围、估计拍号、每小节速度；拍点标在波形上，点击曲线或表格可跳转
 - 应用片段速度到项目：项目速度改成跟随片段的速度轨道（可变速度），小节线和节拍器对齐到检测到的拍点，拍号按检测结果自动调整；可一键改回固定速度（用平均速度）
+- Flex（瞬变分析）：用 librosa 检测片段里的瞬变，作为标记显示在波形上；拖动标记移动瞬变，两边的音频变速不变调地拉伸或压缩；可调灵敏度、双击加 / 删标记、按项目速度的网格量化（拍 / 半拍 / 三连音 / 1/4 拍，可调强度）、一键复原；关掉 Flex 播放原始音频，标记保留

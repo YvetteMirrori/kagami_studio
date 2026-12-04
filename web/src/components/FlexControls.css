@@ -1,0 +1,58 @@
+.flex-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.flex-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.flex-row button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.flex-row button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.flex-toggle {
+  min-width: 84px;
+  font-weight: 600;
+}
+
+.flex-toggle.is-on {
+  background: var(--flex);
+  border-color: var(--flex);
+  color: #1d1b22;
+}
+
+.flex-status {
+  min-width: 96px;
+  font-size: 13px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.flex-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.flex-group select {
+  padding: 7px 8px;
+}
+
+.flex-controls .hint,
+.flex-controls .error {
+  margin: 0;
+}

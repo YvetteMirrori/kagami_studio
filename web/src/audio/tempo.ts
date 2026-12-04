@@ -1,3 +1,5 @@
+import { analyzeOnBackend } from './api'
+
 /** 后端（Beat This!）返回的拍点分析结果，时间都是秒 */
 export interface BeatAnalysis {
   beats: number[]
@@ -21,45 +23,9 @@ export interface BarTempo {
   bpm: number
 }
 
-const ANALYSIS_SR = 22050 // Beat This! 内部用的采样率，前端先转好，传输量更小
-
-/** 把片段转成单声道 22.05 kHz 发给后端，拿回拍点 */
+/** 把片段转成单声道发给后端（Beat This!），拿回拍点 */
 export async function analyzeBeats(buffer: AudioBuffer, signal?: AbortSignal): Promise<BeatAnalysis> {
-  const length = Math.ceil(buffer.duration * ANALYSIS_SR)
-  const offline = new OfflineAudioContext(1, length, ANALYSIS_SR) // 单声道输出会自动把立体声混成单声道
-  const source = offline.createBufferSource()
-  source.buffer = buffer
-  source.connect(offline.destination)
-  source.start()
-  const mono = (await offline.startRendering()).getChannelData(0)
-
-  let res: Response
-  try {
-    res = await fetch(`/api/analyze/beats?sr=${ANALYSIS_SR}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/octet-stream' },
-      body: mono,
-      signal,
-    })
-  } catch (e) {
-    if ((e as Error).name === 'AbortError') throw e
-    throw new Error('连不上分析后端，请确认后端已经启动（见 README）')
-  }
-  if (!res.ok) {
-    let detail = `HTTP ${res.status}`
-    try {
-      const body = await res.json()
-      if (typeof body.detail === 'string') detail = body.detail
-    } catch {
-      /* 不是 JSON（例如后端没启动时 Vite 代理返回的错误页） */
-    }
-    // 后端没启动时，Vite 代理返回 5xx 且没有 JSON 说明
-    if (res.status >= 500 && detail.startsWith('HTTP')) {
-      detail = '连不上分析后端，请确认后端已经启动（见 README）'
-    }
-    throw new Error(detail)
-  }
-  return cleanAnalysis((await res.json()) as BeatAnalysis)
+  return cleanAnalysis(await analyzeOnBackend<BeatAnalysis>('/api/analyze/beats', buffer, signal))
 }
 
 function median(values: number[]): number {

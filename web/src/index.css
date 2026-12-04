@@ -12,6 +12,7 @@
   --control: #f1eff5;
   --wave: #b9a6f0;
   --beat-marker: rgb(29 27 34 / 0.25);
+  --flex: #d97706;
   --danger: #c62845;
 
   color-scheme: light dark;
@@ -36,6 +37,7 @@
     --control: #26232e;
     --wave: #5a4a8c;
     --beat-marker: rgb(236 233 243 / 0.25);
+    --flex: #f59e0b;
     --danger: #ff6b84;
   }
 }
