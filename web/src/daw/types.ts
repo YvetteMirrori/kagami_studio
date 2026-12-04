@@ -1,0 +1,120 @@
+import type { FlexState } from '../audio/flex'
+import type { StepLevel } from '../audio/metronome'
+import type { StemId } from '../audio/stems'
+import type { BeatAnalysis } from '../audio/tempo'
+import type { TempoModel } from '../audio/tempoModel'
+
+/** 从第几小节开始换拍号（bar 从 0 起算，0 = 第 1 小节）；beatsPerBar 是每小节几拍 */
+export interface MeterChange {
+  bar: number
+  beatsPerBar: number
+}
+
+/**
+ * 一段音频片段（Region）。
+ * - start：在时间线上的位置，单位是"拍"（0 = 第 1 小节第 1 拍，可以是小数、负数）
+ * - srcStart / srcEnd：用的是原始音频的哪一段（秒，原始时间，不受 Flex 影响）
+ * 播放时按所属音频组的 Flex 时间映射，播放渲染后音频里对应的那一段。
+ */
+export interface Region {
+  id: string
+  sourceId: string
+  start: number
+  srcStart: number
+  srcEnd: number
+}
+
+export interface Track {
+  id: string
+  name: string
+  color: string
+  /** 新导入 / 分轨时这条轨用的音频 */
+  sourceId: string
+  regions: Region[]
+  /** 推子（dB），MIN_DB 以下静音 */
+  volume: number
+  /** 声像 -1（左）~ 1（右） */
+  pan: number
+  mute: boolean
+  solo: boolean
+}
+
+/** 一份音频（导入的文件，或分轨出来的一轨）。音频数据不在 Doc 里，在 buffers 里按 id 存 */
+export interface Source {
+  id: string
+  name: string
+  /** 同一个导入文件和它的分轨属于同一组：共用 Flex 和分析结果 */
+  groupId: string
+  stem: StemId | null
+  duration: number
+}
+
+/** 一组音频（一个导入的文件 + 它的分轨）：Flex 和速度分析都按组 */
+export interface Group {
+  id: string
+  name: string
+  /** 原始文件（保存工程用） */
+  fileSourceId: string
+  flexOn: boolean
+  flex: FlexState | null
+  /**
+   * Flex 和跟随（Logic 的 Flex & Follow）：音频按拍绑定到网格上的锚点（本地位置 pos ↔ 拍 beat），
+   * 改速度时音频跟着伸缩（变速不变调）。Flex 关着时不起作用。见 follow.ts
+   */
+  follow: { anchors: { pos: number; beat: number }[] } | null
+  analysis: BeatAnalysis | null
+}
+
+export interface ChordSegment {
+  /** 时间线上的秒 */
+  start: number
+  end: number
+  label: string
+  root: number | null
+  quality: string | null
+  bass: number | null
+}
+
+export interface KeyInfo {
+  root: number
+  mode: 'major' | 'minor'
+  name: string
+}
+
+/** 整个工程（可撤销的部分） */
+export interface Doc {
+  tempo: TempoModel
+  /** 以几分音符为一拍（全曲统一） */
+  beatUnit: number
+  /** 拍号变化，按 bar 排序，第一个一定是 bar 0 */
+  meters: MeterChange[]
+  /** 节拍器：每拍细分几步，以及第一个拍号下的步进图案 */
+  subdivision: number
+  pattern: StepLevel[]
+  sources: Record<string, Source>
+  groups: Record<string, Group>
+  tracks: Track[]
+  chords: ChordSegment[]
+  key: KeyInfo | null
+  /** 节拍器轨的推子 */
+  click: { volume: number; mute: boolean }
+  master: { volume: number }
+  nextId: number
+}
+
+/** 选区：按拍的范围 + 哪些轨 */
+export interface RangeSelection {
+  start: number
+  end: number
+  trackIds: string[]
+}
+
+export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'off'
+/** 工具（同 Logic）：指针、选取框（按范围选）、剪刀、胶水（合并）、橡皮擦 */
+export type Tool = 'pointer' | 'marquee' | 'scissors' | 'glue' | 'eraser'
+
+/** 剪贴板：相对选区开头的片段 */
+export interface Clipboard {
+  length: number
+  items: { trackId: string; region: Omit<Region, 'id'> }[]
+}

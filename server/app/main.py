@@ -1,7 +1,8 @@
 """kagami_studio 后端：音频分析（速度分析、瞬变分析）和 Demucs 分轨。
 
 启动（在 server 目录下）：
-    .venv\\Scripts\\python -m uvicorn app.main:app --port 8000
+    Windows：      .venv\\Scripts\\python -m uvicorn app.main:app --port 8000
+    macOS / Linux：.venv/bin/python -m uvicorn app.main:app --port 8000
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ def _get_beat_model():
         import torch
         from beat_this.inference import Audio2Beats
 
+        # Beat This! 模型小，在 Apple 芯片上 MPS 反而比 CPU 慢（30 秒片段约 2.7 秒对 0.5 秒），所以只用 CUDA 或 CPU
         _device = "cuda" if torch.cuda.is_available() else "cpu"
         _beat_model = Audio2Beats(checkpoint_path="final0", device=_device, dbn=False)
     return _beat_model
@@ -42,6 +44,7 @@ def health():
     return {
         "ok": True,
         "cuda": torch.cuda.is_available(),
+        "mps": torch.backends.mps.is_available(),
         "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
         "beat_model_loaded": _beat_model is not None,
     }
@@ -90,6 +93,24 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
         "device": _device,
         "elapsed": round(elapsed, 3),
     }
+
+
+@app.post("/api/analyze/chords")
+async def analyze_chords_endpoint(request: Request, sr: int = Query(..., ge=8000, le=192000)):
+    """和弦识别（librosa 色度 + 模板 + Viterbi，见 chords.py）。返回每段和弦的起止时间、名称和全曲的调。"""
+    signal = await _read_pcm(request, sr)
+
+    def run():
+        from .chords import analyze_chords
+
+        started = time.perf_counter()
+        result = analyze_chords(signal, sr)
+        result["elapsed"] = round(time.perf_counter() - started, 3)
+        return result
+
+    from starlette.concurrency import run_in_threadpool
+
+    return await run_in_threadpool(run)
 
 
 # 瞬变分析的时间分辨率：22.05 kHz 下 128 个采样约 5.8 毫秒

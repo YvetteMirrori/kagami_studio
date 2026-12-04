@@ -1,277 +1,203 @@
-import { useEffect, useMemo, useState } from 'react'
-import { alignToAverage } from './audio/averageTempo'
-import type { AudioClip } from './audio/clip'
-import { engine, type PlayTrack } from './audio/engine'
-import { hasChanges, mapTimes, renderFlex, timeMap, type FlexState } from './audio/flex'
-import { defaultDb, faderToDb } from './audio/mixer'
-import { defaultPattern, type Meter, type StepLevel } from './audio/metronome'
-import type { BeatAnalysis } from './audio/tempo'
-import type { Stem } from './audio/stems'
-import { buildTrack, type TempoModel } from './audio/tempoModel'
-import AudioClipPanel from './components/AudioClipPanel'
-import Metronome from './components/Metronome'
-import MixerPanel from './components/MixerPanel'
-import StemSeparator from './components/StemSeparator'
-import TempoAnalysisPanel from './components/TempoAnalysisPanel'
-import TransportBar from './components/TransportBar'
-
-/** 用平均速度替代之前的状态，撤销时恢复；applied 是替代时设的项目速度 */
-interface BeforeAverage {
-  model: TempoModel
-  meter: Meter
-  flex: FlexState | null
-  flexOn: boolean
-  applied: TempoModel
-}
-
-/** 渲染好的 Flex 音频，以及它是按哪个 Flex 状态渲染的；有分轨时，每一轨也按同样的 Flex 渲染 */
-interface Rendered {
-  flex: FlexState
-  buffer: AudioBuffer
-  /** 按哪一组分轨渲染的（null 表示没渲染分轨） */
-  stemSource: Stem[] | null
-  stems: AudioBuffer[] | null
-}
-
-const INITIAL_METER: Meter = { beatsPerBar: 4, beatUnit: 4, subdivision: 1 }
-
-/** 只保留某几个键 */
-const pick = <T,>(obj: Record<string, T>, keys: string[]) =>
-  Object.fromEntries(Object.entries(obj).filter(([k]) => keys.includes(k)))
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import SignalsmithStretch from 'signalsmith-stretch'
+import { engine } from './audio/engine'
+import { beatOf, snapBeat, timeOf } from './daw/grid'
+import { placement } from './daw/regions'
+import { barAtBeat, barStart } from './daw/grid'
+import {
+  copySelection,
+  cutSelection,
+  deleteSelection,
+  duplicateSelection,
+  importAudio,
+  joinRegions,
+  nudgeRegions,
+  pasteAt,
+  splitAt,
+  splitRange,
+} from './daw/ops'
+import type { Tool } from './daw/types'
+import { SessionProvider } from './daw/Session'
+import { useSession } from './daw/sessionContext'
+import { isProjectFile, openProjectFile } from './project/projectFile'
+import Arrange from './ui/Arrange'
+import ControlBar from './ui/ControlBar'
+import ContextMenu from './ui/ContextMenu'
+import EditorPane from './ui/EditorPane'
+import Inspector from './ui/Inspector'
+import MenuBar from './ui/MenuBar'
+import StatusBar from './ui/StatusBar'
+import { TOOLS } from './ui/tools'
+import './ui/daw.css'
 
 export default function App() {
-  // 项目速度（固定或跟随片段）和拍号放在最上层：播放栏、节拍器、波形标尺都共用
-  const [model, setModel] = useState<TempoModel>({ kind: 'fixed', bpm: 120 })
-  const [meter, setMeter] = useState<Meter>(INITIAL_METER)
-  // 节拍器步进图案：节拍器面板编辑，节拍器轨道的波形也按它画
-  const [pattern, setPattern] = useState<StepLevel[]>(() => defaultPattern(INITIAL_METER))
-  const [clip, setClip] = useState<AudioClip | null>(null)
-  const [analysis, setAnalysis] = useState<BeatAnalysis | null>(null)
-  // Flex：标记和改动属于当前片段；关掉 Flex 时播放原始音频，标记保留
-  const [flexOn, setFlexOn] = useState(false)
-  const [flex, setFlex] = useState<FlexState | null>(null)
-  const [rendered, setRendered] = useState<Rendered | null>(null)
-  const [renderError, setRenderError] = useState<string | null>(null)
-  const [beforeAverage, setBeforeAverage] = useState<BeforeAverage | null>(null)
-  // 分轨结果属于当前片段
-  const [stems, setStems] = useState<Stem[] | null>(null)
-  // 每条轨的开关和音量（dB）：click 是节拍器，mix 是主音轨，其余是分轨（vocals / drums / bass / other）
-  const [trackOn, setTrackOn] = useState<Record<string, boolean>>({ click: true, mix: true })
-  const [trackDb, setTrackDb] = useState<Record<string, number>>({})
-
-  const flexActive = !!clip && flexOn && hasChanges(flex)
-  // 实际播放的音频：Flex 有改动并且渲染好了就用渲染结果（渲染新的期间先用上一版）
-  const played = flexActive && rendered ? rendered : null
-  const playBuffer = played?.buffer ?? clip?.buffer ?? null
-  const rendering = flexActive && (rendered?.flex !== flex || rendered.stemSource !== stems)
-
-  // Flex 改动后在后台渲染（稍等一下再开始，连续调整时不用每次都渲染）
-  useEffect(() => {
-    if (!clip || !flexActive || !flex) return
-    let cancelled = false
-    const timer = setTimeout(() => {
-      const points = timeMap(flex, clip.buffer.duration)
-      Promise.all([renderFlex(clip.buffer, points), ...(stems ?? []).map((s) => renderFlex(s.buffer, points))])
-        .then(([buffer, ...stemBuffers]) => {
-          if (cancelled) return
-          setRendered({ flex, buffer, stemSource: stems, stems: stems ? stemBuffers : null })
-          setRenderError(null)
-        })
-        .catch((e: Error) => {
-          if (!cancelled) setRenderError(`Flex 渲染失败：${e.message}`)
-        })
-    }, 150)
-    return () => {
-      cancelled = true
-      clearTimeout(timer)
-    }
-  }, [clip, flex, flexActive, stems])
-
-  // 正在用的分轨音频：Flex 时用渲染好的分轨（和主音轨用同一版 Flex）；还没按 Flex 渲染出分轨时是 null
-  const stemBuffers = useMemo(() => {
-    if (!stems) return null
-    if (!flexActive) return stems.map((s) => s.buffer)
-    return rendered?.stemSource === stems ? rendered.stems : null
-  }, [stems, flexActive, rendered])
-
-  // 要播放的音轨：主音轨 + 各分轨，一起挂在项目时钟上，用开关和音量决定听哪些
-  const tracks = useMemo<PlayTrack[]>(() => {
-    if (!playBuffer) return []
-    const list: PlayTrack[] = [{ id: 'mix', buffer: playBuffer }]
-    if (stems && stemBuffers) stems.forEach((s, i) => list.push({ id: s.id, buffer: stemBuffers[i] }))
-    return list
-  }, [playBuffer, stems, stemBuffers])
-
-  // 分轨的波形：Flex 渲染好之前先显示原始分轨
-  const stemLanes = useMemo(
-    () => stems?.map((s, i) => ({ id: s.id, buffer: stemBuffers?.[i] ?? s.buffer })) ?? null,
-    [stems, stemBuffers],
+  return (
+    <SessionProvider>
+      <Shell />
+    </SessionProvider>
   )
+}
 
-  // 拍点分析是在原始音频上做的；Flex 之后按时间映射挪到新位置，波形、速度曲线、应用速度都用挪过的
-  const shownAnalysis = useMemo(() => {
-    if (!analysis || !clip || !played) return analysis
-    const points = timeMap(played.flex, clip.buffer.duration)
-    return { ...analysis, beats: mapTimes(analysis.beats, points), downbeats: mapTimes(analysis.downbeats, points) }
-  }, [analysis, clip, played])
-
-  useEffect(() => engine.setModel(model), [model])
-
+function Shell() {
+  const s = useSession()
+  const sRef = useRef(s)
+  useLayoutEffect(() => {
+    sRef.current = s
+    // 开发时给自动测试看工程状态
+    if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine, SignalsmithStretch } })
+  })
+  const [dragOver, setDragOver] = useState(false)
+  const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)
+  const mouse = useRef({ x: 300, y: 200 })
   useEffect(() => {
-    engine.setTracks(tracks)
-  }, [tracks])
+    const onMove = (e: PointerEvent) => (mouse.current = { x: e.clientX, y: e.clientY })
+    window.addEventListener('pointermove', onMove)
+    return () => window.removeEventListener('pointermove', onMove)
+  }, [])
 
-  useEffect(() => engine.setPattern(pattern), [pattern])
-
-  // 开关和音量交给播放引擎。分轨还没按 Flex 渲染好时只有主音轨在播：开着任何一条分轨就先播整段
+  // 全局快捷键（输入框里打字时不算）
   useEffect(() => {
-    const anyStemOn = (stems ?? []).some((s) => trackOn[s.id])
-    const stemsPlaying = tracks.length > 1
-    for (const t of tracks) {
-      const on = t.id === 'mix' ? trackOn.mix || (!stemsPlaying && anyStemOn) : !!trackOn[t.id]
-      engine.setTrackLevel(t.id, on ? faderToDb(trackDb[t.id] ?? defaultDb(t.id)) : -Infinity)
+    const onKey = (e: KeyboardEvent) => {
+      const s = sRef.current
+      const target = e.target as HTMLElement
+      if (target.closest('input, select, textarea, [contenteditable]')) return
+      const mod = e.metaKey || e.ctrlKey
+      const key = e.key.toLowerCase()
+      const at = () => snapBeat(s.doc.meters, beatOf(s.doc, engine.seconds), s.ui.snap)
+      const handled = () => e.preventDefault()
+      if (key === ' ') {
+        handled()
+        void engine.toggle()
+      } else if (key === 'enter' || key === 'home') {
+        handled()
+        engine.seek(0)
+      } else if (mod && key === 'z') {
+        handled()
+        s.dispatch({ type: e.shiftKey ? 'redo' : 'undo' })
+      } else if (mod && key === 'y') {
+        handled()
+        s.dispatch({ type: 'redo' })
+      } else if (mod && key === 'x') {
+        handled()
+        cutSelection(s)
+      } else if (mod && key === 'c') {
+        handled()
+        copySelection(s)
+      } else if (mod && key === 'v') {
+        handled()
+        pasteAt(s, at(), e.shiftKey)
+      } else if (mod && key === 'd') {
+        handled()
+        duplicateSelection(s)
+      } else if (mod && key === 't') {
+        handled()
+        if (s.ui.range && s.ui.range.end > s.ui.range.start) splitRange(s)
+        else splitAt(s, at())
+      } else if (mod && key === 'a') {
+        handled()
+        s.setUi({ selected: s.doc.tracks.flatMap((t) => t.regions.map((r) => r.id)), range: null })
+      } else if (key === 'delete' || key === 'backspace') {
+        handled()
+        deleteSelection(s, e.shiftKey)
+      } else if (key === 'escape') {
+        s.setUi({ selected: [], range: null })
+      } else if (key === 'c' && !mod) {
+        s.setUi((u) => ({ cycleOn: !u.cycleOn && !!u.cycle }))
+      } else if (key === 'k' && !mod) {
+        s.dispatch({ type: 'patch', patch: { click: { ...s.doc.click, mute: !s.doc.click.mute } } })
+      } else if (mod && key === 'j') {
+        handled()
+        joinRegions(s, s.ui.selected)
+      } else if (mod && key === 'f') {
+        // Logic：⌘F 显示 / 隐藏 Flex
+        handled()
+        s.setUi((u) => ({ flexView: !u.flexView }))
+      } else if (key === 'x' && !mod) {
+        // Logic：X 开关调音台
+        s.setUi((u) => (u.editorOpen && u.editor === 'mixer' ? { editorOpen: false } : { editorOpen: true, editor: 'mixer' }))
+      } else if (key === 'e' && !mod) {
+        // Logic：E 开关编辑器（这里是 Flex 编辑）
+        s.setUi((u) => (u.editorOpen && u.editor === 'flex' ? { editorOpen: false } : { editorOpen: true, editor: 'flex' }))
+      } else if (key === 'i' && !mod) {
+        s.setUi((u) => ({ inspector: !u.inspector }))
+      } else if (key === 'g' && !mod) {
+        s.setUi((u) => ({ globalTracks: !u.globalTracks }))
+      } else if (key === 't' && !mod) {
+        // Logic：T 在鼠标处打开工具菜单
+        setToolMenu({ ...mouse.current })
+      } else if ((key === ',' || key === '.') && !mod) {
+        // 播放头前后移一小节
+        const b = beatOf(s.doc, engine.seconds)
+        const { bar, inBar } = barAtBeat(s.doc.meters, b + 1e-6)
+        const target = key === '.' ? bar + 1 : inBar > 0.01 ? bar : bar - 1
+        engine.seek(Math.max(0, timeOf(s.doc, barStart(s.doc.meters, target))))
+      } else if ((key === 'arrowleft' || key === 'arrowright') && e.altKey) {
+        // Logic：⌥←/→ 微移片段（按吸附单位）
+        handled()
+        const step = { bar: s.doc.meters[0].beatsPerBar, beat: 1, half: 0.5, quarter: 0.25, off: 0.0625 }[s.ui.snap]
+        nudgeRegions(s, key === 'arrowleft' ? -step : step)
+      } else if ((key === '=' || key === '+') && !mod) {
+        s.setUi((u) => ({ zoom: Math.min(800, u.zoom * 1.25) }))
+      } else if (key === '-' && !mod) {
+        s.setUi((u) => ({ zoom: Math.max(2, u.zoom / 1.25) }))
+      } else if ((key === 'm' || key === 's') && !mod) {
+        const t = s.doc.tracks.find((x) => x.id === s.ui.currentTrack)
+        if (t) s.dispatch({ type: 'track', id: t.id, patch: key === 'm' ? { mute: !t.mute } : { solo: !t.solo } })
+      }
     }
-  }, [tracks, stems, trackOn, trackDb])
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
-  useEffect(() => {
-    engine.setClickEnabled(trackOn.click)
-    engine.setClickVolume(faderToDb(trackDb.click ?? defaultDb('click')))
-  }, [trackOn.click, trackDb.click])
-
-  const toggleTrack = (id: string) => setTrackOn((t) => ({ ...t, [id]: !t[id] }))
-
-  /** 速度轨道和 Flex 只属于当前片段：换片段时，项目速度换回固定（用之前的平均速度），Flex 清空 */
-  const changeClip = (next: AudioClip | null) => {
-    setClip(next)
-    setAnalysis(null)
-    setFlexOn(false)
-    setFlex(null)
-    setRendered(null)
-    setRenderError(null)
-    setBeforeAverage(null)
-    setStems(null)
-    setTrackOn((t) => ({ click: t.click, mix: true }))
-    setTrackDb((d) => pick(d, ['click', 'mix']))
-    setModel((m) => (m.kind === 'track' ? { kind: 'fixed', bpm: Math.round(m.average) } : m))
-    engine.seek(0)
-  }
-
-  /** 拍号被程序改掉时（应用速度、用平均速度替代、撤销），节拍器也要按新拍号重建步进图案 */
-  const changeMeter = (next: Meter) => {
-    const same = next.beatsPerBar === meter.beatsPerBar && next.beatUnit === meter.beatUnit && next.subdivision === meter.subdivision
-    if (same) return
-    const nextPattern = defaultPattern(next)
-    setMeter(next)
-    setPattern(nextPattern)
-    engine.setMeter(next, nextPattern)
-  }
-
-  const applyClipTempo = (factor: number) => {
-    if (!shownAnalysis || !clip) return
-    const built = buildTrack(shownAnalysis, factor, clip.name)
-    if (!built) return
-    if (built.beatsPerBar) changeMeter({ ...meter, beatsPerBar: built.beatsPerBar })
-    setModel(built.model)
-  }
-
-  /** 用平均速度替代：项目速度固定为平均速度，片段的每一拍用 Flex 对齐到这个网格 */
-  const replaceWithAverage = (factor: number, round: boolean) => {
-    if (!analysis || !clip) return
-    const result = alignToAverage(analysis, factor, meter, clip.buffer.duration, round)
-    if (!result) return
-    // 连续替代多次时，撤销回到第一次替代之前
-    if (!beforeAverage) setBeforeAverage({ model, meter, flex, flexOn, applied: result.model })
-    else setBeforeAverage({ ...beforeAverage, applied: result.model })
-    if (result.beatsPerBar) changeMeter({ ...meter, beatsPerBar: result.beatsPerBar })
-    setModel(result.model)
-    setFlex(result.flex)
-    setFlexOn(true)
-  }
-
-  const undoAverage = () => {
-    if (!beforeAverage) return
-    changeMeter(beforeAverage.meter)
-    setModel(beforeAverage.model)
-    setFlex(beforeAverage.flex)
-    setFlexOn(beforeAverage.flexOn)
-    setBeforeAverage(null)
-  }
-
-  const revertToFixed = () => {
-    setModel((m) => (m.kind === 'track' ? { kind: 'fixed', bpm: Math.round(m.average * 10) / 10 } : m))
+  // 把文件拖进窗口：音频导入成新轨，.kagami 打开工程
+  const onDrop = async (e: React.DragEvent) => {
+    e.preventDefault()
+    setDragOver(false)
+    for (const file of Array.from(e.dataTransfer.files)) {
+      try {
+        if (isProjectFile(file)) await openProjectFile(s, file)
+        else await importAudio(s, file)
+      } catch (err) {
+        s.setStatus({ text: (err as Error).message || `无法打开「${file.name}」`, error: true })
+      }
+    }
   }
 
   return (
-    <main className="app">
-      <header className="app-header">
-        <h1>Kagami Studio</h1>
-        <p>主唱的音频工作台</p>
-      </header>
-      <TransportBar model={model} meter={meter} clickOn={trackOn.click} onClickToggle={(on) => setTrackOn((t) => ({ ...t, click: on }))} />
-      <div className="stack">
-        <Metronome
-          model={model}
-          onTempoChange={(bpm) => setModel((m) => ({ kind: 'fixed', bpm, offset: m.kind === 'fixed' ? m.offset : undefined }))}
-          meter={meter}
-          onMeterChange={changeMeter}
-          pattern={pattern}
-          onPatternChange={setPattern}
-        />
-        <AudioClipPanel
-          model={model}
-          meter={meter}
-          clip={clip}
-          onClipChange={changeClip}
-          analysis={shownAnalysis}
-          playBuffer={playBuffer}
-          flexOn={flexOn}
-          onFlexToggle={setFlexOn}
-          flex={flex}
-          onFlexChange={setFlex}
-          flexRendering={rendering}
-          flexError={renderError}
-          pattern={pattern}
-          trackOn={trackOn}
-          onTrackToggle={toggleTrack}
-          stemLanes={stemLanes}
-        >
-          {clip && (
-            <StemSeparator
-              clip={clip}
-              stems={stems}
-              onStems={(next) => {
-                // 分完轨默认听分轨：主音轨关掉，各分轨打开
-                setStems(next)
-                setTrackOn((t) => ({ ...t, mix: false, ...Object.fromEntries(next.map((s) => [s.id, true])) }))
-              }}
-              flexRendering={rendering && !!stems && !stemBuffers}
-            />
-          )}
-        </AudioClipPanel>
-        <MixerPanel
-          clip={clip}
-          stems={stems}
-          tracks={tracks}
-          flexActive={flexActive}
-          trackOn={trackOn}
-          onTrackOn={(patch) => setTrackOn((t) => ({ ...t, ...patch }))}
-          trackDb={trackDb}
-          onTrackDb={(id, db) => setTrackDb((d) => ({ ...d, [id]: db }))}
-        />
-        <TempoAnalysisPanel
-          clip={clip}
-          analysis={shownAnalysis}
-          onAnalysis={setAnalysis}
-          onSeek={(t) => engine.seek(t)}
-          onApply={applyClipTempo}
-          applied={model.kind === 'track' && clip !== null && model.source === clip.name}
-          onRevert={revertToFixed}
-          onReplaceAverage={replaceWithAverage}
-          averageApplied={beforeAverage !== null && model === beforeAverage.applied ? beforeAverage.applied : null}
-          onUndoAverage={undoAverage}
-          meter={meter}
-        />
+    <div
+      className={`shell ${dragOver ? 'drag-over' : ''}`}
+      onDragOver={(e) => {
+        e.preventDefault()
+        setDragOver(true)
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) setDragOver(false)
+      }}
+      onDrop={(e) => void onDrop(e)}
+      onContextMenu={(e) => e.preventDefault()}
+    >
+      <MenuBar />
+      <ControlBar />
+      <div className="main-row">
+        {s.ui.inspector && <Inspector />}
+        <Arrange />
       </div>
-    </main>
+      {toolMenu && (
+        <ContextMenu
+          x={toolMenu.x}
+          y={toolMenu.y}
+          onClose={() => setToolMenu(null)}
+          items={TOOLS.map((t) => ({
+            label: `${t.icon}  ${t.label}`,
+            shortcut: t.key.toUpperCase(),
+            key: t.key,
+            checked: s.ui.tool === t.id,
+            action: () => s.setUi({ tool: t.id as Tool }),
+          }))}
+        />
+      )}
+      {s.ui.editorOpen && <EditorPane />}
+      <StatusBar />
+    </div>
   )
 }

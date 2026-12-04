@@ -1,0 +1,129 @@
+/**
+ * 会话：工程状态（可撤销）+ 音频数据 + Flex 渲染 + 编辑界面状态，并把它们同步给播放引擎。
+ */
+import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
+import { engine, type PlayTrack } from '../audio/engine'
+import { faderToDb } from '../audio/mixer'
+import { timeOf } from './grid'
+import { placement, type Ctx } from './regions'
+import { SessionContext, type Session, type UiState } from './sessionContext'
+import { groupPoints, initialHistory, reducer } from './store'
+import type { Clipboard } from './types'
+
+const initialUi: UiState = {
+  range: null,
+  selected: [],
+  currentTrack: null,
+  snap: 'bar',
+  tool: 'pointer',
+  zoom: 40,
+  cycle: null,
+  cycleOn: false,
+  editor: 'mixer',
+  editorOpen: true,
+  flexView: false,
+  mascots: loadMascots(),
+  inspector: true,
+  globalTracks: true,
+}
+
+function loadMascots(): boolean {
+  try {
+    return localStorage.getItem('kagami.mascots') !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [history, dispatch] = useReducer(reducer, undefined, initialHistory)
+  const doc = history.present
+  const [ui, setUiState] = useState<UiState>(initialUi)
+  const setUi = useCallback(
+    (patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) =>
+      setUiState((u) => ({ ...u, ...(typeof patch === 'function' ? patch(u) : patch) })),
+    [],
+  )
+  const [buffers, setBuffers] = useState(() => new Map<string, AudioBuffer>())
+  const addBuffers = useCallback((entries: [string, AudioBuffer][]) => setBuffers((m) => new Map([...m, ...entries])), [])
+  const [files] = useState(() => new Map<string, File>())
+  const addFile = useCallback((id: string, file: File) => void files.set(id, file), [files])
+  const [clipboard, setClipboard] = useState<Clipboard | null>(null)
+  const [status, setStatus] = useState<Session['status']>(null)
+
+  // —— Flex：每组的时间映射（原始 → 最终）。播放时实时变速，不用预先渲染，改了马上生效 ——
+  const pointsMap = useMemo(() => {
+    const d = { ...doc }
+    return new Map(Object.values(doc.groups).map((g) => [g.id, groupPoints(d, g)]))
+    // 只和组、速度、拍号、音频长度有关；片段移动不用重算
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.groups, doc.tempo, doc.beatUnit, doc.meters, doc.sources, doc.tracks])
+  const pointsOf = useCallback((groupId: string) => pointsMap.get(groupId) ?? null, [pointsMap])
+  const ctx = useMemo<Ctx>(() => ({ doc, points: pointsOf }), [doc, pointsOf])
+  // —— 同步给播放引擎 ——
+  useEffect(() => {
+    engine.setGrid({ tempo: doc.tempo, beatUnit: doc.beatUnit, meters: doc.meters, subdivision: doc.subdivision, pattern: doc.pattern }, history.keepBeat)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [doc.tempo, doc.beatUnit, doc.meters, doc.subdivision, doc.pattern])
+
+  useEffect(() => {
+    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume))
+  }, [doc.click])
+
+  useEffect(() => {
+    engine.setMasterVolume(faderToDb(doc.master.volume))
+  }, [doc.master])
+
+  const playTracks = useMemo<PlayTrack[]>(() => {
+    return doc.tracks.map((t) => ({
+      id: t.id,
+      volume: faderToDb(t.volume),
+      pan: t.pan,
+      mute: t.mute,
+      solo: t.solo,
+      regions: t.regions.flatMap((r) => {
+        const src = doc.sources[r.sourceId]
+        if (!src) return []
+        const buffer = buffers.get(r.sourceId)
+        if (!buffer) return []
+        const p = placement(ctx, r)
+        return [{ id: r.id, buffer, time: p.t0, offset: p.o0, duration: p.o1 - p.o0, points: pointsOf(src.groupId) }]
+      }),
+    }))
+  }, [doc.tracks, doc.sources, buffers, pointsOf, ctx])
+
+  useEffect(() => {
+    engine.setTracks(playTracks)
+  }, [playTracks])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('kagami.mascots', ui.mascots ? 'on' : 'off')
+    } catch {
+      /* 存不了就只在这次生效 */
+    }
+  }, [ui.mascots])
+
+  useEffect(() => {
+    engine.setCycle(ui.cycleOn && ui.cycle ? { start: timeOf(doc, ui.cycle.start), end: timeOf(doc, ui.cycle.end) } : null)
+  }, [ui.cycleOn, ui.cycle, doc])
+
+  const value: Session = {
+    history,
+    doc,
+    dispatch,
+    ui,
+    setUi,
+    buffers,
+    addBuffers,
+    files,
+    addFile,
+    pointsOf,
+    ctx,
+    clipboard,
+    setClipboard,
+    status,
+    setStatus,
+  }
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+}

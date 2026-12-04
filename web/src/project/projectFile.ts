@@ -1,0 +1,270 @@
+/**
+ * Kagami 工程文件（.kagami）：整个工程打成一个 ZIP。格式说明见 docs/project-format.md。
+ *
+ *   project.json                 工程描述（版本 2：多轨、片段、拍号变化、和弦、Flex……）
+ *   audio/<sourceId>-<原文件名>    每个导入的原始音频，原样保存
+ *   stems/<sourceId>-<轨名>.wav   分轨（16 位 WAV，可选）
+ *
+ * 也能打开版本 1（单个片段的旧工程），打开时转换成版本 2。
+ */
+import { strFromU8, strToU8, unzip, zip, type AsyncZippable, type Unzipped } from 'fflate'
+import * as Tone from 'tone'
+import { bufferToWav, decodeAudioFile } from '../audio/clip'
+import type { FlexState } from '../audio/flex'
+import { defaultPattern, type StepLevel } from '../audio/metronome'
+import { STEM_IDS, STEM_LABELS, type StemId } from '../audio/stems'
+import type { BeatAnalysis } from '../audio/tempo'
+import type { TempoModel } from '../audio/tempoModel'
+import { beatOf } from '../daw/grid'
+import type { Session, UiState } from '../daw/sessionContext'
+import { emptyDoc, STEM_COLORS, TRACK_COLORS } from '../daw/store'
+import type { Doc, Track } from '../daw/types'
+
+export const PROJECT_EXT = '.kagami'
+export const PROJECT_FORMAT = 'kagami-project'
+export const PROJECT_VERSION = 2
+
+type SavedUi = Pick<UiState, 'cycle' | 'cycleOn' | 'snap' | 'zoom'>
+
+export interface ProjectManifestV2 {
+  format: typeof PROJECT_FORMAT
+  version: 2
+  app: string
+  savedAt: string
+  doc: Doc
+  /** 每个音频（source id）在 ZIP 里的路径：原始文件或分轨 WAV */
+  audio: Record<string, string>
+  ui: SavedUi
+}
+
+// JSON 不能表示 Infinity（手动加的 Flex 标记强度是 Infinity），写成 {"$num": "Infinity"}
+const replacer = (_: string, v: unknown) => (typeof v === 'number' && !Number.isFinite(v) ? { $num: String(v) } : v)
+const reviver = (_: string, v: unknown) => {
+  if (v && typeof v === 'object' && !Array.isArray(v)) {
+    const keys = Object.keys(v)
+    if (keys.length === 1 && keys[0] === '$num') return Number((v as { $num: string }).$num)
+  }
+  return v
+}
+
+const safeName = (name: string) =>
+  [...name.replace(/[/\\:*?"<>|]/g, '_')]
+    .filter((c) => c.charCodeAt(0) >= 0x20)
+    .join('')
+    .slice(0, 160) || 'audio'
+
+const zipAsync = (files: AsyncZippable) =>
+  new Promise<Uint8Array>((resolve, reject) => zip(files, (err, data) => (err ? reject(err) : resolve(data))))
+const unzipAsync = (data: Uint8Array) =>
+  new Promise<Unzipped>((resolve, reject) => unzip(data, (err, files) => (err ? reject(err) : resolve(files))))
+
+export const isProjectFile = (file: File) => file.name.toLowerCase().endsWith(PROJECT_EXT)
+
+export function projectFileName(s: Session): string {
+  const g = Object.values(s.doc.groups)[0]
+  return `${g ? safeName(g.name) : 'Kagami 工程'}${PROJECT_EXT}`
+}
+
+/** 保存：withStems = false 时去掉分轨（文件小很多，打开后可以重新分轨） */
+export async function saveProject(s: Session, withStems = true): Promise<Blob> {
+  let doc = s.doc
+  if (!withStems) {
+    const stemIds = new Set(Object.values(doc.sources).filter((x) => x.stem).map((x) => x.id))
+    const hadStems = new Set(Object.values(doc.sources).filter((x) => x.stem).map((x) => x.groupId))
+    doc = {
+      ...doc,
+      sources: Object.fromEntries(Object.entries(doc.sources).filter(([id]) => !stemIds.has(id))),
+      tracks: doc.tracks
+        .filter((t) => !stemIds.has(t.sourceId))
+        // 分轨时主轨被静音了；不带分轨就把它打开
+        .map((t) => (hadStems.has(doc.sources[t.sourceId]?.groupId ?? '') ? { ...t, mute: false } : t)),
+    }
+  }
+  const files: AsyncZippable = {}
+  const audio: Record<string, string> = {}
+  for (const src of Object.values(doc.sources)) {
+    if (src.stem) {
+      const buffer = s.buffers.get(src.id)
+      if (!buffer) continue
+      const path = `stems/${src.id}-${src.stem}.wav`
+      files[path] = [new Uint8Array(await bufferToWav(buffer).arrayBuffer()), { level: 0 }]
+      audio[src.id] = path
+    } else {
+      const file = s.files.get(src.id)
+      if (!file) continue
+      const path = `audio/${src.id}-${safeName(src.name)}`
+      files[path] = [new Uint8Array(await file.arrayBuffer()), { level: 0 }]
+      audio[src.id] = path
+    }
+  }
+  const manifest: ProjectManifestV2 = {
+    format: PROJECT_FORMAT,
+    version: 2,
+    app: 'Kagami Studio',
+    savedAt: new Date().toISOString(),
+    doc,
+    audio,
+    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, snap: s.ui.snap, zoom: s.ui.zoom },
+  }
+  files['project.json'] = [strToU8(JSON.stringify(manifest, replacer)), { level: 6 }]
+  const data = await zipAsync(files)
+  return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
+
+/** 打开工程：整个替换当前工程（可以从版本 1 转换） */
+export async function openProjectFile(s: Session, file: Blob & { name?: string }): Promise<void> {
+  s.setStatus({ text: `正在打开${file.name ? `「${file.name}」` : '工程'}…`, busy: true })
+  let files: Unzipped
+  try {
+    files = await unzipAsync(new Uint8Array(await file.arrayBuffer()))
+  } catch {
+    throw new Error('打不开这个文件：它不是有效的 Kagami 工程文件（.kagami）')
+  }
+  const raw = files['project.json']
+  if (!raw) throw new Error('这不是 Kagami 工程文件：里面没有 project.json')
+  let m: unknown
+  try {
+    m = JSON.parse(strFromU8(raw), reviver)
+  } catch {
+    throw new Error('工程文件损坏：project.json 不是有效的 JSON')
+  }
+  if (!isObj(m) || m.format !== PROJECT_FORMAT) throw new Error('这不是 Kagami 工程文件')
+  if (typeof m.version !== 'number' || m.version > PROJECT_VERSION)
+    throw new Error(`这个工程文件是更新版本的 Kagami Studio 保存的（格式版本 ${String(m.version)}），请先更新`)
+
+  const loaded = m.version === 1 ? await fromV1(m, files) : await fromV2(m as unknown as ProjectManifestV2, files)
+  // 全部解码成功才替换当前工程
+  s.addBuffers([...loaded.buffers])
+  for (const [id, f] of loaded.files) s.addFile(id, f)
+  s.dispatch({ type: 'load', doc: loaded.doc })
+  s.setUi({ ...loaded.ui, selected: [], range: null, currentTrack: loaded.doc.tracks[0]?.id ?? null })
+  s.setStatus({ text: `已打开${file.name ? `「${file.name}」` : '工程'}${m.version === 1 ? '（旧版工程，已转换）' : ''}` })
+}
+
+interface Loaded {
+  doc: Doc
+  buffers: Map<string, AudioBuffer>
+  files: Map<string, File>
+  ui: Partial<SavedUi>
+}
+
+const need = (files: Unzipped, path: string) => {
+  const data = files[path]
+  if (!data) throw new Error(`工程文件不完整：缺少 ${path}`)
+  return data
+}
+
+async function decodeWav(data: Uint8Array): Promise<AudioBuffer> {
+  return Tone.getContext().rawContext.decodeAudioData(data.slice().buffer)
+}
+
+async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
+  const doc = m.doc
+  if (!isObj(doc) || !Array.isArray(doc.tracks) || !isObj(doc.sources) || !isObj(doc.tempo)) throw new Error('工程文件损坏：工程描述不完整')
+  const buffers = new Map<string, AudioBuffer>()
+  const out = new Map<string, File>()
+  for (const src of Object.values(doc.sources)) {
+    const path = m.audio?.[src.id]
+    if (!path) continue
+    const data = need(files, path)
+    if (src.stem) {
+      buffers.set(src.id, await decodeWav(data))
+    } else {
+      const f = new File([data as Uint8Array<ArrayBuffer>], src.name)
+      try {
+        buffers.set(src.id, (await decodeAudioFile(f)).buffer)
+      } catch {
+        throw new Error(`工程里的音频「${src.name}」解码失败`)
+      }
+      out.set(src.id, f)
+    }
+  }
+  // 早期版本 2 的「跟随」存的是标记绑定（没有 anchors），打开时去掉，重新打开 Flex 就会按新的方式绑定
+  const groups = Object.fromEntries(
+    Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
+  )
+  return { doc: { ...emptyDoc(), ...doc, groups }, buffers, files: out, ui: m.ui ?? {} }
+}
+
+/** 版本 1：一个片段 + 可选分轨，单一拍号 */
+async function fromV1(m: Record<string, unknown>, files: Unzipped): Promise<Loaded> {
+  const clip = m.clip as { name: string; path: string; type: string } | null
+  const meter = m.meter as { beatsPerBar: number; beatUnit: number; subdivision: number }
+  const tempo = m.tempo as TempoModel
+  if (!isObj(meter) || !isObj(tempo)) throw new Error('工程文件损坏：缺少速度或拍号')
+  const doc: Doc = {
+    ...emptyDoc(),
+    tempo,
+    beatUnit: meter.beatUnit,
+    meters: [{ bar: 0, beatsPerBar: meter.beatsPerBar }],
+    subdivision: meter.subdivision,
+    pattern:
+      Array.isArray(m.pattern) && m.pattern.length === meter.beatsPerBar * meter.subdivision
+        ? (m.pattern as StepLevel[])
+        : defaultPattern(meter),
+  }
+  const mixer = (isObj(m.mixer) ? m.mixer : {}) as { trackOn?: Record<string, boolean>; trackDb?: Record<string, number> }
+  const on = mixer.trackOn ?? {}
+  const db = mixer.trackDb ?? {}
+  doc.click = { volume: db.click ?? -6, mute: on.click === false }
+  const buffers = new Map<string, AudioBuffer>()
+  const out = new Map<string, File>()
+  if (clip) {
+    const f = new File([need(files, clip.path) as Uint8Array<ArrayBuffer>], clip.name, { type: clip.type })
+    const decoded = await decodeAudioFile(f)
+    const sid = 'n1'
+    const gid = 'n2'
+    buffers.set(sid, decoded.buffer)
+    out.set(sid, f)
+    const flex = m.flex as { on: boolean; state: FlexState | null } | undefined
+    doc.sources[sid] = { id: sid, name: clip.name, groupId: gid, stem: null, duration: decoded.buffer.duration }
+    const name = clip.name.replace(/\.[^.]+$/, '')
+    doc.groups[gid] = {
+      id: gid,
+      name,
+      fileSourceId: sid,
+      flexOn: !!flex?.on,
+      flex: flex?.state ?? null,
+      follow: null,
+      analysis: (m.analysis as BeatAnalysis | null) ?? null,
+    }
+    const start = beatOf(doc, 0)
+    const tracks: Track[] = [
+      {
+        id: 'n3',
+        name,
+        color: TRACK_COLORS[0],
+        sourceId: sid,
+        regions: [{ id: 'n4', sourceId: sid, start, srcStart: 0, srcEnd: decoded.buffer.duration }],
+        volume: db.mix ?? 0,
+        pan: 0,
+        mute: on.mix === false,
+        solo: false,
+      },
+    ]
+    let n = 5
+    const stems = (m.stems as { id: StemId; path: string }[] | null) ?? []
+    for (const st of stems.filter((x) => STEM_IDS.includes(x.id))) {
+      const buffer = await decodeWav(need(files, st.path))
+      const id = `n${n++}`
+      buffers.set(id, buffer)
+      doc.sources[id] = { id, name: `${name} - ${STEM_LABELS[st.id]}`, groupId: gid, stem: st.id, duration: buffer.duration }
+      tracks.push({
+        id: `n${n++}`,
+        name: STEM_LABELS[st.id],
+        color: STEM_COLORS[st.id],
+        sourceId: id,
+        regions: [{ id: `n${n++}`, sourceId: id, start, srcStart: 0, srcEnd: buffer.duration }],
+        volume: db[st.id] ?? 0,
+        pan: 0,
+        mute: on[st.id] === false,
+        solo: false,
+      })
+    }
+    doc.tracks = tracks
+    doc.nextId = n
+  }
+  return { doc, buffers, files: out, ui: {} }
+}

@@ -77,17 +77,22 @@ export function timeMap(state: FlexState | null, duration: number): MapPoint[] {
 }
 
 function interpolate(points: MapPoint[], t: number, from: 'src' | 'dst', to: 'src' | 'dst'): number {
+  const n = points.length
   if (t <= points[0][from]) return points[0][to] + (t - points[0][from])
-  for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1]
-    const b = points[i]
-    if (t <= b[from]) {
-      const span = b[from] - a[from]
-      return span > 0 ? a[to] + ((t - a[from]) / span) * (b[to] - a[to]) : b[to]
-    }
+  const last = points[n - 1]
+  if (t >= last[from]) return last[to] + (t - last[from])
+  // 二分查找所在的段（画波形时每个像素都要换算，点很多时线性查找太慢）
+  let lo = 0
+  let hi = n - 1
+  while (hi - lo > 1) {
+    const mid = (lo + hi) >> 1
+    if (points[mid][from] <= t) lo = mid
+    else hi = mid
   }
-  const last = points[points.length - 1]
-  return last[to] + (t - last[from])
+  const a = points[lo]
+  const b = points[hi]
+  const span = b[from] - a[from]
+  return span > 0 ? a[to] + ((t - a[from]) / span) * (b[to] - a[to]) : b[to]
 }
 
 export const srcToDst = (points: MapPoint[], t: number) => interpolate(points, t, 'src', 'dst')
