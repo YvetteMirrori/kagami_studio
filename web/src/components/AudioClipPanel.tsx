@@ -1,13 +1,17 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
 import { decodeAudioFile, formatClock, waveformBlob, type AudioClip } from '../audio/clip'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { activeMarkers, addMarker, isMoved, moveMarker, removeMarker, type FlexState } from '../audio/flex'
-import type { Meter } from '../audio/metronome'
+import { clickTrack, envelopeOf } from '../audio/lanes'
+import type { Meter, StepLevel } from '../audio/metronome'
+import { STEM_LABELS, type StemId } from '../audio/stems'
 import type { BeatAnalysis } from '../audio/tempo'
-import { beatAt, beatTime, type TempoModel } from '../audio/tempoModel'
+import type { TempoModel } from '../audio/tempoModel'
 import FlexControls from './FlexControls'
+import WaveLane from './WaveLane'
+import { cssVar, drawRuler, MAX_ZOOM, MIN_ZOOM, overlay, playheadLine, ScrollSync, waveColor } from './waveform'
 import './AudioClipPanel.css'
 
 interface Props {
@@ -25,77 +29,46 @@ interface Props {
   onFlexChange: (flex: FlexState) => void
   flexRendering: boolean
   flexError: string | null
+  /** 节拍器的步进图案，节拍器轨道按它画 */
+  pattern: StepLevel[]
+  /** 每条轨是否打开：click（节拍器）、mix（主音轨）、各分轨 */
+  trackOn: Record<string, boolean>
+  onTrackToggle: (id: string) => void
+  /** 分轨的波形（分完轨才有），显示在主音轨下面 */
+  stemLanes: { id: StemId; buffer: AudioBuffer }[] | null
+  /** 波形下面的其他控件（分轨） */
+  children?: React.ReactNode
 }
 
-const MIN_ZOOM = 10
-const MAX_ZOOM = 400
 /** 翻页时播放线回到左边，离左边缘留多少像素 */
 const PAGE_MARGIN = 24
 const CATCH_KEY = 'kagami.catch'
 const CENTER_KEY = 'kagami.scrollInPlay'
 
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim()
-}
-
-/** 在波形里画按项目速度的小节标尺（会跟着缩放和滚动），以及播放头 */
-function drawRuler(layer: HTMLElement, model: TempoModel, meter: Meter, duration: number, zoom: number) {
-  layer.replaceChildren()
-  const muted = cssVar('--muted')
-  const first = Math.ceil(beatAt(model, meter, 0) - 1e-6)
-  const last = Math.floor(beatAt(model, meter, duration))
-  // 小节太窄时隔几个小节才标一个编号，避免重叠
-  const barPx = (beatTime(model, meter, meter.beatsPerBar) - beatTime(model, meter, 0)) * zoom
-  const labelEvery = Math.max(1, Math.ceil(28 / Math.max(barPx, 1)))
-  for (let n = first; n <= last && n - first < 20000; n++) {
-    const t = beatTime(model, meter, n)
-    const left = `${(t / duration) * 100}%`
-    const inBar = ((n % meter.beatsPerBar) + meter.beatsPerBar) % meter.beatsPerBar
-    const bar = Math.floor(n / meter.beatsPerBar) + 1
-    const line = document.createElement('div')
-    Object.assign(line.style, {
-      position: 'absolute',
-      left,
-      top: '0',
-      width: '1px',
-      height: inBar === 0 ? '100%' : '6px',
-      background: muted,
-      opacity: inBar === 0 ? '0.45' : '0.6',
-    })
-    layer.appendChild(line)
-    if (inBar === 0 && (bar - 1) % labelEvery === 0) {
-      const label = document.createElement('div')
-      label.textContent = String(bar)
-      Object.assign(label.style, {
-        position: 'absolute',
-        left,
-        top: '0',
-        paddingLeft: '3px',
-        fontSize: '10px',
-        lineHeight: '12px',
-        color: muted,
-        fontFamily: 'system-ui, sans-serif',
-      })
-      layer.appendChild(label)
-    }
-  }
+/** 每条轨左边的开关按钮：按下（主题色）= 这一轨在响 */
+function TrackToggle({ label, on, onClick, title }: { label: string; on: boolean; onClick: () => void; title?: string }) {
+  return (
+    <button className={`track-toggle ${on ? 'is-on' : ''}`} aria-pressed={on} onClick={onClick} title={title ?? (on ? `关掉${label}` : `打开${label}`)}>
+      {label}
+    </button>
+  )
 }
 
 export default function AudioClipPanel(props: Props) {
   const { model, meter, clip, onClipChange, analysis, playBuffer, flexOn, onFlexToggle, flex, onFlexChange } = props
+  const { pattern, trackOn, onTrackToggle, stemLanes } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const wsRef = useRef<WaveSurfer | null>(null)
   const regionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null)
   const flexRegionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null)
   // 波形事件里要用到最新的 Flex 状态和时长
-  const latest = useRef({ flex, onFlexChange, duration: 0, srcDuration: 0 })
+  const latest = useRef({ flex, onFlexChange, duration: 0, srcDuration: 0, mixOn: true })
   const rulerRef = useRef<HTMLDivElement | null>(null)
   const playheadRef = useRef<HTMLDivElement | null>(null)
 
   const [ready, setReady] = useState(false)
   const [zoom, setZoom] = useState(MIN_ZOOM)
-  const [clipVolume, setClipVolume] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
@@ -110,20 +83,25 @@ export default function AudioClipPanel(props: Props) {
   // 区分"程序自己滚的"和"用户手动滚的"
   const scrollRef = useRef({ lastSet: 0, ignoreUntil: 0, playing: false, ready: false })
   const duration = playBuffer?.duration ?? 0
+  // 节拍器轨道、各分轨跟着主音轨一起滚动
+  const [sync] = useState(() => new ScrollSync())
+  const mixOn = !!trackOn.mix
+  const clickData = useMemo(() => (duration ? clickTrack(model, meter, pattern, duration) : null), [model, meter, pattern, duration])
 
   const srcDuration = clip?.buffer.duration ?? 0
   useEffect(() => {
-    latest.current = { flex, onFlexChange, duration, srcDuration }
-  }, [flex, onFlexChange, duration, srcDuration])
+    latest.current = { flex, onFlexChange, duration, srcDuration, mixOn }
+  }, [flex, onFlexChange, duration, srcDuration, mixOn])
 
   // 有片段时创建波形。wavesurfer 只负责画波形和接收点击，播放由项目引擎负责
   useEffect(() => {
     if (!clip || !containerRef.current) return
+    const color = waveColor(latest.current.mixOn)
     const ws = WaveSurfer.create({
       container: containerRef.current,
       height: 140,
-      waveColor: cssVar('--wave'),
-      progressColor: cssVar('--wave'),
+      waveColor: color,
+      progressColor: color,
       cursorWidth: 0,
       normalize: true,
       minPxPerSec: MIN_ZOOM,
@@ -136,18 +114,12 @@ export default function AudioClipPanel(props: Props) {
     flexRegionsRef.current = flexRegions
 
     // 小节标尺和播放头叠在波形上（跟着缩放和滚动）
-    const overlay = (z: string) => {
-      const el = document.createElement('div')
-      Object.assign(el.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: z })
-      return el
-    }
     rulerRef.current = overlay('4')
     const head = overlay('5')
-    const line = document.createElement('div')
-    Object.assign(line.style, { position: 'absolute', top: '0', bottom: '0', width: '2px', background: cssVar('--text') })
-    head.appendChild(line)
-    playheadRef.current = line
+    playheadRef.current = playheadLine()
+    head.appendChild(playheadRef.current)
     ws.getWrapper().append(rulerRef.current, head)
+    sync.setMain(ws)
 
     const subs = [
       ws.on('load', () => setReady(false)),
@@ -158,6 +130,7 @@ export default function AudioClipPanel(props: Props) {
       }),
       // 播放中波形被滚动了、而且不是程序自己滚的 → 用户在手动看别处，暂时不跟随
       ws.on('scroll', (_start, _end, left) => {
+        sync.fromMain(left)
         const st = scrollRef.current
         if (!st.playing || !st.ready || performance.now() < st.ignoreUntil) return
         if (Math.abs(left - st.lastSet) > 2) setSuspended(true)
@@ -181,6 +154,7 @@ export default function AudioClipPanel(props: Props) {
     ]
     return () => {
       subs.forEach((unsub) => unsub())
+      sync.setMain(null)
       ws.destroy()
       wsRef.current = null
       regionsRef.current = null
@@ -189,7 +163,7 @@ export default function AudioClipPanel(props: Props) {
       playheadRef.current = null
       setReady(false)
     }
-  }, [clip])
+  }, [clip, sync])
 
   // 载入要显示的音频：原始文件，或者 Flex 之后的音频（临时编码成小 WAV）
   useEffect(() => {
@@ -211,9 +185,19 @@ export default function AudioClipPanel(props: Props) {
 
   useEffect(() => {
     if (!ready) return
-    scrollRef.current.ignoreUntil = performance.now() + 300 // 缩放会顺带改滚动位置，不算手动滚动
+    // 缩放会顺带改滚动位置，不算手动滚动
+    scrollRef.current.ignoreUntil = performance.now() + 300
+    sync.hush(300)
     wsRef.current?.zoom(zoom)
-  }, [ready, zoom])
+  }, [ready, zoom, sync])
+
+  // 主音轨关掉时波形变灰
+  useEffect(() => {
+    if (!ready) return
+    scrollRef.current.ignoreUntil = performance.now() + 300
+    const color = waveColor(mixOn)
+    wsRef.current?.setOptions({ waveColor: color, progressColor: color })
+  }, [ready, mixOn])
 
   useEffect(() => {
     scrollRef.current.playing = playing
@@ -233,10 +217,6 @@ export default function AudioClipPanel(props: Props) {
     localStorage.setItem(CATCH_KEY, catchOn ? 'on' : 'off')
     localStorage.setItem(CENTER_KEY, centered ? 'on' : 'off')
   }, [catchOn, centered])
-
-  useEffect(() => {
-    engine.setClipVolume(clipVolume)
-  }, [clipVolume])
 
   // 播放头：跟着项目位置走。跟随打开时（规则同 Logic Pro）：
   // - 默认翻页：播放线走到右边缘，整页翻过去，播放线回到左边
@@ -308,6 +288,11 @@ export default function AudioClipPanel(props: Props) {
     }
   }, [ready, flexOn, flex])
 
+  const seekFromLane = (t: number) => {
+    engine.seek(t)
+    setSuspended(false)
+  }
+
   const loadFile = async (file: File | undefined) => {
     if (!file) return
     setError(null)
@@ -341,7 +326,7 @@ export default function AudioClipPanel(props: Props) {
     >
       <header className="panel-header">
         <h2>音频片段</h2>
-        {clip && <span className="hint">点击波形跳转；可以直接把新文件拖进来替换</span>}
+        {clip && <span className="hint">点击任意一轨跳转；点左边的轨名开关这一轨；可以直接把新文件拖进来替换</span>}
       </header>
       <input
         ref={fileInputRef}
@@ -371,13 +356,50 @@ export default function AudioClipPanel(props: Props) {
             <span>{clip.buffer.numberOfChannels === 1 ? '单声道' : `${clip.buffer.numberOfChannels} 声道`}</span>
           </div>
 
-          <div className="waveform" ref={containerRef} />
+          <div className="tracks">
+            <div className="track">
+              <TrackToggle label="节拍器" on={!!trackOn.click} onClick={() => onTrackToggle('click')} />
+              <WaveLane
+                data={clickData}
+                height={36}
+                zoom={zoom}
+                seconds={seconds}
+                on={!!trackOn.click}
+                sync={sync}
+                onSeek={seekFromLane}
+                model={model}
+                meter={meter}
+                label="节拍器"
+              />
+            </div>
+            <div className="track">
+              <TrackToggle label="主音轨" on={mixOn} onClick={() => onTrackToggle('mix')} />
+              <div className={`waveform ${mixOn ? '' : 'is-off'}`} ref={containerRef} />
+            </div>
+            {stemLanes?.map((lane) => (
+              <div className="track" key={lane.id}>
+                <TrackToggle
+                  label={STEM_LABELS[lane.id]}
+                  on={!!trackOn[lane.id]}
+                  onClick={() => onTrackToggle(lane.id)}
+                />
+                <WaveLane
+                  data={envelopeOf(lane.buffer)}
+                  height={64}
+                  zoom={zoom}
+                  seconds={seconds}
+                  on={!!trackOn[lane.id]}
+                  sync={sync}
+                  onSeek={seekFromLane}
+                  model={model}
+                  meter={meter}
+                  label={STEM_LABELS[lane.id]}
+                />
+              </div>
+            ))}
+          </div>
 
           <div className="clip-controls">
-            <label className="slider-label">
-              片段音量
-              <input type="range" min={-40} max={6} value={clipVolume} onChange={(e) => setClipVolume(Number(e.target.value))} />
-            </label>
             <label className="zoom">
               缩放
               <input
@@ -424,6 +446,8 @@ export default function AudioClipPanel(props: Props) {
             rendering={props.flexRendering}
             renderError={props.flexError}
           />
+
+          {props.children}
         </>
       )}
 

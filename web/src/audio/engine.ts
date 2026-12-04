@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import * as Tone from 'tone'
-import { defaultPattern, type Meter, type StepLevel } from './metronome'
+import { CLICK_VELOCITY, defaultPattern, type Meter, type StepLevel } from './metronome'
 import { beatAt, beatTime, type TempoModel } from './tempoModel'
 
 const PITCH: Record<1 | 2 | 3, number> = { 1: 880, 2: 1320, 3: 1760 }
-const VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
 /** 每次往前排多少秒的节拍器声音 */
 const WINDOW = 0.1
 
@@ -29,9 +28,8 @@ class ProjectEngine {
   private pattern: StepLevel[] = defaultPattern(this.meter)
   private clickOn = true
   private clickVolume = -6
-  private clipVolume = 0
   private synth: Tone.Synth | null = null
-  /** 片段的音轨都接到这条总线上，总线音量就是"片段音量" */
+  /** 片段的音轨都接到这条总线上 */
   private clipBus: Tone.Volume | null = null
   private players = new Map<string, Tone.Player>()
   /** 每条音轨的音量（dB，-Infinity 表示静音），换音频时保留 */
@@ -118,11 +116,6 @@ class ProjectEngine {
     if (this.synth) this.synth.volume.value = db
   }
 
-  setClipVolume(db: number): void {
-    this.clipVolume = db
-    if (this.clipBus) this.clipBus.volume.value = db
-  }
-
   /**
    * 换要播放的音轨（片段、Flex 之后的音频、或分轨）：都从项目的 0 秒开始播放；
    * 正在播放的话从当前位置接着播
@@ -134,7 +127,7 @@ class ProjectEngine {
     this.players.clear()
     this.clipDuration = 0
     if (tracks.length && !this.clipBus) {
-      this.clipBus = new Tone.Volume(this.clipVolume).toDestination()
+      this.clipBus = new Tone.Volume(0).toDestination()
     }
     for (const track of tracks) {
       const player = new Tone.Player(new Tone.ToneAudioBuffer(track.buffer)).connect(this.clipBus!)
@@ -232,7 +225,7 @@ class ProjectEngine {
         const index = (((n % perBar) + perBar) % perBar) * sub + k
         const level = this.pattern[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
-          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, VELOCITY[level as 1 | 2 | 3])
+          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, CLICK_VELOCITY[level as 1 | 2 | 3])
           if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
         // 在"听到"这一下的时候才通知界面：排程时间再加上声音延迟

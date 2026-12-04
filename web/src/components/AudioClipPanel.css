@@ -43,11 +43,46 @@
   white-space: nowrap;
 }
 
-.waveform {
+.waveform,
+.lane {
+  min-width: 0;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--control);
   overflow: hidden;
+}
+
+/* 多轨：左边一列轨名按钮，右边一列波形，所有波形一样宽，才能对齐同步滚动 */
+.tracks {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.track {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.track-toggle {
+  padding: 4px 6px;
+  font-size: 13px;
+  line-height: 1.2;
+  color: var(--muted);
+  word-break: keep-all;
+}
+
+.track-toggle.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.waveform.is-off,
+.lane.is-off {
+  background: transparent;
 }
 
 .clip-controls {
@@ -65,9 +100,6 @@
   opacity: 0.5;
   cursor: default;
 }
-
-
-
 
 .slider-label,
 .zoom {

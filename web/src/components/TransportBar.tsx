@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { formatClock } from '../audio/clip'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import type { Meter } from '../audio/metronome'
@@ -8,18 +8,15 @@ import './TransportBar.css'
 interface Props {
   model: TempoModel
   meter: Meter
+  /** 节拍器轨道是否打开（和波形、调音台上的开关是同一个） */
+  clickOn: boolean
+  onClickToggle: (on: boolean) => void
 }
 
 /** 页面顶部的播放栏：片段和节拍器一起开始 / 停止 */
-export default function TransportBar({ model, meter }: Props) {
+export default function TransportBar({ model, meter, clickOn, onClickToggle }: Props) {
   const playing = usePlaying()
   const seconds = usePlayhead()
-  const [clickOn, setClickOn] = useState(true)
-
-  useEffect(() => {
-    engine.setClickEnabled(clickOn)
-  }, [clickOn])
-
   // 空格键开始/停止（输入框里打字时不触发）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -64,7 +61,7 @@ export default function TransportBar({ model, meter }: Props) {
         <span className="clock">拍号</span>
       </div>
       <label className="click-toggle">
-        <input type="checkbox" checked={clickOn} onChange={(e) => setClickOn(e.target.checked)} />
+        <input type="checkbox" checked={clickOn} onChange={(e) => onClickToggle(e.target.checked)} />
         节拍器
       </label>
       <span className="hint transport-hint">空格键开始 / 停止</span>

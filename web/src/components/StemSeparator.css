@@ -1,0 +1,71 @@
+.stem-separator {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.stems-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.stems-title {
+  font-weight: 600;
+  font-size: 14px;
+}
+
+.stems-row button {
+  padding: 8px 12px;
+  white-space: nowrap;
+}
+
+.stems-row .primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.stems-row .hint {
+  flex: 1 1 240px;
+}
+
+.stems-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.stems-progress .bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.stems-progress .fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 300ms ease;
+}
+
+/* 还不知道进度的阶段（上传、加载模型）：来回滑动的一小段 */
+.stems-progress .fill.indeterminate {
+  width: 30%;
+  animation: stems-indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes stems-indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(340%);
+  }
+}
