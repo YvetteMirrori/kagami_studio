@@ -75,8 +75,10 @@ class ProjectEngine {
     if (this.player) this.player.volume.value = db
   }
 
-  /** 换片段：片段从项目的 0 秒开始播放 */
+  /** 换片段（或换成 Flex 之后的音频）：片段从项目的 0 秒开始播放；正在播放的话从当前位置接着播 */
   setClip(buffer: AudioBuffer | null): void {
+    const wasPlaying = this.isPlaying
+    if (wasPlaying) this.pause()
     this.player?.unsync().dispose()
     this.player = null
     this.clipDuration = 0
@@ -86,6 +88,7 @@ class ProjectEngine {
       this.player.sync().start(0)
       this.clipDuration = buffer.duration
     }
+    if (wasPlaying) void this.play()
   }
 
   get clipLength(): number {

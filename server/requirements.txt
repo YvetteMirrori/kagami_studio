@@ -6,3 +6,5 @@ uvicorn[standard]
 numpy
 # 节拍/小节首拍检测，MIT：https://github.com/CPJKU/beat_this
 beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
+# 瞬变（音头）检测，ISC：https://github.com/librosa/librosa
+librosa

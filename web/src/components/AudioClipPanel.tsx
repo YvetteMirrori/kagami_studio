@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
-import { decodeAudioFile, formatClock, type AudioClip } from '../audio/clip'
+import { decodeAudioFile, formatClock, waveformBlob, type AudioClip } from '../audio/clip'
 import { engine, usePlayhead } from '../audio/engine'
+import { activeMarkers, addMarker, isMoved, moveMarker, removeMarker, type FlexState } from '../audio/flex'
 import type { Meter } from '../audio/metronome'
 import type { BeatAnalysis } from '../audio/tempo'
 import { beatAt, beatTime, type TempoModel } from '../audio/tempoModel'
+import FlexControls from './FlexControls'
 import './AudioClipPanel.css'
 
 interface Props {
@@ -13,8 +15,16 @@ interface Props {
   meter: Meter
   clip: AudioClip | null
   onClipChange: (clip: AudioClip | null) => void
-  /** 速度分析结果：在波形上画检测到的拍点 */
+  /** 速度分析结果：在波形上画检测到的拍点（已经按 Flex 挪过位置） */
   analysis: BeatAnalysis | null
+  /** 实际播放的音频：原始片段，或 Flex 之后的音频 */
+  playBuffer: AudioBuffer | null
+  flexOn: boolean
+  onFlexToggle: (on: boolean) => void
+  flex: FlexState | null
+  onFlexChange: (flex: FlexState) => void
+  flexRendering: boolean
+  flexError: string | null
 }
 
 const MIN_ZOOM = 10
@@ -67,11 +77,15 @@ function drawRuler(layer: HTMLElement, model: TempoModel, meter: Meter, duration
   }
 }
 
-export default function AudioClipPanel({ model, meter, clip, onClipChange, analysis }: Props) {
+export default function AudioClipPanel(props: Props) {
+  const { model, meter, clip, onClipChange, analysis, playBuffer, flexOn, onFlexToggle, flex, onFlexChange } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const wsRef = useRef<WaveSurfer | null>(null)
   const regionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null)
+  const flexRegionsRef = useRef<ReturnType<typeof RegionsPlugin.create> | null>(null)
+  // 波形事件里要用到最新的 Flex 状态和时长
+  const latest = useRef({ flex, onFlexChange, duration: 0, srcDuration: 0 })
   const rulerRef = useRef<HTMLDivElement | null>(null)
   const playheadRef = useRef<HTMLDivElement | null>(null)
 
@@ -82,8 +96,14 @@ export default function AudioClipPanel({ model, meter, clip, onClipChange, analy
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const seconds = usePlayhead()
+  const duration = playBuffer?.duration ?? 0
 
-  // 有片段时创建波形；片段变了就重建。wavesurfer 只负责画波形和接收点击，播放由项目引擎负责
+  const srcDuration = clip?.buffer.duration ?? 0
+  useEffect(() => {
+    latest.current = { flex, onFlexChange, duration, srcDuration }
+  }, [flex, onFlexChange, duration, srcDuration])
+
+  // 有片段时创建波形。wavesurfer 只负责画波形和接收点击，播放由项目引擎负责
   useEffect(() => {
     if (!clip || !containerRef.current) return
     const ws = WaveSurfer.create({
@@ -99,44 +119,73 @@ export default function AudioClipPanel({ model, meter, clip, onClipChange, analy
     ws.setMuted(true)
     wsRef.current = ws
     regionsRef.current = ws.registerPlugin(RegionsPlugin.create())
+    const flexRegions = ws.registerPlugin(RegionsPlugin.create())
+    flexRegionsRef.current = flexRegions
 
+    // 小节标尺和播放头叠在波形上（跟着缩放和滚动）
     const overlay = (z: string) => {
       const el = document.createElement('div')
       Object.assign(el.style, { position: 'absolute', inset: '0', pointerEvents: 'none', zIndex: z })
       return el
     }
+    rulerRef.current = overlay('4')
+    const head = overlay('5')
+    const line = document.createElement('div')
+    Object.assign(line.style, { position: 'absolute', top: '0', bottom: '0', width: '2px', background: cssVar('--text') })
+    head.appendChild(line)
+    playheadRef.current = line
+    ws.getWrapper().append(rulerRef.current, head)
+
     const subs = [
-      ws.on('ready', () => {
-        const wrapper = ws.getWrapper()
-        rulerRef.current = overlay('4')
-        const head = overlay('5')
-        const line = document.createElement('div')
-        Object.assign(line.style, { position: 'absolute', top: '0', bottom: '0', width: '2px', background: cssVar('--text') })
-        head.appendChild(line)
-        playheadRef.current = line
-        wrapper.append(rulerRef.current, head)
-        setReady(true)
-      }),
+      ws.on('load', () => setReady(false)),
+      ws.on('ready', () => setReady(true)),
       ws.on('interaction', (t) => engine.seek(t)),
       ws.on('error', () => setError('这个文件无法显示波形，换一个格式试试（WAV / MP3 / M4A / FLAC / OGG）')),
+      // Flex 标记：拖完松手时更新位置（超出范围会被限制回来）
+      flexRegions.on('region-updated', (region) => {
+        const { flex: f, onFlexChange: change } = latest.current
+        if (f) change(moveMarker(f, Number(region.id), region.start))
+      }),
+      // 双击标记删除；双击空白处加标记
+      flexRegions.on('region-double-clicked', (region, e) => {
+        e.stopPropagation()
+        const { flex: f, onFlexChange: change } = latest.current
+        if (f) change(removeMarker(f, Number(region.id)))
+      }),
+      ws.on('dblclick', (x) => {
+        const { flex: f, onFlexChange: change, duration: d, srcDuration } = latest.current
+        if (f) change(addMarker(f, x * d, srcDuration))
+      }),
     ]
-    void ws.loadBlob(clip.file).catch(() => {})
     return () => {
       subs.forEach((unsub) => unsub())
       ws.destroy()
       wsRef.current = null
       regionsRef.current = null
+      flexRegionsRef.current = null
       rulerRef.current = null
       playheadRef.current = null
       setReady(false)
     }
   }, [clip])
 
+  // 载入要显示的音频：原始文件，或者 Flex 之后的音频（临时编码成小 WAV）
+  useEffect(() => {
+    const ws = wsRef.current
+    if (!ws || !clip || !playBuffer) return
+    let cancelled = false
+    const load = playBuffer === clip.buffer ? Promise.resolve(clip.file as Blob) : waveformBlob(playBuffer)
+    void load.then((blob) => (cancelled ? undefined : ws.loadBlob(blob))).catch(() => {})
+    return () => {
+      cancelled = true
+    }
+  }, [clip, playBuffer])
+
   // 小节标尺：按项目速度（固定或跟随片段）画，跟随片段时小节线会落在检测到的拍点上
   useEffect(() => {
     if (!ready || !clip || !rulerRef.current) return
-    drawRuler(rulerRef.current, model, meter, clip.buffer.duration, zoom)
-  }, [ready, clip, model, meter, zoom])
+    drawRuler(rulerRef.current, model, meter, duration, zoom)
+  }, [ready, clip, model, meter, duration, zoom])
 
   useEffect(() => {
     if (ready) wsRef.current?.zoom(zoom)
@@ -151,21 +200,20 @@ export default function AudioClipPanel({ model, meter, clip, onClipChange, analy
     const ws = wsRef.current
     const head = playheadRef.current
     if (!ready || !ws || !head || !clip) return
-    const duration = clip.buffer.duration
     head.style.left = `${(Math.min(seconds, duration) / duration) * 100}%`
     head.style.display = seconds > duration ? 'none' : 'block'
     const px = (seconds / duration) * ws.getWrapper().scrollWidth
     const scroll = ws.getScroll()
     const width = ws.getWidth()
     if (seconds <= duration && (px < scroll || px > scroll + width - 20)) ws.setScroll(Math.max(0, px - width * 0.1))
-  }, [ready, clip, seconds])
+  }, [ready, clip, seconds, duration])
 
-  // 检测到的拍点：普通拍是淡色细线，小节首拍用主色
+  // 检测到的拍点：普通拍是淡色细线，小节首拍用主色。Flex 打开时隐藏，避免和 Flex 标记混在一起
   useEffect(() => {
     const regions = regionsRef.current
     if (!regions || !ready) return
     regions.clearRegions()
-    if (!analysis) return
+    if (!analysis || flexOn) return
     const beatColor = cssVar('--beat-marker')
     const downbeatColor = cssVar('--accent')
     const downbeats = new Set(analysis.downbeats.map((t) => t.toFixed(3)))
@@ -177,7 +225,36 @@ export default function AudioClipPanel({ model, meter, clip, onClipChange, analy
         resize: false,
       })
     }
-  }, [ready, analysis])
+  }, [ready, analysis, flexOn])
+
+  // Flex 标记：橙色竖线，顶上有个小把手，可以左右拖。没动过的半透明，动过的不透明
+  useEffect(() => {
+    const regions = flexRegionsRef.current
+    if (!regions || !ready) return
+    regions.clearRegions()
+    if (!flexOn || !flex) return
+    const solid = cssVar('--flex')
+    const faint = `color-mix(in srgb, ${solid} 45%, transparent)`
+    for (const m of activeMarkers(flex)) {
+      const color = isMoved(m) ? solid : faint
+      // 竖线只有 2px 宽，不好点；外面套一个 12px 宽的透明区域，拖动、双击都更容易点中
+      const hitZone = document.createElement('div')
+      Object.assign(hitZone.style, { position: 'absolute', top: '0', height: '100%', left: '-6px', width: '12px' })
+      const handle = document.createElement('div')
+      Object.assign(handle.style, {
+        position: 'absolute',
+        top: '0',
+        left: '2px',
+        width: '8px',
+        height: '10px',
+        borderRadius: '0 0 3px 3px',
+        background: color,
+      })
+      hitZone.appendChild(handle)
+      const region = regions.addRegion({ id: String(m.id), start: m.dst, color, drag: true, resize: false, content: hitZone })
+      if (region.element) Object.assign(region.element.style, { cursor: 'ew-resize', zIndex: '6' })
+    }
+  }, [ready, flexOn, flex])
 
   const loadFile = async (file: File | undefined) => {
     if (!file) return
@@ -265,6 +342,18 @@ export default function AudioClipPanel({ model, meter, clip, onClipChange, analy
             </button>
             <button onClick={() => onClipChange(null)}>移除</button>
           </div>
+
+          <FlexControls
+            clip={clip}
+            model={model}
+            meter={meter}
+            on={flexOn}
+            onToggle={onFlexToggle}
+            flex={flex}
+            onFlexChange={onFlexChange}
+            rendering={props.flexRendering}
+            renderError={props.flexError}
+          />
         </>
       )}
 

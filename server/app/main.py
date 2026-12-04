@@ -1,4 +1,4 @@
-"""kagami_studio 后端：需要 PyTorch 的音频分析（速度分析，以后还有 Demucs 分轨）。
+"""kagami_studio 后端：音频分析（速度分析、瞬变分析，以后还有 Demucs 分轨）。
 
 启动（在 server 目录下）：
     .venv\\Scripts\\python -m uvicorn app.main:app --port 8000
@@ -47,13 +47,8 @@ def health():
 MAX_SECONDS = 20 * 60
 
 
-@app.post("/api/analyze/beats")
-async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=192000)):
-    """请求体：单声道 float32 小端 PCM；sr 是它的采样率。
-
-    返回每一拍和每个小节首拍（downbeat）的时间（秒）。速度轨道由前端根据拍点计算，
-    这样调整平滑程度时不用重新分析。
-    """
+async def _read_pcm(request: Request, sr: int) -> np.ndarray:
+    """请求体：单声道 float32 小端 PCM；sr 是它的采样率"""
     body = await request.body()
     if len(body) == 0 or len(body) % 4 != 0:
         raise HTTPException(400, "请求体必须是 float32 PCM")
@@ -63,6 +58,16 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
         raise HTTPException(400, "音频太短，至少需要 2 秒")
     if duration > MAX_SECONDS:
         raise HTTPException(400, "音频太长，最多 20 分钟")
+    return signal
+
+
+@app.post("/api/analyze/beats")
+async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=192000)):
+    """返回每一拍和每个小节首拍（downbeat）的时间（秒）。速度轨道由前端根据拍点计算，
+    这样调整平滑程度时不用重新分析。
+    """
+    signal = await _read_pcm(request, sr)
+    duration = len(signal) / sr
 
     def run():
         with _model_lock:
@@ -80,5 +85,48 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
         "downbeats": [round(float(t), 4) for t in downbeats],
         "duration": duration,
         "device": _device,
+        "elapsed": round(elapsed, 3),
+    }
+
+
+# 瞬变分析的时间分辨率：22.05 kHz 下 128 个采样约 5.8 毫秒
+ONSET_HOP = 128
+
+
+@app.post("/api/analyze/onsets")
+async def analyze_onsets(request: Request, sr: int = Query(..., ge=8000, le=192000)):
+    """瞬变（音头）检测，用 librosa（ISC 许可）。
+
+    返回每个瞬变的时间（已回退到起音开始的位置，适合当 Flex 标记）和强度（0~1）。
+    灵敏度由前端按强度筛选，所以调灵敏度时不用重新分析。
+    """
+    signal = await _read_pcm(request, sr)
+
+    def run():
+        import librosa
+
+        started = time.perf_counter()
+        env = librosa.onset.onset_strength(y=signal, sr=sr, hop_length=ONSET_HOP)
+        peak = float(env.max()) or 1.0
+        env = env / peak
+        frames = librosa.onset.onset_detect(
+            onset_envelope=env, sr=sr, hop_length=ONSET_HOP, normalize=False, delta=0.02, backtrack=False
+        )
+        strengths = env[frames]
+        starts = librosa.onset.onset_backtrack(frames, env)
+        times = librosa.frames_to_time(starts, sr=sr, hop_length=ONSET_HOP)
+        return times, strengths, time.perf_counter() - started
+
+    from starlette.concurrency import run_in_threadpool
+
+    times, strengths, elapsed = await run_in_threadpool(run)
+    # 回退后可能有两个瞬变落到同一位置，只保留强的那个
+    onsets: dict[float, float] = {}
+    for t, s in zip(times, strengths):
+        key = round(float(t), 4)
+        onsets[key] = max(onsets.get(key, 0.0), round(float(s), 3))
+    return {
+        "onsets": [{"time": t, "strength": s} for t, s in sorted(onsets.items())],
+        "duration": len(signal) / sr,
         "elapsed": round(elapsed, 3),
     }
