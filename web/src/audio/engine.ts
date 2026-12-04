@@ -31,9 +31,14 @@ class ProjectEngine {
   private scheduledUntil = 0
   private stepListeners = new Set<(index: number) => void>()
   private stateListeners = new Set<Listener>()
+  /**
+   * 自己记录是否在播放：Transport 是"稍后 50ms 开始"，刚点播放时它的 state 还是 stopped，
+   * 直接读它会让界面以为没在播放（播放线不动）
+   */
+  private isPlaying = false
 
   get playing(): boolean {
-    return Tone.getTransport().state === 'started'
+    return this.isPlaying
   }
 
   /** 当前播放位置（秒） */
@@ -88,8 +93,10 @@ class ProjectEngine {
   }
 
   async play(): Promise<void> {
-    if (this.playing) return
+    if (this.isPlaying) return
+    this.isPlaying = true
     await Tone.start() // 浏览器要求在用户操作后才能开启音频
+    if (!this.isPlaying) return // 等待期间又被暂停了
     this.ensureSynth()
     const transport = Tone.getTransport()
     const startAt = Tone.now() + 0.05
@@ -102,6 +109,7 @@ class ProjectEngine {
   }
 
   pause(): void {
+    this.isPlaying = false
     Tone.getTransport().pause()
     this.clearSchedule()
     this.emitStep(-1)
