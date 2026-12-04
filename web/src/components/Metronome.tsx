@@ -14,6 +14,9 @@ interface Props {
   /** 项目速度（BPM，四分音符计） */
   tempo: number
   onTempoChange: (bpm: number) => void
+  /** 项目拍号和细分 */
+  meter: Meter
+  onMeterChange: (meter: Meter) => void
 }
 
 const SUBDIVISIONS = [
@@ -25,9 +28,8 @@ const SUBDIVISIONS = [
 
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
 
-export default function Metronome({ tempo, onTempoChange }: Props) {
-  const [meter, setMeter] = useState<Meter>({ beatsPerBar: 4, beatUnit: 4, subdivision: 1 })
-  const [pattern, setPattern] = useState<StepLevel[]>(() => defaultPattern({ beatsPerBar: 4, beatUnit: 4, subdivision: 1 }))
+export default function Metronome({ tempo, onTempoChange, meter, onMeterChange }: Props) {
+  const [pattern, setPattern] = useState<StepLevel[]>(() => defaultPattern(meter))
   const [volume, setVolume] = useState(-6)
   const [playing, setPlaying] = useState(false)
   const [currentStep, setCurrentStep] = useState(-1)
@@ -97,7 +99,7 @@ export default function Metronome({ tempo, onTempoChange }: Props) {
   const changeMeter = (patch: Partial<Meter>) => {
     const next = { ...meter, ...patch }
     const nextPattern = defaultPattern(next)
-    setMeter(next)
+    onMeterChange(next)
     setPattern(nextPattern)
     engineRef.current?.setMeter(next, nextPattern)
   }
