@@ -1001,22 +1001,29 @@ button.primary:hover:not(:disabled) {
   margin-left: 6px;
 }
 
-.step.level-0 {
+/* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
+.steps .step.level-0 {
   background: var(--bg2);
 }
 
-.step.level-1 {
+.steps .step.level-1 {
   background: #3a3352;
 }
 
-.step.level-2 {
+.steps .step.level-2 {
   background: #5a4a99;
   color: #ddd;
 }
 
-.step.level-3 {
+.steps .step.level-3 {
   background: #8f74ff;
   color: #fff;
+}
+
+/* 悬停只稍微提亮，不换颜色 */
+.steps .step:hover:not(:disabled) {
+  filter: brightness(1.2);
+  border-color: var(--muted);
 }
 
 .step.current {
