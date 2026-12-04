@@ -946,20 +946,25 @@ button.primary:hover:not(:disabled) {
 .chord-bar-body {
   position: absolute;
   inset: 13px 2px 3px;
+  display: flex;
+  gap: 2px;
 }
 
+/* 每个和弦按在小节里占的长度分宽度，但至少能放下名字（短和弦不会被截成半个字） */
 .chord-cell {
-  position: absolute;
-  top: 0;
-  bottom: 0;
   display: flex;
   align-items: center;
-  padding-left: 5px;
+  min-width: max-content;
+  padding: 0 5px;
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
-  overflow: hidden;
   border-radius: 3px;
+}
+
+.chord-cell.continued {
+  color: var(--dim);
+  font-weight: 400;
 }
 
 .chord-cell.playing {

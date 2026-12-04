@@ -99,13 +99,13 @@ export default function ChordEditor() {
                       <span
                         key={i}
                         className={`chord-cell ${playing ? 'playing' : ''} ${continued ? 'continued' : ''} ${c.label === 'N' ? 'none' : ''}`}
-                        style={{ left: `${from * 100}%`, width: `${(to - from) * 100}%` }}
+                        style={{ flexGrow: Math.max(0.05, to - from), flexBasis: 0 }}
                         onClick={(e) => {
                           e.stopPropagation()
                           engine.seek(Math.max(c.start, b.start))
                         }}
                       >
-                        {continued ? '' : label(c)}
+                        {continued ? '·' : label(c)}
                       </span>
                     )
                   })}
