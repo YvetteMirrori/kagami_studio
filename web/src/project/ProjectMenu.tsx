@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { downloadBlob } from '../audio/clip'
 import { exportProject, importProject, PROJECT_EXT, projectFileName, type ProjectState } from './projectFile'
 import './ProjectMenu.css'
@@ -19,6 +19,13 @@ export default function ProjectMenu({ getState, onLoad, hasStems }: Props) {
     error?: boolean
   } | null>(null)
   const [withStems, setWithStems] = useState(true)
+
+  // 成功的提示几秒后自动消失；出错的提示留着
+  useEffect(() => {
+    if (!message || message.error) return
+    const timer = setTimeout(() => setMessage(null), 6000)
+    return () => clearTimeout(timer)
+  }, [message])
 
   const save = async () => {
     const state = getState()
