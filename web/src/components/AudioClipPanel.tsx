@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
 import { decodeAudioFile, formatClock, waveformBlob, type AudioClip } from '../audio/clip'
+import { isProjectFile } from '../project/projectFile'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { activeMarkers, addMarker, isMoved, moveMarker, removeMarker, type FlexState } from '../audio/flex'
 import { clickTrack, envelopeOf } from '../audio/lanes'
@@ -19,6 +20,8 @@ interface Props {
   meter: Meter
   clip: AudioClip | null
   onClipChange: (clip: AudioClip | null) => void
+  /** 拖进来 / 选中的是 .kagami 工程文件时调用 */
+  onProjectFile?: (file: File) => Promise<void>
   /** 速度分析结果：在波形上画检测到的拍点（已经按 Flex 挪过位置） */
   analysis: BeatAnalysis | null
   /** 实际播放的音频：原始片段，或 Flex 之后的音频 */
@@ -55,7 +58,7 @@ function TrackToggle({ label, on, onClick, title }: { label: string; on: boolean
 }
 
 export default function AudioClipPanel(props: Props) {
-  const { model, meter, clip, onClipChange, analysis, playBuffer, flexOn, onFlexToggle, flex, onFlexChange } = props
+  const { model, meter, clip, onClipChange, onProjectFile, analysis, playBuffer, flexOn, onFlexToggle, flex, onFlexChange } = props
   const { pattern, trackOn, onTrackToggle, stemLanes } = props
   const containerRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -297,6 +300,17 @@ export default function AudioClipPanel(props: Props) {
     if (!file) return
     setError(null)
     setLoading(true)
+    if (onProjectFile && isProjectFile(file)) {
+      try {
+        await onProjectFile(file)
+        setZoom(MIN_ZOOM)
+      } catch (e) {
+        setError((e as Error).message)
+      } finally {
+        setLoading(false)
+      }
+      return
+    }
     try {
       onClipChange(await decodeAudioFile(file))
       setZoom(MIN_ZOOM)
@@ -331,7 +345,7 @@ export default function AudioClipPanel(props: Props) {
       <input
         ref={fileInputRef}
         type="file"
-        accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac"
+        accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac,.kagami"
         hidden
         onChange={(e) => {
           void loadFile(e.target.files?.[0])
@@ -342,7 +356,7 @@ export default function AudioClipPanel(props: Props) {
       {!clip && (
         <button className="dropzone" onClick={() => fileInputRef.current?.click()} disabled={loading}>
           <strong>{loading ? '正在解码…' : '把音频文件拖到这里，或点击选择'}</strong>
-          <span>支持 WAV / MP3 / M4A / FLAC / OGG</span>
+          <span>支持 WAV / MP3 / M4A / FLAC / OGG，也可以拖入 .kagami 工程文件</span>
         </button>
       )}
 

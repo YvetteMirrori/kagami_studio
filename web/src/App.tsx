@@ -14,15 +14,9 @@ import MixerPanel from './components/MixerPanel'
 import StemSeparator from './components/StemSeparator'
 import TempoAnalysisPanel from './components/TempoAnalysisPanel'
 import TransportBar from './components/TransportBar'
-
-/** 用平均速度替代之前的状态，撤销时恢复；applied 是替代时设的项目速度 */
-interface BeforeAverage {
-  model: TempoModel
-  meter: Meter
-  flex: FlexState | null
-  flexOn: boolean
-  applied: TempoModel
-}
+import MascotBackground from './mascots/MascotBackground'
+import ProjectMenu from './project/ProjectMenu'
+import { importProject, type BeforeAverage, type ProjectState } from './project/projectFile'
 
 /** 渲染好的 Flex 音频，以及它是按哪个 Flex 状态渲染的；有分轨时，每一轨也按同样的 Flex 渲染 */
 interface Rendered {
@@ -31,6 +25,16 @@ interface Rendered {
   /** 按哪一组分轨渲染的（null 表示没渲染分轨） */
   stemSource: Stem[] | null
   stems: AudioBuffer[] | null
+}
+
+const BG_KEY = 'kagami.mascots'
+/** 背景动效开关，记在本机；读不到存储（隐私模式等）时默认打开 */
+function loadBgOn(): boolean {
+  try {
+    return localStorage.getItem(BG_KEY) !== 'off'
+  } catch {
+    return true
+  }
 }
 
 const INITIAL_METER: Meter = { beatsPerBar: 4, beatUnit: 4, subdivision: 1 }
@@ -58,6 +62,16 @@ export default function App() {
   // 每条轨的开关和音量（dB）：click 是节拍器，mix 是主音轨，其余是分轨（vocals / drums / bass / other）
   const [trackOn, setTrackOn] = useState<Record<string, boolean>>({ click: true, mix: true })
   const [trackDb, setTrackDb] = useState<Record<string, number>>({})
+  const [bgOn, setBgOn] = useState(loadBgOn)
+  const toggleBg = () => {
+    const next = !bgOn
+    setBgOn(next)
+    try {
+      localStorage.setItem(BG_KEY, next ? 'on' : 'off')
+    } catch {
+      /* 存不了就只在这次生效 */
+    }
+  }
 
   const flexActive = !!clip && flexOn && hasChanges(flex)
   // 实际播放的音频：Flex 有改动并且渲染好了就用渲染结果（渲染新的期间先用上一版）
@@ -197,81 +211,129 @@ export default function App() {
     setBeforeAverage(null)
   }
 
+  /** 当前工程的全部状态（保存工程用） */
+  const projectState = (): ProjectState => ({
+    model,
+    meter,
+    pattern,
+    clip,
+    analysis,
+    flexOn,
+    flex,
+    beforeAverage,
+    stems,
+    trackOn,
+    trackDb,
+  })
+
+  /** 打开工程：整个替换当前工程 */
+  const loadProject = (p: ProjectState) => {
+    if (engine.playing) engine.pause()
+    setClip(p.clip)
+    setAnalysis(p.analysis)
+    setFlexOn(p.flexOn)
+    setFlex(p.flex)
+    setRendered(null)
+    setRenderError(null)
+    setBeforeAverage(p.beforeAverage)
+    setStems(p.stems)
+    setTrackOn(p.trackOn)
+    setTrackDb(p.trackDb)
+    setMeter(p.meter)
+    setPattern(p.pattern)
+    engine.setMeter(p.meter, p.pattern)
+    setModel(p.model)
+    engine.seek(0)
+  }
+
   const revertToFixed = () => {
     setModel((m) => (m.kind === 'track' ? { kind: 'fixed', bpm: Math.round(m.average * 10) / 10 } : m))
   }
 
   return (
-    <main className="app">
-      <header className="app-header">
-        <h1>Kagami Studio</h1>
-        <p>主唱的音频工作台</p>
-      </header>
-      <TransportBar model={model} meter={meter} clickOn={trackOn.click} onClickToggle={(on) => setTrackOn((t) => ({ ...t, click: on }))} />
-      <div className="stack">
-        <Metronome
-          model={model}
-          onTempoChange={(bpm) => setModel((m) => ({ kind: 'fixed', bpm, offset: m.kind === 'fixed' ? m.offset : undefined }))}
-          meter={meter}
-          onMeterChange={changeMeter}
-          pattern={pattern}
-          onPatternChange={setPattern}
-        />
-        <AudioClipPanel
+    <>
+      <MascotBackground on={bgOn} />
+      <main className="app">
+        <header className="app-header">
+          <h1>Kagami Studio</h1>
+          <p>主唱的音频工作台</p>
+          <ProjectMenu getState={projectState} onLoad={loadProject} hasStems={!!stems?.length} />
+          <button className="bg-toggle" onClick={toggleBg} aria-pressed={bgOn} title="背景里的小角色：播放时跟着拍子跳，点它们会跳一下">
+            {bgOn ? '🦀 背景动效：开' : '背景动效：关'}
+          </button>
+        </header>
+        <TransportBar
           model={model}
           meter={meter}
-          clip={clip}
-          onClipChange={changeClip}
-          analysis={shownAnalysis}
-          playBuffer={playBuffer}
-          flexOn={flexOn}
-          onFlexToggle={setFlexOn}
-          flex={flex}
-          onFlexChange={setFlex}
-          flexRendering={rendering}
-          flexError={renderError}
-          pattern={pattern}
-          trackOn={trackOn}
-          onTrackToggle={toggleTrack}
-          stemLanes={stemLanes}
-        >
-          {clip && (
-            <StemSeparator
-              clip={clip}
-              stems={stems}
-              onStems={(next) => {
-                // 分完轨默认听分轨：主音轨关掉，各分轨打开
-                setStems(next)
-                setTrackOn((t) => ({ ...t, mix: false, ...Object.fromEntries(next.map((s) => [s.id, true])) }))
-              }}
-              flexRendering={rendering && !!stems && !stemBuffers}
-            />
-          )}
-        </AudioClipPanel>
-        <MixerPanel
-          clip={clip}
-          stems={stems}
-          tracks={tracks}
-          flexActive={flexActive}
-          trackOn={trackOn}
-          onTrackOn={(patch) => setTrackOn((t) => ({ ...t, ...patch }))}
-          trackDb={trackDb}
-          onTrackDb={(id, db) => setTrackDb((d) => ({ ...d, [id]: db }))}
+          clickOn={trackOn.click}
+          onClickToggle={(on) => setTrackOn((t) => ({ ...t, click: on }))}
         />
-        <TempoAnalysisPanel
-          clip={clip}
-          analysis={shownAnalysis}
-          onAnalysis={setAnalysis}
-          onSeek={(t) => engine.seek(t)}
-          onApply={applyClipTempo}
-          applied={model.kind === 'track' && clip !== null && model.source === clip.name}
-          onRevert={revertToFixed}
-          onReplaceAverage={replaceWithAverage}
-          averageApplied={beforeAverage !== null && model === beforeAverage.applied ? beforeAverage.applied : null}
-          onUndoAverage={undoAverage}
-          meter={meter}
-        />
-      </div>
-    </main>
+        <div className="stack">
+          <Metronome
+            model={model}
+            onTempoChange={(bpm) => setModel((m) => ({ kind: 'fixed', bpm, offset: m.kind === 'fixed' ? m.offset : undefined }))}
+            meter={meter}
+            onMeterChange={changeMeter}
+            pattern={pattern}
+            onPatternChange={setPattern}
+          />
+          <AudioClipPanel
+            model={model}
+            meter={meter}
+            clip={clip}
+            onClipChange={changeClip}
+            onProjectFile={async (file) => loadProject(await importProject(file))}
+            analysis={shownAnalysis}
+            playBuffer={playBuffer}
+            flexOn={flexOn}
+            onFlexToggle={setFlexOn}
+            flex={flex}
+            onFlexChange={setFlex}
+            flexRendering={rendering}
+            flexError={renderError}
+            pattern={pattern}
+            trackOn={trackOn}
+            onTrackToggle={toggleTrack}
+            stemLanes={stemLanes}
+          >
+            {clip && (
+              <StemSeparator
+                clip={clip}
+                stems={stems}
+                onStems={(next) => {
+                  // 分完轨默认听分轨：主音轨关掉，各分轨打开
+                  setStems(next)
+                  setTrackOn((t) => ({ ...t, mix: false, ...Object.fromEntries(next.map((s) => [s.id, true])) }))
+                }}
+                flexRendering={rendering && !!stems && !stemBuffers}
+              />
+            )}
+          </AudioClipPanel>
+          <MixerPanel
+            clip={clip}
+            stems={stems}
+            tracks={tracks}
+            flexActive={flexActive}
+            trackOn={trackOn}
+            onTrackOn={(patch) => setTrackOn((t) => ({ ...t, ...patch }))}
+            trackDb={trackDb}
+            onTrackDb={(id, db) => setTrackDb((d) => ({ ...d, [id]: db }))}
+          />
+          <TempoAnalysisPanel
+            clip={clip}
+            analysis={shownAnalysis}
+            onAnalysis={setAnalysis}
+            onSeek={(t) => engine.seek(t)}
+            onApply={applyClipTempo}
+            applied={model.kind === 'track' && clip !== null && model.source === clip.name}
+            onRevert={revertToFixed}
+            onReplaceAverage={replaceWithAverage}
+            averageApplied={beforeAverage !== null && model === beforeAverage.applied ? beforeAverage.applied : null}
+            onUndoAverage={undoAverage}
+            meter={meter}
+          />
+        </div>
+      </main>
+    </>
   )
 }

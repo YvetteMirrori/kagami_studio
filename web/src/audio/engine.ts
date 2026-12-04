@@ -71,6 +71,15 @@ class ProjectEngine {
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
+  /** 耳朵此刻听到的是第几拍（小数，0 = 第 1 小节第 1 拍）；没在播放时是 null。背景的小角色跟着拍子跳用 */
+  get heardBeat(): number | null {
+    return this.isPlaying ? beatAt(this.model, this.meter, this.heardSeconds) : null
+  }
+
+  get beatsPerBar(): number {
+    return this.meter.beatsPerBar
+  }
+
   /** 声音延迟（秒） */
   get outputLatency(): number {
     return this.latency
