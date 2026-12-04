@@ -1,14 +1,19 @@
 import { useEffect, useState } from 'react'
 import * as Tone from 'tone'
-import { defaultPattern, type Meter, type StepLevel } from './metronome'
+import { CLICK_VELOCITY, defaultPattern, type Meter, type StepLevel } from './metronome'
 import { beatAt, beatTime, type TempoModel } from './tempoModel'
 
 const PITCH: Record<1 | 2 | 3, number> = { 1: 880, 2: 1320, 3: 1760 }
-const VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
 /** 每次往前排多少秒的节拍器声音 */
 const WINDOW = 0.1
 
 type Listener = () => void
+
+/** 一条要播放的音轨：原始片段（或 Flex 之后的），或者分轨后的某一轨 */
+export interface PlayTrack {
+  id: string
+  buffer: AudioBuffer
+}
 const LATENCY_KEY = 'kagami.outputLatency'
 
 /**
@@ -23,9 +28,12 @@ class ProjectEngine {
   private pattern: StepLevel[] = defaultPattern(this.meter)
   private clickOn = true
   private clickVolume = -6
-  private clipVolume = 0
   private synth: Tone.Synth | null = null
-  private player: Tone.Player | null = null
+  /** 片段的音轨都接到这条总线上 */
+  private clipBus: Tone.Volume | null = null
+  private players = new Map<string, Tone.Player>()
+  /** 每条音轨的音量（dB，-Infinity 表示静音），换音频时保留 */
+  private trackLevels = new Map<string, number>()
   private clipDuration = 0
   private repeatId: number | null = null
   /** 已经排到哪一秒（Transport 时间），避免重复或漏排 */
@@ -41,6 +49,9 @@ class ProjectEngine {
   private latency = loadLatency()
   /** 最近排进去的拍头（每拍第一步、有声音）的排程时间，测量延迟用 */
   private beatClicks: number[] = []
+  /** 这次播放从音频时钟的哪一刻、项目的哪一秒开始（算"听到的位置"用） */
+  private startedAt = 0
+  private startedFrom = 0
 
   get playing(): boolean {
     return this.isPlaying
@@ -55,6 +66,8 @@ class ProjectEngine {
   get heardSeconds(): number {
     if (!this.isPlaying) return this.seconds
     const heardAt = Tone.getContext().rawContext.currentTime - this.latency
+    // 刚开始播放、第一声还没传到耳朵时，停在起点（Transport 对开始之前的时刻会给出上一次播放的旧位置）
+    if (heardAt < this.startedAt) return this.startedFrom
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
@@ -108,25 +121,34 @@ class ProjectEngine {
     if (this.synth) this.synth.volume.value = db
   }
 
-  setClipVolume(db: number): void {
-    this.clipVolume = db
-    if (this.player) this.player.volume.value = db
-  }
-
-  /** 换片段（或换成 Flex 之后的音频）：片段从项目的 0 秒开始播放；正在播放的话从当前位置接着播 */
-  setClip(buffer: AudioBuffer | null): void {
+  /**
+   * 换要播放的音轨（片段、Flex 之后的音频、或分轨）：都从项目的 0 秒开始播放；
+   * 正在播放的话从当前位置接着播
+   */
+  setTracks(tracks: PlayTrack[]): void {
     const wasPlaying = this.isPlaying
     if (wasPlaying) this.pause()
-    this.player?.unsync().dispose()
-    this.player = null
+    this.players.forEach((p) => p.unsync().dispose())
+    this.players.clear()
     this.clipDuration = 0
-    if (buffer) {
-      this.player = new Tone.Player(new Tone.ToneAudioBuffer(buffer)).toDestination()
-      this.player.volume.value = this.clipVolume
-      this.player.sync().start(0)
-      this.clipDuration = buffer.duration
+    if (tracks.length && !this.clipBus) {
+      this.clipBus = new Tone.Volume(0).toDestination()
+    }
+    for (const track of tracks) {
+      const player = new Tone.Player(new Tone.ToneAudioBuffer(track.buffer)).connect(this.clipBus!)
+      player.volume.value = this.trackLevels.get(track.id) ?? 0
+      player.sync().start(0)
+      this.players.set(track.id, player)
+      this.clipDuration = Math.max(this.clipDuration, track.buffer.duration)
     }
     if (wasPlaying) void this.play()
+  }
+
+  /** 某条音轨的音量（dB）；-Infinity 表示静音 */
+  setTrackLevel(id: string, db: number): void {
+    this.trackLevels.set(id, db)
+    const player = this.players.get(id)
+    if (player) player.volume.value = db
   }
 
   get clipLength(): number {
@@ -136,6 +158,9 @@ class ProjectEngine {
   async play(): Promise<void> {
     if (this.isPlaying) return
     this.isPlaying = true
+    // 等音频开启期间，播放线停在起点
+    this.startedAt = Infinity
+    this.startedFrom = this.seconds
     await Tone.start() // 浏览器要求在用户操作后才能开启音频
     if (!this.isPlaying) return // 等待期间又被暂停了
     this.ensureSynth()
@@ -143,6 +168,8 @@ class ProjectEngine {
     const startAt = Tone.now() + 0.05
     const from = this.seconds
     transport.start(startAt)
+    this.startedAt = startAt
+    this.startedFrom = from
     this.scheduledUntil = from
     this.beatClicks = []
     this.scheduleWindow(from, startAt)
@@ -208,7 +235,7 @@ class ProjectEngine {
         const index = (((n % perBar) + perBar) % perBar) * sub + k
         const level = this.pattern[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
-          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, VELOCITY[level as 1 | 2 | 3])
+          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, CLICK_VELOCITY[level as 1 | 2 | 3])
           if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
         // 在"听到"这一下的时候才通知界面：排程时间再加上声音延迟

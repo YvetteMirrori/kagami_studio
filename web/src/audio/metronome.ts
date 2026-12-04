@@ -10,6 +10,9 @@ export interface Meter {
   subdivision: number
 }
 
+/** 每种强度的节拍器音量（0~1），播放和节拍器轨道的波形都用它 */
+export const CLICK_VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
+
 export const MIN_BPM = 20
 export const MAX_BPM = 300
 

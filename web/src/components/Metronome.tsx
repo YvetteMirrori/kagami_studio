@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { engine } from '../audio/engine'
-import { MAX_BPM, MIN_BPM, clampBpm, defaultPattern, type Meter, type StepLevel } from '../audio/metronome'
+import { MAX_BPM, MIN_BPM, clampBpm, type Meter, type StepLevel } from '../audio/metronome'
 import type { TempoModel } from '../audio/tempoModel'
 import './Metronome.css'
 
@@ -11,7 +11,11 @@ interface Props {
   onTempoChange: (bpm: number) => void
   /** 项目拍号和细分 */
   meter: Meter
+  /** 改拍号或细分（步进图案会按新拍号重建） */
   onMeterChange: (meter: Meter) => void
+  /** 步进图案：每一步的强度 */
+  pattern: StepLevel[]
+  onPatternChange: (pattern: StepLevel[]) => void
 }
 
 const SUBDIVISIONS = [
@@ -45,14 +49,10 @@ const median = (xs: number[]) => {
 
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
 
-export default function Metronome({ model, onTempoChange, meter, onMeterChange }: Props) {
+export default function Metronome({ model, onTempoChange, meter, onMeterChange, pattern, onPatternChange }: Props) {
   // 跟随片段时，速度输入框显示平均速度；在这里改速度就会换回固定速度
   const tempo = model.kind === 'fixed' ? model.bpm : Math.round(model.average * 10) / 10
   const following = model.kind === 'track'
-  const [pattern, setPattern] = useState<StepLevel[]>(() => defaultPattern(meter))
-  // 拍号从外面被改掉（例如应用片段速度）时，按新拍号重建步进图案
-  if (pattern.length !== meter.beatsPerBar * meter.subdivision) setPattern(defaultPattern(meter))
-  const [volume, setVolume] = useState(-6)
   // 刚听到的是哪一格（-1 表示停止）
   const [heard, setHeard] = useState(-1)
   const [cueMode, setCueMode] = useState<CueMode>(() => (localStorage.getItem(CUE_KEY) === 'ahead' ? 'ahead' : 'onbeat'))
@@ -65,10 +65,6 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   const tapsRef = useRef<number[]>([])
 
   useEffect(() => engine.onStep(setHeard), [])
-
-  useEffect(() => {
-    engine.setClickVolume(volume)
-  }, [volume])
 
   useEffect(() => {
     localStorage.setItem(CUE_KEY, cueMode)
@@ -98,21 +94,11 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
     setTaps(null)
   }
 
-  useEffect(() => {
-    engine.setPattern(pattern)
-  }, [pattern])
-
-  const changeMeter = (patch: Partial<Meter>) => {
-    const next = { ...meter, ...patch }
-    const nextPattern = defaultPattern(next)
-    onMeterChange(next)
-    setPattern(nextPattern)
-    engine.setMeter(next, nextPattern)
-  }
+  const changeMeter = (patch: Partial<Meter>) => onMeterChange({ ...meter, ...patch })
 
   /** 点击一步：静音 → 弱 → 拍 → 重音 → 静音 循环 */
   const cycleStep = (index: number) => {
-    setPattern((prev) => prev.map((level, i) => (i === index ? (((level + 1) % 4) as StepLevel) : level)))
+    onPatternChange(pattern.map((level, i) => (i === index ? (((level + 1) % 4) as StepLevel) : level)))
   }
 
   const commitTempoDraft = () => {
@@ -254,10 +240,6 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
         <button className="measure" onClick={() => (taps ? setTaps(null) : startMeasure())}>
           {taps ? '取消测量' : '跟着敲测量'}
         </button>
-        <label>
-          音量
-          <input type="range" min={-40} max={0} step={1} value={volume} onChange={(e) => setVolume(Number(e.target.value))} />
-        </label>
       </div>
 
       {taps && (

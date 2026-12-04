@@ -1,4 +1,4 @@
-"""kagami_studio 后端：音频分析（速度分析、瞬变分析，以后还有 Demucs 分轨）。
+"""kagami_studio 后端：音频分析（速度分析、瞬变分析）和 Demucs 分轨。
 
 启动（在 server 目录下）：
     .venv\\Scripts\\python -m uvicorn app.main:app --port 8000
@@ -12,7 +12,10 @@ import time
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 
+from .separate import router as separate_router
+
 app = FastAPI(title="kagami_studio server")
+app.include_router(separate_router)
 
 # 模型只加载一次；GPU 同一时间只跑一个任务
 _model_lock = threading.Lock()
