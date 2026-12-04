@@ -9,13 +9,7 @@ const VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
 const WINDOW = 0.1
 
 type Listener = () => void
-
-/**
- * 节拍器提示（步进格子高亮）的时机：
- * - onbeat：听到这一下的时候，亮的就是这一格
- * - ahead：听到这一下的时候，已经亮下一格（提前预告）
- */
-export type CueMode = 'onbeat' | 'ahead'
+const LATENCY_KEY = 'kagami.outputLatency'
 
 /**
  * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟，片段和节拍器都挂在上面，所以总是同步。
@@ -43,7 +37,10 @@ class ProjectEngine {
    * 直接读它会让界面以为没在播放（播放线不动）
    */
   private isPlaying = false
-  private cue: CueMode = 'onbeat'
+  /** 声音从排程到进耳朵的延迟（秒）：默认用浏览器报告的值，可以手动调或跟着敲测量，存在本机 */
+  private latency = loadLatency()
+  /** 最近排进去的拍头（每拍第一步、有声音）的排程时间，测量延迟用 */
+  private beatClicks: number[] = []
 
   get playing(): boolean {
     return this.isPlaying
@@ -57,16 +54,34 @@ class ProjectEngine {
   /** 耳朵此刻听到的位置（秒）：播放线和 小节.拍 用这个，才能和声音对上 */
   get heardSeconds(): number {
     if (!this.isPlaying) return this.seconds
-    const heardAt = Tone.getContext().rawContext.currentTime - outputLatency()
+    const heardAt = Tone.getContext().rawContext.currentTime - this.latency
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
-  get cueMode(): CueMode {
-    return this.cue
+  /** 声音延迟（秒） */
+  get outputLatency(): number {
+    return this.latency
   }
 
-  setCueMode(mode: CueMode): void {
-    this.cue = mode
+  setOutputLatency(seconds: number): void {
+    this.latency = Math.max(0, seconds)
+    localStorage.setItem(LATENCY_KEY, String(this.latency))
+  }
+
+  /** 浏览器自己报告的延迟（秒），通常比蓝牙耳机的实际延迟小 */
+  get reportedLatency(): number {
+    return reportedLatency()
+  }
+
+  /** 把一个事件的时间戳（performance.now 的毫秒）换算成音频时钟的秒 */
+  contextTimeAt(perfMs: number): number {
+    return Tone.getContext().rawContext.currentTime + (perfMs - performance.now()) / 1000
+  }
+
+  /** 某一时刻之前最近的一个拍头的排程时间（音频时钟） */
+  lastBeatClickBefore(contextTime: number): number | null {
+    for (let i = this.beatClicks.length - 1; i >= 0; i--) if (this.beatClicks[i] <= contextTime) return this.beatClicks[i]
+    return null
   }
 
   setModel(model: TempoModel): void {
@@ -129,6 +144,7 @@ class ProjectEngine {
     const from = this.seconds
     transport.start(startAt)
     this.scheduledUntil = from
+    this.beatClicks = []
     this.scheduleWindow(from, startAt)
     this.repeatId = transport.scheduleRepeat((time) => this.scheduleWindow(transport.getSecondsAtTime(time), time), WINDOW)
     this.emitState()
@@ -193,11 +209,10 @@ class ProjectEngine {
         const level = this.pattern[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
           this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, VELOCITY[level as 1 | 2 | 3])
+          if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
-        // 格子在"听到"的时候才变：排程时间再加上声卡的输出延迟
-        const steps = perBar * sub
-        const shown = this.cue === 'ahead' ? (index + 1) % steps : index
-        Tone.getDraw().schedule(() => this.emitStep(shown), when + outputLatency())
+        // 在"听到"这一下的时候才通知界面：排程时间再加上声音延迟
+        Tone.getDraw().schedule(() => this.emitStep(index), when + this.latency)
       }
     }
   }
@@ -228,10 +243,15 @@ class ProjectEngine {
   }
 }
 
-/** 声音从排程到传进耳朵的延迟（秒）：浏览器音频缓冲 + 声卡 / 耳机的输出延迟（蓝牙耳机可能有 0.1~0.3 秒） */
-function outputLatency(): number {
+/** 浏览器报告的延迟（秒）：音频缓冲 + 声卡输出延迟。蓝牙耳机的实际延迟常常大得多（0.1~0.3 秒） */
+function reportedLatency(): number {
   const raw = Tone.getContext().rawContext as AudioContext
   return (raw.baseLatency || 0) + (raw.outputLatency || 0)
+}
+
+function loadLatency(): number {
+  const saved = Number(localStorage.getItem(LATENCY_KEY))
+  return localStorage.getItem(LATENCY_KEY) !== null && Number.isFinite(saved) ? saved : reportedLatency()
 }
 
 /** 整个页面共用一个引擎 */
