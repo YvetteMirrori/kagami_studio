@@ -95,6 +95,24 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
     }
 
 
+@app.post("/api/analyze/chords")
+async def analyze_chords_endpoint(request: Request, sr: int = Query(..., ge=8000, le=192000)):
+    """和弦识别（librosa 色度 + 模板 + Viterbi，见 chords.py）。返回每段和弦的起止时间、名称和全曲的调。"""
+    signal = await _read_pcm(request, sr)
+
+    def run():
+        from .chords import analyze_chords
+
+        started = time.perf_counter()
+        result = analyze_chords(signal, sr)
+        result["elapsed"] = round(time.perf_counter() - started, 3)
+        return result
+
+    from starlette.concurrency import run_in_threadpool
+
+    return await run_in_threadpool(run)
+
+
 # 瞬变分析的时间分辨率：22.05 kHz 下 128 个采样约 5.8 毫秒
 ONSET_HOP = 128
 

@@ -1,179 +1,252 @@
 import { useEffect, useState } from 'react'
 import * as Tone from 'tone'
-import { CLICK_VELOCITY, defaultPattern, type Meter, type StepLevel } from './metronome'
-import { beatAt, beatTime, type TempoModel } from './tempoModel'
+import { barAtBeat, beatOf, timeOf } from '../daw/grid'
+import type { MeterChange } from '../daw/types'
+import { CLICK_VELOCITY, defaultPattern, type StepLevel } from './metronome'
+import type { TempoModel } from './tempoModel'
 
 const PITCH: Record<1 | 2 | 3, number> = { 1: 880, 2: 1320, 3: 1760 }
 /** 每次往前排多少秒的节拍器声音 */
 const WINDOW = 0.1
+const LATENCY_KEY = 'kagami.outputLatency'
 
 type Listener = () => void
 
-/** 一条要播放的音轨：原始片段（或 Flex 之后的），或者分轨后的某一轨 */
-export interface PlayTrack {
+/** 一段要播放的音频：buffer 的 [offset, offset + duration) 秒，放在时间线的 time 秒 */
+export interface PlayRegion {
   id: string
   buffer: AudioBuffer
+  time: number
+  offset: number
+  duration: number
 }
-const LATENCY_KEY = 'kagami.outputLatency'
+
+export interface PlayTrack {
+  id: string
+  regions: PlayRegion[]
+  /** dB；-Infinity 静音 */
+  volume: number
+  pan: number
+  mute: boolean
+  solo: boolean
+}
+
+export interface GridSpec {
+  tempo: TempoModel
+  beatUnit: number
+  meters: MeterChange[]
+  subdivision: number
+  pattern: StepLevel[]
+}
+
+interface Channel {
+  channel: Tone.Channel
+  meter: Tone.Meter
+  players: Tone.Player[]
+  /** 片段没变就不重建播放器 */
+  signature: string
+}
 
 /**
- * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟，片段和节拍器都挂在上面，所以总是同步。
- *
- * Transport 的 BPM 保持不变，只把它当成"秒"的时钟；真正的项目速度（固定或跟随片段）由 TempoModel 决定，
- * 节拍器每一下的时间都按 TempoModel 算出来再排进去，这样可变速度也能准确对齐。
+ * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟（只当"秒"用，BPM 不变）。
+ * - 每条轨一个通道（音量、声像、静音、独奏、电平表），都接到主通道
+ * - 每个片段一个播放器，同步到 Transport 上的片段位置
+ * - 节拍器每一下的时间按项目速度和拍号算出来再排进去，可变速度、拍号变化都能对齐
+ * - 循环（cycle）用 Transport 的 loop
  */
 class ProjectEngine {
-  private model: TempoModel = { kind: 'fixed', bpm: 120 }
-  private meter: Meter = { beatsPerBar: 4, beatUnit: 4, subdivision: 1 }
-  private pattern: StepLevel[] = defaultPattern(this.meter)
+  private grid: GridSpec = {
+    tempo: { kind: 'fixed', bpm: 120 },
+    beatUnit: 4,
+    meters: [{ bar: 0, beatsPerBar: 4 }],
+    subdivision: 1,
+    pattern: defaultPattern({ beatsPerBar: 4, beatUnit: 4, subdivision: 1 }),
+  }
   private clickOn = true
   private clickVolume = -6
   private synth: Tone.Synth | null = null
-  /** 片段的音轨都接到这条总线上 */
-  private clipBus: Tone.Volume | null = null
-  private players = new Map<string, Tone.Player>()
-  /** 每条音轨的音量（dB，-Infinity 表示静音），换音频时保留 */
-  private trackLevels = new Map<string, number>()
-  private clipDuration = 0
+  private master: Tone.Channel | null = null
+  private masterMeter: Tone.Meter | null = null
+  private channels = new Map<string, Channel>()
+  private length = 0
   private repeatId: number | null = null
-  /** 已经排到哪一秒（Transport 时间），避免重复或漏排 */
   private scheduledUntil = 0
   private stepListeners = new Set<(index: number) => void>()
   private stateListeners = new Set<Listener>()
-  /**
-   * 自己记录是否在播放：Transport 是"稍后 50ms 开始"，刚点播放时它的 state 还是 stopped，
-   * 直接读它会让界面以为没在播放（播放线不动）
-   */
   private isPlaying = false
-  /** 声音从排程到进耳朵的延迟（秒）：默认用浏览器报告的值，可以手动调或跟着敲测量，存在本机 */
   private latency = loadLatency()
-  /** 最近排进去的拍头（每拍第一步、有声音）的排程时间，测量延迟用 */
   private beatClicks: number[] = []
-  /** 这次播放从音频时钟的哪一刻、项目的哪一秒开始（算"听到的位置"用） */
   private startedAt = 0
   private startedFrom = 0
+  private cycle: { start: number; end: number } | null = null
 
   get playing(): boolean {
     return this.isPlaying
   }
 
-  /** 当前播放位置（秒）。这是正在排程的位置，比耳朵听到的早一点（Tone 的 lookAhead + 声卡延迟） */
+  /** 当前排程位置（秒），比耳朵听到的早一点 */
   get seconds(): number {
     return Math.max(0, Tone.getTransport().seconds)
   }
 
-  /** 耳朵此刻听到的位置（秒）：播放线和 小节.拍 用这个，才能和声音对上 */
+  /** 耳朵此刻听到的位置（秒）：播放线和 小节.拍 用这个 */
   get heardSeconds(): number {
     if (!this.isPlaying) return this.seconds
     const heardAt = Tone.getContext().rawContext.currentTime - this.latency
-    // 刚开始播放、第一声还没传到耳朵时，停在起点（Transport 对开始之前的时刻会给出上一次播放的旧位置）
     if (heardAt < this.startedAt) return this.startedFrom
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
-  /** 耳朵此刻听到的是第几拍（小数，0 = 第 1 小节第 1 拍）；没在播放时是 null。背景的小角色跟着拍子跳用 */
+  /** 耳朵此刻听到的是第几拍；没在播放时是 null */
   get heardBeat(): number | null {
-    return this.isPlaying ? beatAt(this.model, this.meter, this.heardSeconds) : null
+    return this.isPlaying ? beatOf(this.grid, this.heardSeconds) : null
   }
 
+  /** 第一个拍号的每小节拍数（背景小角色跳小节首拍用） */
   get beatsPerBar(): number {
-    return this.meter.beatsPerBar
+    return this.grid.meters[0]?.beatsPerBar ?? 4
   }
 
-  /** 声音延迟（秒） */
+  /** 某一拍是不是小节首拍 */
+  isDownbeat(beat: number): boolean {
+    return barAtBeat(this.grid.meters, beat).inBar < 1e-6
+  }
+
   get outputLatency(): number {
     return this.latency
   }
 
   setOutputLatency(seconds: number): void {
     this.latency = Math.max(0, seconds)
-    localStorage.setItem(LATENCY_KEY, String(this.latency))
+    try {
+      localStorage.setItem(LATENCY_KEY, String(this.latency))
+    } catch {
+      /* 存不了就只在这次生效 */
+    }
   }
 
-  /** 浏览器自己报告的延迟（秒），通常比蓝牙耳机的实际延迟小 */
   get reportedLatency(): number {
     return reportedLatency()
   }
 
-  /** 把一个事件的时间戳（performance.now 的毫秒）换算成音频时钟的秒 */
   contextTimeAt(perfMs: number): number {
     return Tone.getContext().rawContext.currentTime + (perfMs - performance.now()) / 1000
   }
 
-  /** 某一时刻之前最近的一个拍头的排程时间（音频时钟） */
   lastBeatClickBefore(contextTime: number): number | null {
     for (let i = this.beatClicks.length - 1; i >= 0; i--) if (this.beatClicks[i] <= contextTime) return this.beatClicks[i]
     return null
   }
 
-  setModel(model: TempoModel): void {
-    this.model = model
-    this.reschedule()
+  /** 速度、拍号、节拍器图案 */
+  setGrid(grid: GridSpec): void {
+    const timingChanged =
+      grid.tempo !== this.grid.tempo || grid.beatUnit !== this.grid.beatUnit || grid.meters !== this.grid.meters || grid.subdivision !== this.grid.subdivision
+    this.grid = grid
+    if (timingChanged) this.reschedule()
   }
 
-  setMeter(meter: Meter, pattern: StepLevel[]): void {
-    this.meter = meter
-    this.pattern = pattern
-    this.reschedule()
-  }
-
-  setPattern(pattern: StepLevel[]): void {
-    this.pattern = pattern
-  }
-
-  setClickEnabled(on: boolean): void {
+  setClick(on: boolean, db: number): void {
     this.clickOn = on
-  }
-
-  setClickVolume(db: number): void {
     this.clickVolume = db
     if (this.synth) this.synth.volume.value = db
   }
 
-  /**
-   * 换要播放的音轨（片段、Flex 之后的音频、或分轨）：都从项目的 0 秒开始播放；
-   * 正在播放的话从当前位置接着播
-   */
-  setTracks(tracks: PlayTrack[]): void {
-    const wasPlaying = this.isPlaying
-    if (wasPlaying) this.pause()
-    this.players.forEach((p) => p.unsync().dispose())
-    this.players.clear()
-    this.clipDuration = 0
-    if (tracks.length && !this.clipBus) {
-      this.clipBus = new Tone.Volume(0).toDestination()
+  setMasterVolume(db: number): void {
+    this.ensureMaster()
+    this.master!.volume.value = db
+  }
+
+  /** 循环播放的范围（秒）；null 关掉循环 */
+  setCycle(cycle: { start: number; end: number } | null): void {
+    this.cycle = cycle && cycle.end - cycle.start > 0.05 ? cycle : null
+    const transport = Tone.getTransport()
+    if (this.cycle) {
+      transport.setLoopPoints(this.cycle.start, this.cycle.end)
+      transport.loop = true
+    } else {
+      transport.loop = false
     }
-    for (const track of tracks) {
-      const player = new Tone.Player(new Tone.ToneAudioBuffer(track.buffer)).connect(this.clipBus!)
-      player.volume.value = this.trackLevels.get(track.id) ?? 0
-      player.sync().start(0)
-      this.players.set(track.id, player)
-      this.clipDuration = Math.max(this.clipDuration, track.buffer.duration)
+  }
+
+  /** 换整个混音：通道按轨的 id 复用，片段变了才重建播放器；正在播放的话从当前位置接着播 */
+  setTracks(tracks: PlayTrack[]): void {
+    this.ensureMaster()
+    const anySolo = tracks.some((t) => t.solo)
+    const needRebuild = tracks.some((t) => this.channels.get(t.id)?.signature !== signature(t)) || [...this.channels.keys()].some((id) => !tracks.some((t) => t.id === id))
+    const wasPlaying = this.isPlaying && needRebuild
+    if (wasPlaying) this.pause()
+
+    for (const [id, ch] of this.channels) {
+      if (!tracks.some((t) => t.id === id)) {
+        ch.players.forEach((p) => p.unsync().dispose())
+        ch.channel.dispose()
+        ch.meter.dispose()
+        this.channels.delete(id)
+      }
+    }
+    this.length = 0
+    for (const t of tracks) {
+      let ch = this.channels.get(t.id)
+      if (!ch) {
+        const channel = new Tone.Channel().connect(this.master!)
+        const meter = new Tone.Meter({ channelCount: 2, smoothing: 0.7 })
+        channel.connect(meter)
+        ch = { channel, meter, players: [], signature: '' }
+        this.channels.set(t.id, ch)
+      }
+      ch.channel.volume.value = t.volume
+      ch.channel.pan.value = t.pan
+      // 独奏：自己实现（Tone.Solo 是全局的，和我们按轨的状态不好同步）
+      ch.channel.mute = t.mute || (anySolo && !t.solo)
+      const sig = signature(t)
+      if (ch.signature !== sig) {
+        ch.players.forEach((p) => p.unsync().dispose())
+        ch.players = t.regions.map((r) => {
+          const player = new Tone.Player(new Tone.ToneAudioBuffer(r.buffer)).connect(ch!.channel)
+          let { time, offset, duration } = r
+          if (time < 0) {
+            offset -= time
+            duration += time
+            time = 0
+          }
+          if (duration > 0.001) player.sync().start(time, offset, duration)
+          return player
+        })
+        ch.signature = sig
+      }
+      for (const r of t.regions) this.length = Math.max(this.length, r.time + r.duration)
     }
     if (wasPlaying) void this.play()
   }
 
-  /** 某条音轨的音量（dB）；-Infinity 表示静音 */
-  setTrackLevel(id: string, db: number): void {
-    this.trackLevels.set(id, db)
-    const player = this.players.get(id)
-    if (player) player.volume.value = db
+  /** 每条轨（和主通道 'master'）此刻的电平（dB，左右取大的） */
+  levels(): Record<string, number> {
+    const out: Record<string, number> = {}
+    const read = (m: Tone.Meter) => {
+      const v = m.getValue()
+      return Array.isArray(v) ? Math.max(...v) : v
+    }
+    for (const [id, ch] of this.channels) out[id] = read(ch.meter)
+    if (this.masterMeter) out.master = read(this.masterMeter)
+    return out
   }
 
-  get clipLength(): number {
-    return this.clipDuration
+  get projectLength(): number {
+    return this.length
   }
 
   async play(): Promise<void> {
     if (this.isPlaying) return
     this.isPlaying = true
-    // 等音频开启期间，播放线停在起点
     this.startedAt = Infinity
     this.startedFrom = this.seconds
-    await Tone.start() // 浏览器要求在用户操作后才能开启音频
-    if (!this.isPlaying) return // 等待期间又被暂停了
+    await Tone.start()
+    if (!this.isPlaying) return
     this.ensureSynth()
     const transport = Tone.getTransport()
+    // 循环打开、播放头在循环外面时，从循环开头播
+    if (this.cycle && (this.seconds < this.cycle.start || this.seconds >= this.cycle.end)) transport.seconds = this.cycle.start
     const startAt = Tone.now() + 0.05
     const from = this.seconds
     transport.start(startAt)
@@ -191,6 +264,15 @@ class ProjectEngine {
     Tone.getTransport().pause()
     this.clearSchedule()
     this.emitStep(-1)
+    this.emitState()
+  }
+
+  /** 停止：停下并回到开头（或循环开头） */
+  stop(): void {
+    const wasStopped = !this.isPlaying
+    this.pause()
+    // 已经停着再按一次停止：回到 0
+    Tone.getTransport().seconds = wasStopped || !this.cycle ? 0 : this.cycle.start
     this.emitState()
   }
 
@@ -217,37 +299,42 @@ class ProjectEngine {
     return () => this.stateListeners.delete(fn)
   }
 
-  /** 速度或拍号变了：正在播放的话，从当前位置重新排节拍器 */
   private reschedule(): void {
     if (!this.playing) return
     this.pause()
     void this.play()
   }
 
-  /** 把 Transport 时间 [from, from + WINDOW) 里的节拍器声音排进去；from 对应音频时钟的 contextTime */
+  /** 把 Transport 时间 [from, from + WINDOW) 里的节拍器声音排进去 */
   private scheduleWindow(from: number, contextTime: number): void {
+    // 循环跳回开头了：重新从这里排
+    if (from < this.scheduledUntil - WINDOW * 2) this.scheduledUntil = from
     const start = Math.max(from, this.scheduledUntil)
-    const end = from + WINDOW
+    let end = from + WINDOW
+    if (this.cycle && end > this.cycle.end) end = this.cycle.end
     if (end <= start) return
     this.scheduledUntil = end
-    const sub = this.meter.subdivision
-    const perBar = this.meter.beatsPerBar
-    const first = Math.floor(beatAt(this.model, this.meter, start))
-    const last = Math.ceil(beatAt(this.model, this.meter, end))
+    const { subdivision: sub, meters, pattern } = this.grid
+    const base = meters[0]?.beatsPerBar ?? 4
+    const first = Math.floor(beatOf(this.grid, start))
+    const last = Math.ceil(beatOf(this.grid, end))
     for (let n = first; n <= last; n++) {
-      const t0 = beatTime(this.model, this.meter, n)
-      const t1 = beatTime(this.model, this.meter, n + 1)
+      const t0 = timeOf(this.grid, n)
+      const t1 = timeOf(this.grid, n + 1)
+      const { inBar, beatsPerBar } = barAtBeat(meters, n)
+      const beatInBar = Math.round(inBar)
+      // 换了拍号的小节用默认图案（重音、拍、弱）
+      const pat = beatsPerBar === base ? pattern : defaultPattern({ beatsPerBar, beatUnit: this.grid.beatUnit, subdivision: sub })
       for (let k = 0; k < sub; k++) {
         const t = t0 + ((t1 - t0) * k) / sub
         if (t < start || t >= end) continue
         const when = contextTime + (t - from)
-        const index = (((n % perBar) + perBar) % perBar) * sub + k
-        const level = this.pattern[index] ?? 0
+        const index = beatInBar * sub + k
+        const level = pat[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
           this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, CLICK_VELOCITY[level as 1 | 2 | 3])
           if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
-        // 在"听到"这一下的时候才通知界面：排程时间再加上声音延迟
         Tone.getDraw().schedule(() => this.emitStep(index), when + this.latency)
       }
     }
@@ -259,6 +346,13 @@ class ProjectEngine {
       this.repeatId = null
     }
     Tone.getDraw().cancel()
+  }
+
+  private ensureMaster(): void {
+    if (this.master) return
+    this.master = new Tone.Channel().toDestination()
+    this.masterMeter = new Tone.Meter({ channelCount: 2, smoothing: 0.7 })
+    this.master.connect(this.masterMeter)
   }
 
   private ensureSynth(): void {
@@ -279,28 +373,46 @@ class ProjectEngine {
   }
 }
 
-/** 浏览器报告的延迟（秒）：音频缓冲 + 声卡输出延迟。蓝牙耳机的实际延迟常常大得多（0.1~0.3 秒） */
+/** 片段（缓冲区 + 位置）没变就不用重建播放器 */
+const bufferIds = new WeakMap<AudioBuffer, number>()
+let nextBufferId = 1
+function bufferId(b: AudioBuffer): number {
+  let id = bufferIds.get(b)
+  if (!id) {
+    id = nextBufferId++
+    bufferIds.set(b, id)
+  }
+  return id
+}
+function signature(t: PlayTrack): string {
+  return t.regions.map((r) => `${bufferId(r.buffer)}@${r.time.toFixed(4)}+${r.offset.toFixed(4)}/${r.duration.toFixed(4)}`).join('|')
+}
+
 function reportedLatency(): number {
   const raw = Tone.getContext().rawContext as AudioContext
   return (raw.baseLatency || 0) + (raw.outputLatency || 0)
 }
 
 function loadLatency(): number {
-  const saved = Number(localStorage.getItem(LATENCY_KEY))
-  return localStorage.getItem(LATENCY_KEY) !== null && Number.isFinite(saved) ? saved : reportedLatency()
+  try {
+    const raw = localStorage.getItem(LATENCY_KEY)
+    const saved = Number(raw)
+    if (raw !== null && Number.isFinite(saved)) return saved
+  } catch {
+    /* 读不到就用浏览器报告的值 */
+  }
+  return reportedLatency()
 }
 
-/** 整个页面共用一个引擎 */
 export const engine = new ProjectEngine()
 
-/** 是否正在播放（React 用） */
 export function usePlaying(): boolean {
   const [playing, setPlaying] = useState(engine.playing)
   useEffect(() => engine.onState(() => setPlaying(engine.playing)), [])
   return playing
 }
 
-/** 播放位置（秒），播放时每帧更新（React 用） */
+/** 播放位置（秒），播放时每帧更新 */
 export function usePlayhead(): number {
   const [seconds, setSeconds] = useState(engine.heardSeconds)
   const playing = usePlaying()

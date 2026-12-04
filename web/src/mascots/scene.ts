@@ -1,10 +1,7 @@
 /**
- * 背景小剧场：Clawd 和 13 个方块小角色（模型数据来自本机 clawd-3d 项目，Clawd 原版来自
- * github.com/yousifamanuel/clawd-mochi，MIT）在页面两侧飘着、眨眼、看鼠标；
+ * 小剧场：Clawd 和 13 个方块小角色（模型数据来自本机 clawd-3d 项目，Clawd 原版来自
+ * github.com/yousifamanuel/clawd-mochi，MIT）站在编排区音轨下面的空白里，眨眼、看鼠标；
  * 播放时跟着项目的拍子一起跳（小节首拍跳得高一点），点它们会跳一下转一圈。
- *
- * 画布是 position: fixed 的全屏层，在面板后面，不接收鼠标事件；点击由 window 上的监听器处理，
- * 点在面板、按钮上时不算。
  */
 import * as THREE from 'three'
 import { engine } from '../audio/engine'
@@ -15,14 +12,9 @@ interface Mascot {
   outer: THREE.Group
   inner: THREE.Group
   blink: THREE.Mesh[]
-  /** 在哪一侧的空白里（-1 左，1 右）、空白里的横向位置（0 贴着屏幕边，1 贴着内容）、竖直位置（-1 ~ 1）、深度 */
-  side: -1 | 1
-  gx: number
-  ny: number
-  z: number
-  scale: number
-  /** 按当前窗口算出来的屏幕横坐标（-1 ~ 1），看鼠标用 */
+  /** 在舞台上的位置（-1 ~ 1），看鼠标用 */
   nx: number
+  ny: number
   phase: number
   nextBlink: number
   blinkT: number
@@ -41,29 +33,9 @@ interface Note {
   y: number
 }
 
-// 每个角色的位置：只放在内容两边的空白里，不放到面板后面（会被挡住）。
-// [侧, 空白里的横向位置, 竖直位置, 深度, 最大缩放]；窗口窄、空白放不下时自动缩小，太小就不显示
-const SPOTS: [-1 | 1, number, number, number, number][] = [
-  [1, 0.5, -0.52, 30, 0.78], // Clawd：右下，大一点
-  [-1, 0.42, 0.84, 0, 0.5],
-  [-1, 0.62, 0.56, -20, 0.48],
-  [-1, 0.36, 0.28, 10, 0.5],
-  [-1, 0.64, 0.0, -10, 0.48],
-  [-1, 0.38, -0.28, 0, 0.5],
-  [-1, 0.62, -0.55, -20, 0.48],
-  [-1, 0.4, -0.8, 10, 0.5],
-  [1, 0.58, 0.84, -10, 0.5],
-  [1, 0.36, 0.58, 0, 0.48],
-  [1, 0.64, 0.32, -20, 0.5],
-  [1, 0.38, 0.06, 10, 0.48],
-  [1, 0.62, -0.2, -10, 0.5],
-  [1, 0.24, -0.8, 0, 0.42],
-]
 /** 角色最宽处（含头发、双马尾）大约多少个模型单位 */
 const MASCOT_WIDTH = 80
 const MASCOT_HEIGHT = 62
-/** 空白放不下这么大时就不显示 */
-const MIN_SCALE = 0.2
 
 const CAMERA_Z = 640
 const FOV = 30
@@ -160,17 +132,12 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     const outer = new THREE.Group()
     outer.add(inner)
     scene.add(outer)
-    const [side, gx, ny, z, scale] = SPOTS[i % SPOTS.length]
     return {
       outer,
       inner,
       blink,
-      side,
-      gx,
       nx: 0,
-      ny,
-      z,
-      scale,
+      ny: 0,
       phase: Math.random() * Math.PI * 2,
       nextBlink: 1 + Math.random() * 4,
       blinkT: -1,
@@ -224,53 +191,49 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     }
   })
 
-  // 屏幕坐标 → 世界坐标
+  // 舞台：画布所在的区域（编排区音轨下面的空白）。角色在地板上站成一排，按舞台高度缩放，放不下的就不显示
   let aspect = 1
   const halfH = (z: number) => (CAMERA_Z - z) * Math.tan(THREE.MathUtils.degToRad(FOV / 2))
+  const stage = canvas.parentElement ?? canvas
   const resize = () => {
-    const w = innerWidth
-    const h = innerHeight
+    const w = Math.max(1, stage.clientWidth)
+    const h = Math.max(1, stage.clientHeight)
     aspect = w / h
     renderer.setSize(w, h, false)
     camera.aspect = aspect
     camera.updateProjectionMatrix()
-    // 内容区（面板那一列）的左右边缘；两边各留一点距离
-    const content = document.querySelector('.app .stack')?.getBoundingClientRect()
-    const left = content ? content.left : w / 2
-    const right = content ? content.right : w / 2
-    const pad = 10
-    for (const m of mascots) {
-      const hh = halfH(m.z)
-      const ppu = h / (2 * hh) // 这个深度上一个模型单位是几个像素
-      const gutter = m.side < 0 ? left - 2 * pad : w - right - 2 * pad
-      const fit = Math.min(m.scale, (gutter * 0.92) / (MASCOT_WIDTH * ppu), (h * 0.16) / (MASCOT_HEIGHT * ppu))
-      m.outer.visible = fit >= MIN_SCALE
-      if (!m.outer.visible) continue
-      // 角色中心能放的范围：贴着屏幕边 ~ 贴着内容，都要留出半个身子
-      const half = (MASCOT_WIDTH * fit * ppu) / 2
-      const lo = pad + half
-      const hi = pad + Math.max(half, gutter - half)
-      const offset = lo + (hi - lo) * m.gx
-      const px = m.side < 0 ? offset : w - offset
+    const hh = halfH(0)
+    const ppu = h / (2 * hh)
+    const fit = Math.min(0.9, (h * 0.5) / (MASCOT_HEIGHT * ppu))
+    const each = MASCOT_WIDTH * fit * ppu * 1.2 // 每个角色占多宽（像素）
+    const count = h < 48 ? 0 : Math.min(mascots.length, Math.floor(w / each))
+    mascots.forEach((m, i) => {
+      m.outer.visible = i < count
+      if (!m.outer.visible) return
+      const px = ((i + 0.5) / count) * w
       m.nx = (px / w) * 2 - 1
-      m.outer.position.set(m.nx * hh * aspect, m.ny * hh - (MASCOT_HEIGHT / 2) * fit, m.z)
-      m.outer.scale.setScalar(fit)
-    }
+      m.ny = -0.4
+      m.outer.position.set(m.nx * hh * aspect, -hh + h * 0.12 / ppu, 0)
+      m.outer.scale.setScalar(fit * (i === 0 ? 1.15 : 1))
+    })
   }
   resize()
-  addEventListener('resize', resize)
-  // 面板一列的位置在页面加载完、滚动条出现时可能会变
   const ro = new ResizeObserver(resize)
-  ro.observe(document.body)
+  ro.observe(stage)
 
-  // 鼠标：角色看着鼠标；点空白处的角色会跳
+  // 鼠标：角色看着鼠标（在舞台外也看）；点角色会跳
   const mouse = new THREE.Vector2()
-  const onMove = (e: PointerEvent) => mouse.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1)
+  const toNdc = (e: PointerEvent) => {
+    const r = canvas.getBoundingClientRect()
+    return new THREE.Vector2(((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1, -((e.clientY - r.top) / Math.max(1, r.height)) * 2 + 1)
+  }
+  const onMove = (e: PointerEvent) => {
+    const v = toNdc(e)
+    mouse.set(Math.max(-3, Math.min(3, v.x)), Math.max(-3, Math.min(3, v.y)))
+  }
   const ray = new THREE.Raycaster()
   const onDown = (e: PointerEvent) => {
-    const target = e.target as Element | null
-    if (target?.closest('.panel, .transport, button, input, select, a, label, .app-header')) return
-    ray.setFromCamera(new THREE.Vector2((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1), camera)
+    ray.setFromCamera(toNdc(e), camera)
     const hit = ray.intersectObjects(
       mascots.filter((m) => m.outer.visible).map((m) => m.outer),
       true,
@@ -280,7 +243,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     if (m && m.hopT < 0) m.hopT = 0
   }
   addEventListener('pointermove', onMove)
-  addEventListener('pointerdown', onDown)
+  canvas.addEventListener('pointerdown', onDown)
 
   const timer = new THREE.Timer()
   timer.connect(document)
@@ -290,7 +253,6 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     const t = timer.getElapsed()
     const beat = engine.heardBeat
     const playing = beat !== null
-    const bar = engine.beatsPerBar
 
     for (const m of mascots) {
       const { inner } = m
@@ -302,7 +264,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
         // 跟拍子跳：落地在拍上（lane 1 晚半拍），落地瞬间压扁一下
         const b = beat + (m.lane ? 0.5 : 0)
         const frac = b - Math.floor(b)
-        const downbeat = ((Math.floor(b) % bar) + bar) % bar === 0
+        const downbeat = engine.isDownbeat(Math.floor(b))
         const h = (downbeat ? 9 : 5) * (m.lane ? 0.7 : 1)
         y += h * 4 * frac * (1 - frac)
         if (frac < 0.12) sy *= 0.9 + frac * 0.8
@@ -378,10 +340,9 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     dispose() {
       renderer.setAnimationLoop(null)
       timer.dispose()
-      removeEventListener('resize', resize)
       ro.disconnect()
       removeEventListener('pointermove', onMove)
-      removeEventListener('pointerdown', onDown)
+      canvas.removeEventListener('pointerdown', onDown)
       geometries.forEach((g) => g.dispose())
       materials.forEach((m) => m.dispose())
       textures.forEach((t) => t.dispose())
