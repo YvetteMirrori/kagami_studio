@@ -1,0 +1,8 @@
+# PyTorch 需要单独按显卡装（见 README），这里不写，避免 pip 装成 CPU 版：
+#   显卡版（NVIDIA）：pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+#   CPU 版：          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+fastapi
+uvicorn[standard]
+numpy
+# 节拍/小节首拍检测，MIT：https://github.com/CPJKU/beat_this
+beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
