@@ -1,0 +1,104 @@
+.clip-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  transition: border-color 120ms ease;
+}
+
+.clip-panel.drag-over {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+
+.dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 40px 16px;
+  border: 2px dashed var(--border);
+  border-radius: 12px;
+  background: transparent;
+}
+
+.dropzone span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.clip-info {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.clip-name {
+  color: var(--text);
+  font-weight: 600;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.waveform {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--control);
+  overflow: hidden;
+}
+
+.clip-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.clip-controls button {
+  padding: 8px 12px;
+}
+
+.clip-controls button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.play-small {
+  min-width: 88px;
+  font-weight: 600;
+}
+
+.position {
+  display: inline-flex;
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: 14px;
+  padding: 0 4px;
+}
+
+.position span + span {
+  color: var(--accent);
+}
+
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.zoom input {
+  accent-color: var(--accent);
+  width: 120px;
+}
+
+.error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 14px;
+}
