@@ -239,3 +239,16 @@
   color: var(--accent);
   font-weight: 600;
 }
+
+.apply:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.round-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  accent-color: var(--accent);
+}
