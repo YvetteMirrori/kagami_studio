@@ -117,7 +117,7 @@ export default function StemSeparator({ clip, stems, onStems, flexRendering }: P
             ? flexRendering
               ? '分轨正在按 Flex 渲染，渲染好之前先播放整段。'
               : '分好的轨显示在主音轨下面；音量在下面的调音台里调。'
-            : 'Demucs（MIT）把片段分成 人声 / 鼓 / 贝斯 / 其他，六轨模型再多分出 吉他 / 钢琴。有 NVIDIA 显卡时一首歌十几秒，只用 CPU 会慢很多。'}
+            : 'Demucs（MIT）把片段分成 人声 / 鼓 / 贝斯 / 其他，六轨模型再多分出 吉他 / 钢琴。有 NVIDIA 显卡时一首歌十几秒，Apple 芯片的 Mac 会用 GPU（MPS），只用 CPU 会慢很多。'}
         </span>
       </div>
 

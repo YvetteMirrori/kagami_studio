@@ -113,7 +113,7 @@ export default function TempoAnalysisPanel(props: Props) {
         {!clip && <span className="hint">先在上面导入一个音频片段</span>}
         {analysis && !busy && (
           <span className="hint">
-            {analysis.beats.length} 拍 · 用时 {analysis.elapsed.toFixed(1)} 秒（{analysis.device === 'cuda' ? '显卡' : 'CPU'}）
+            {analysis.beats.length} 拍 · 用时 {analysis.elapsed.toFixed(1)} 秒（{analysis.device === 'cuda' ? '显卡' : analysis.device === 'mps' ? 'Apple GPU' : 'CPU'}）
           </span>
         )}
       </div>

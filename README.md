@@ -33,6 +33,21 @@ cd server
 
 第一次分析时会自动下载 Beat This! 的模型文件（约 80MB）。
 
+#### macOS / Linux
+
+用终端，命令和上面一样，只是路径写法不同。Mac 上装默认的 torch 就行（不要加 `--index-url`），Apple 芯片的 Mac 分轨会自动用 GPU（MPS）。系统里没有 Python 3.12 的话，可以用 [uv](https://docs.astral.sh/uv/) 装：
+
+```bash
+cd server
+uv venv --python 3.12 .venv          # 或 python3.12 -m venv .venv
+uv pip install --python .venv/bin/python torch torchaudio
+uv pip install --python .venv/bin/python -r requirements.txt
+# 启动
+.venv/bin/python -m uvicorn app.main:app --port 8000
+```
+
+Linux 上没有 NVIDIA 显卡时，torch 用 CPU 版：`--index-url https://download.pytorch.org/whl/cpu`。
+
 拉取新代码后如果 `requirements.txt` 有变化（例如新加了 librosa），再运行一次上面的 `pip install -r requirements.txt`。
 
 ### 前端
