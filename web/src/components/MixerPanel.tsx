@@ -21,9 +21,9 @@ interface Props {
 type Preset = 'mix' | 'stems' | 'vocals' | 'karaoke'
 const PRESETS: { id: Preset; label: string; title: string }[] = [
   { id: 'mix', label: '原始', title: '只听主音轨（没分轨的原始片段）' },
-  { id: 'stems', label: '全部分轨', title: '人声 + 鼓 + 贝斯 + 其他' },
+  { id: 'stems', label: '全部分轨', title: '所有分轨一起听' },
   { id: 'vocals', label: '只听人声', title: '只开人声轨' },
-  { id: 'karaoke', label: '伴奏（去人声）', title: '鼓 + 贝斯 + 其他' },
+  { id: 'karaoke', label: '伴奏（去人声）', title: '除人声以外的所有分轨' },
 ]
 
 /** 预设对应的开关：节拍器不动 */
@@ -46,7 +46,14 @@ export default function MixerPanel({ clip, stems, tracks, flexActive, trackOn, o
     channels.push({
       id: s.id,
       label: STEM_LABELS[s.id],
-      title: s.id === 'other' ? '除了人声、鼓、贝斯以外的乐器（吉他、键盘、弦乐等）' : undefined,
+      title:
+        s.id === 'other'
+          ? stems?.some((x) => x.id === 'guitar')
+            ? '除了人声、鼓、贝斯、吉他、钢琴以外的声音（弦乐、合成器等）'
+            : '除了人声、鼓、贝斯以外的乐器（吉他、键盘、弦乐等）'
+          : s.id === 'piano'
+            ? '六轨模型的钢琴效果一般，可能混进别的乐器'
+            : undefined,
     })
 
   /** 下载正在听的版本：Flex 打开时是对齐之后的，否则是原始的 */
@@ -80,7 +87,7 @@ export default function MixerPanel({ clip, stems, tracks, flexActive, trackOn, o
               {p.label}
             </button>
           ))}
-          <button onClick={downloadAccompaniment} title="鼓 + 贝斯 + 其他 混成一轨，16 位 WAV">
+          <button onClick={downloadAccompaniment} title="除人声以外的所有分轨混成一轨，16 位 WAV">
             下载伴奏
           </button>
         </div>

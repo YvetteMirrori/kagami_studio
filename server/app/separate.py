@@ -31,8 +31,9 @@ router = APIRouter()
 SAMPLE_RATE = 44100  # Demucs 模型的采样率；前端按这个采样率上传
 MAX_SECONDS = 20 * 60
 KEEP_JOBS = 3  # 内存里最多保留几个任务的结果
-# htdemucs：一个模型，快；htdemucs_ft：4 个微调模型，人声更干净，慢约 4 倍
-MODELS = ("htdemucs", "htdemucs_ft")
+# htdemucs：一个模型，快；htdemucs_ft：4 个微调模型，人声更干净，慢约 4 倍；
+# htdemucs_6s：六轨，多分出吉他和钢琴（钢琴效果一般，串音较多）
+MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s")
 
 _models: dict[str, object] = {}
 # GPU 同一时间只跑一个分轨任务；排队的任务状态是 queued
@@ -76,7 +77,7 @@ _jobs: dict[str, Job] = {}
 
 
 def _get_model(name: str):
-    """懒加载；第一次会从 HuggingFace 下载模型（htdemucs 约 80 MB，htdemucs_ft 约 320 MB）"""
+    """懒加载；第一次会从 HuggingFace 下载模型（htdemucs 约 80 MB，htdemucs_ft 约 320 MB，htdemucs_6s 约 55 MB）"""
     if name not in _models:
         from demucs.pretrained import get_model
 
