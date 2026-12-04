@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { engine } from '../audio/engine'
+import { engine, type CueMode } from '../audio/engine'
 import { MAX_BPM, MIN_BPM, clampBpm, defaultPattern, type Meter, type StepLevel } from '../audio/metronome'
 import type { TempoModel } from '../audio/tempoModel'
 import './Metronome.css'
@@ -21,6 +21,11 @@ const SUBDIVISIONS = [
   { value: 4, label: '十六分' },
 ]
 
+const CUE_MODES: { value: CueMode; label: string }[] = [
+  { value: 'onbeat', label: '踩在拍上' },
+  { value: 'ahead', label: '提前一拍' },
+]
+
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
 
 export default function Metronome({ model, onTempoChange, meter, onMeterChange }: Props) {
@@ -32,6 +37,7 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   if (pattern.length !== meter.beatsPerBar * meter.subdivision) setPattern(defaultPattern(meter))
   const [volume, setVolume] = useState(-6)
   const [currentStep, setCurrentStep] = useState(-1)
+  const [cueMode, setCueMode] = useState<CueMode>(engine.cueMode)
   // 正在编辑速度输入框时的草稿；null 表示没在编辑，直接显示项目速度
   const [tempoDraft, setTempoDraft] = useState<string | null>(null)
 
@@ -42,6 +48,10 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
   useEffect(() => {
     engine.setClickVolume(volume)
   }, [volume])
+
+  useEffect(() => {
+    engine.setCueMode(cueMode)
+  }, [cueMode])
 
   useEffect(() => {
     engine.setPattern(pattern)
@@ -163,6 +173,16 @@ export default function Metronome({ model, onTempoChange, meter, onMeterChange }
             {SUBDIVISIONS.map((s) => (
               <option key={s.value} value={s.value}>
                 {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label title="踩在拍上：听到哪一下，亮的就是哪一格。提前一拍：听到这一下时已经亮下一格，用来预告">
+          格子提示
+          <select value={cueMode} onChange={(e) => setCueMode(e.target.value as CueMode)}>
+            {CUE_MODES.map((m) => (
+              <option key={m.value} value={m.value}>
+                {m.label}
               </option>
             ))}
           </select>

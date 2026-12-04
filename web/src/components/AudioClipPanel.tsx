@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import WaveSurfer from 'wavesurfer.js'
 import RegionsPlugin from 'wavesurfer.js/dist/plugins/regions.esm.js'
 import { decodeAudioFile, formatClock, waveformBlob, type AudioClip } from '../audio/clip'
-import { engine, usePlayhead } from '../audio/engine'
+import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { activeMarkers, addMarker, isMoved, moveMarker, removeMarker, type FlexState } from '../audio/flex'
 import type { Meter } from '../audio/metronome'
 import type { BeatAnalysis } from '../audio/tempo'
@@ -96,6 +96,7 @@ export default function AudioClipPanel(props: Props) {
   const [error, setError] = useState<string | null>(null)
   const [dragOver, setDragOver] = useState(false)
   const seconds = usePlayhead()
+  const playing = usePlaying()
   const duration = playBuffer?.duration ?? 0
 
   const srcDuration = clip?.buffer.duration ?? 0
@@ -195,7 +196,7 @@ export default function AudioClipPanel(props: Props) {
     engine.setClipVolume(clipVolume)
   }, [clipVolume])
 
-  // 播放头：跟着项目位置走，走出可见范围就自动滚动
+  // 播放头：跟着项目位置走。播放时先走到中间，然后停在中间、波形往后滚；暂停时只在走出可见范围时才滚动
   useEffect(() => {
     const ws = wsRef.current
     const head = playheadRef.current
@@ -205,8 +206,10 @@ export default function AudioClipPanel(props: Props) {
     const px = (seconds / duration) * ws.getWrapper().scrollWidth
     const scroll = ws.getScroll()
     const width = ws.getWidth()
-    if (seconds <= duration && (px < scroll || px > scroll + width - 20)) ws.setScroll(Math.max(0, px - width * 0.1))
-  }, [ready, clip, seconds, duration])
+    if (seconds > duration) return
+    if (playing) ws.setScroll(Math.max(0, px - width / 2))
+    else if (px < scroll || px > scroll + width - 20) ws.setScroll(Math.max(0, px - width * 0.1))
+  }, [ready, clip, seconds, duration, playing])
 
   // 检测到的拍点：普通拍是淡色细线，小节首拍用主色。Flex 打开时隐藏，避免和 Flex 标记混在一起
   useEffect(() => {

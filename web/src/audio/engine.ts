@@ -11,6 +11,13 @@ const WINDOW = 0.1
 type Listener = () => void
 
 /**
+ * 节拍器提示（步进格子高亮）的时机：
+ * - onbeat：听到这一下的时候，亮的就是这一格
+ * - ahead：听到这一下的时候，已经亮下一格（提前预告）
+ */
+export type CueMode = 'onbeat' | 'ahead'
+
+/**
  * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟，片段和节拍器都挂在上面，所以总是同步。
  *
  * Transport 的 BPM 保持不变，只把它当成"秒"的时钟；真正的项目速度（固定或跟随片段）由 TempoModel 决定，
@@ -36,14 +43,30 @@ class ProjectEngine {
    * 直接读它会让界面以为没在播放（播放线不动）
    */
   private isPlaying = false
+  private cue: CueMode = 'onbeat'
 
   get playing(): boolean {
     return this.isPlaying
   }
 
-  /** 当前播放位置（秒） */
+  /** 当前播放位置（秒）。这是正在排程的位置，比耳朵听到的早一点（Tone 的 lookAhead + 声卡延迟） */
   get seconds(): number {
     return Math.max(0, Tone.getTransport().seconds)
+  }
+
+  /** 耳朵此刻听到的位置（秒）：播放线和 小节.拍 用这个，才能和声音对上 */
+  get heardSeconds(): number {
+    if (!this.isPlaying) return this.seconds
+    const heardAt = Tone.getContext().rawContext.currentTime - outputLatency()
+    return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
+  }
+
+  get cueMode(): CueMode {
+    return this.cue
+  }
+
+  setCueMode(mode: CueMode): void {
+    this.cue = mode
   }
 
   setModel(model: TempoModel): void {
@@ -171,7 +194,10 @@ class ProjectEngine {
         if (this.clickOn && level > 0 && this.synth) {
           this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, VELOCITY[level as 1 | 2 | 3])
         }
-        Tone.getDraw().schedule(() => this.emitStep(index), when)
+        // 格子在"听到"的时候才变：排程时间再加上声卡的输出延迟
+        const steps = perBar * sub
+        const shown = this.cue === 'ahead' ? (index + 1) % steps : index
+        Tone.getDraw().schedule(() => this.emitStep(shown), when + outputLatency())
       }
     }
   }
@@ -202,6 +228,12 @@ class ProjectEngine {
   }
 }
 
+/** 声音从排程到传进耳朵的延迟（秒）：浏览器音频缓冲 + 声卡 / 耳机的输出延迟（蓝牙耳机可能有 0.1~0.3 秒） */
+function outputLatency(): number {
+  const raw = Tone.getContext().rawContext as AudioContext
+  return (raw.baseLatency || 0) + (raw.outputLatency || 0)
+}
+
 /** 整个页面共用一个引擎 */
 export const engine = new ProjectEngine()
 
@@ -214,14 +246,14 @@ export function usePlaying(): boolean {
 
 /** 播放位置（秒），播放时每帧更新（React 用） */
 export function usePlayhead(): number {
-  const [seconds, setSeconds] = useState(engine.seconds)
+  const [seconds, setSeconds] = useState(engine.heardSeconds)
   const playing = usePlaying()
   useEffect(() => {
-    const unsub = engine.onState(() => setSeconds(engine.seconds))
+    const unsub = engine.onState(() => setSeconds(engine.heardSeconds))
     if (!playing) return unsub
     let raf = 0
     const tick = () => {
-      setSeconds(engine.seconds)
+      setSeconds(engine.heardSeconds)
       raf = requestAnimationFrame(tick)
     }
     raf = requestAnimationFrame(tick)
