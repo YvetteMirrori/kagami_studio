@@ -176,15 +176,23 @@ export function quantize(state: FlexState, model: TempoModel, meter: Meter, perB
       target.set(m.id, m.src)
     }
   }
-  // 按顺序放回去，保证相邻标记的间隔和拉伸倍数都在范围内
-  const placed = active.map((m) => ({ ...m, dst: target.get(m.id) ?? m.dst }))
+  const placed = settle(active.map((m) => ({ ...m, dst: target.get(m.id) ?? m.dst })))
+  const byId = new Map(placed.map((m) => [m.id, m.dst]))
+  return withMarkers(state, (m) => (byId.has(m.id) ? { ...m, dst: byId.get(m.id)! } : m))
+}
+
+/**
+ * 按顺序把标记放到目标位置附近：保证相邻标记至少隔 MIN_GAP，每段拉伸不超过 MAX_RATIO 倍。
+ * markers 要按 src 排好序；返回新数组。
+ */
+export function settle(markers: FlexMarker[]): FlexMarker[] {
+  const placed = markers.map((m) => ({ ...m }))
   for (let i = 0; i < placed.length; i++) {
     const prev = i > 0 ? placed[i - 1] : { src: 0, dst: 0 }
     const before = placed[i].src - prev.src
     placed[i].dst = clamp(placed[i].dst, [prev.dst + Math.max(MIN_GAP, before / MAX_RATIO), prev.dst + before * MAX_RATIO])
   }
-  const byId = new Map(placed.map((m) => [m.id, m.dst]))
-  return withMarkers(state, (m) => (byId.has(m.id) ? { ...m, dst: byId.get(m.id)! } : m))
+  return placed
 }
 
 /**

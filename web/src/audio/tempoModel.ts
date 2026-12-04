@@ -3,12 +3,12 @@ import type { BeatAnalysis } from './tempo'
 
 /**
  * 项目速度。两种：
- * - fixed：固定 BPM（四分音符计），第 1 小节从 0 秒开始
+ * - fixed：固定 BPM（四分音符计），第 1 小节从 offset 秒开始（默认 0；用平均速度替代时对齐到片段的第一个小节首拍）
  * - track：跟随片段的速度轨道。beats 就是项目里每一拍的时间（秒），beats[anchor] 是第 1 小节第 1 拍；
  *   这样项目的小节线、节拍器正好落在片段检测到的拍点上（类似 Logic Pro 的"采用片段速度"）
  */
 export type TempoModel =
-  | { kind: 'fixed'; bpm: number }
+  | { kind: 'fixed'; bpm: number; offset?: number }
   | {
       kind: 'track'
       beats: number[]
@@ -29,7 +29,7 @@ export function fixedBeatSeconds(bpm: number, meter: Meter): number {
  * 跟随速度轨道时，超出检测范围的部分按两端的拍间隔延伸。
  */
 export function beatTime(model: TempoModel, meter: Meter, n: number): number {
-  if (model.kind === 'fixed') return n * fixedBeatSeconds(model.bpm, meter)
+  if (model.kind === 'fixed') return (model.offset ?? 0) + n * fixedBeatSeconds(model.bpm, meter)
   const { beats, anchor } = model
   const i = n + anchor
   const last = beats.length - 1
@@ -40,7 +40,7 @@ export function beatTime(model: TempoModel, meter: Meter, n: number): number {
 
 /** 时间 t 对应的拍号（小数，0 = 第 1 小节第 1 拍） */
 export function beatAt(model: TempoModel, meter: Meter, t: number): number {
-  if (model.kind === 'fixed') return t / fixedBeatSeconds(model.bpm, meter)
+  if (model.kind === 'fixed') return (t - (model.offset ?? 0)) / fixedBeatSeconds(model.bpm, meter)
   const { beats, anchor } = model
   const last = beats.length - 1
   if (t < beats[0]) return (t - beats[0]) / (beats[1] - beats[0]) - anchor

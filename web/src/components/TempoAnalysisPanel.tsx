@@ -8,7 +8,9 @@ import {
   tempoMap,
   type BeatAnalysis,
 } from '../audio/tempo'
-import { buildTrack } from '../audio/tempoModel'
+import { averageTempo } from '../audio/averageTempo'
+import type { Meter } from '../audio/metronome'
+import { buildTrack, type TempoModel } from '../audio/tempoModel'
 import TempoChart from './TempoChart'
 import './TempoAnalysisPanel.css'
 
@@ -23,6 +25,12 @@ interface Props {
   applied: boolean
   /** 换回固定速度 */
   onRevert: () => void
+  /** 用平均速度替代（round：速度取整） */
+  onReplaceAverage: (factor: number, round: boolean) => void
+  /** 当前项目速度是"用平均速度替代"设的，就是那个速度；否则 null */
+  averageApplied: TempoModel | null
+  onUndoAverage: () => void
+  meter: Meter
 }
 
 const SMOOTHING = [
@@ -39,8 +47,11 @@ const FACTORS = [
   { value: 2, label: '×2' },
 ]
 
-export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek, onApply, applied, onRevert }: Props) {
+export default function TempoAnalysisPanel(props: Props) {
+  const { clip, analysis, onAnalysis, onSeek, onApply, applied, onRevert } = props
+  const { onReplaceAverage, averageApplied, onUndoAverage, meter } = props
   const [busy, setBusy] = useState(false)
+  const [round, setRound] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [smoothing, setSmoothing] = useState(5)
   const [factor, setFactor] = useState(1)
@@ -81,6 +92,11 @@ export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek,
   const bars = useMemo(() => (analysis ? barTempos(analysis.beats, analysis.downbeats, factor) : []), [analysis, factor])
   // 估计拍号：和"应用到项目"用同一套算法（会随速度倍数变化）
   const beatsPerBar = useMemo(() => (analysis ? (buildTrack(analysis, factor, '')?.beatsPerBar ?? null) : null), [analysis, factor])
+  const replaceBpm = useMemo(() => {
+    const exact = analysis ? averageTempo(analysis, factor, meter) : null
+    if (exact === null) return null
+    return round ? Math.round(exact) : Math.round(exact * 10) / 10
+  }, [analysis, factor, meter, round])
   const range = points.length ? [Math.min(...points.map((p) => p.bpm)), Math.max(...points.map((p) => p.bpm))] : null
 
   return (
@@ -160,6 +176,27 @@ export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek,
               <span className="hint">
                 项目的小节线和节拍器会对齐到检测到的拍点，第 1 小节从检测到的第一个小节首拍开始
                 {beatsPerBar ? `，拍号改成每小节 ${beatsPerBar} 拍` : ''}
+              </span>
+            )}
+          </div>
+
+          <div className="apply-row">
+            <button className="apply" onClick={() => onReplaceAverage(factor, round)} disabled={replaceBpm === null}>
+              {averageApplied ? '重新替代' : '用平均速度替代'}
+              {replaceBpm !== null && `（${replaceBpm} BPM）`}
+            </button>
+            <label className="round-toggle">
+              <input type="checkbox" checked={round} onChange={(e) => setRound(e.target.checked)} />
+              速度取整
+            </label>
+            {averageApplied?.kind === 'fixed' ? (
+              <>
+                <span className="applied-badge">✓ 项目速度固定为 {averageApplied.bpm} BPM，片段已用 Flex 对齐</span>
+                <button onClick={onUndoAverage}>撤销</button>
+              </>
+            ) : (
+              <span className="hint">
+                项目速度改成固定的平均速度，片段的每一拍用 Flex 拉伸到这个速度的网格上（变速不变调），第 1 小节从第一个小节首拍开始
               </span>
             )}
           </div>
