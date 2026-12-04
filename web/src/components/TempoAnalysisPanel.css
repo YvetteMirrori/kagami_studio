@@ -212,3 +212,30 @@
 .bar-table tbody tr:hover {
   background: var(--control);
 }
+
+.apply-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.apply-row button {
+  padding: 8px 14px;
+}
+
+.apply {
+  font-weight: 600;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
+}
+
+.applied-badge {
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 600;
+}

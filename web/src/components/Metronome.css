@@ -158,18 +158,11 @@
   margin-left: 6px;
 }
 
-.play {
-  align-self: flex-start;
-  min-width: 140px;
-  padding: 12px 24px;
-  font-size: 16px;
-  font-weight: 600;
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
-}
-
-.play.is-playing {
-  background: transparent;
-  color: var(--accent);
+.follow-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--control);
+  border: 1px solid var(--accent);
+  font-size: 14px;
 }

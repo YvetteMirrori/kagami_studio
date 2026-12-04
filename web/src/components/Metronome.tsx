@@ -1,18 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  MAX_BPM,
-  MIN_BPM,
-  MetronomeEngine,
-  clampBpm,
-  defaultPattern,
-  type Meter,
-  type StepLevel,
-} from '../audio/metronome'
+import { engine } from '../audio/engine'
+import { MAX_BPM, MIN_BPM, clampBpm, defaultPattern, type Meter, type StepLevel } from '../audio/metronome'
+import type { TempoModel } from '../audio/tempoModel'
 import './Metronome.css'
 
 interface Props {
-  /** 项目速度（BPM，四分音符计） */
-  tempo: number
+  /** 项目速度：固定 BPM，或跟随片段的速度轨道 */
+  model: TempoModel
+  /** 改成固定速度（BPM，四分音符计） */
   onTempoChange: (bpm: number) => void
   /** 项目拍号和细分 */
   meter: Meter
@@ -28,80 +23,36 @@ const SUBDIVISIONS = [
 
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
 
-export default function Metronome({ tempo, onTempoChange, meter, onMeterChange }: Props) {
+export default function Metronome({ model, onTempoChange, meter, onMeterChange }: Props) {
+  // 跟随片段时，速度输入框显示平均速度；在这里改速度就会换回固定速度
+  const tempo = model.kind === 'fixed' ? model.bpm : Math.round(model.average * 10) / 10
+  const following = model.kind === 'track'
   const [pattern, setPattern] = useState<StepLevel[]>(() => defaultPattern(meter))
+  // 拍号从外面被改掉（例如应用片段速度）时，按新拍号重建步进图案
+  if (pattern.length !== meter.beatsPerBar * meter.subdivision) setPattern(defaultPattern(meter))
   const [volume, setVolume] = useState(-6)
-  const [playing, setPlaying] = useState(false)
   const [currentStep, setCurrentStep] = useState(-1)
   // 正在编辑速度输入框时的草稿；null 表示没在编辑，直接显示项目速度
   const [tempoDraft, setTempoDraft] = useState<string | null>(null)
 
-  const engineRef = useRef<MetronomeEngine | null>(null)
   const tapsRef = useRef<number[]>([])
 
-  // 创建 / 销毁音频引擎
-  useEffect(() => {
-    const engine = new MetronomeEngine(meter, pattern)
-    engine.onStep = setCurrentStep
-    engine.setTempo(tempo)
-    engine.setVolume(volume)
-    engineRef.current = engine
-    return () => {
-      engine.dispose()
-      engineRef.current = null
-      setPlaying(false)
-    }
-    // 只在挂载时创建，后续变化由下面的 effect 同步
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  useEffect(() => engine.onStep(setCurrentStep), [])
 
   useEffect(() => {
-    engineRef.current?.setTempo(tempo)
-  }, [tempo])
-
-  useEffect(() => {
-    engineRef.current?.setVolume(volume)
+    engine.setClickVolume(volume)
   }, [volume])
 
   useEffect(() => {
-    engineRef.current?.setPattern(pattern)
+    engine.setPattern(pattern)
   }, [pattern])
-
-  const togglePlay = async () => {
-    const engine = engineRef.current
-    if (!engine) return
-    if (engine.isPlaying) {
-      engine.stop()
-      setPlaying(false)
-    } else {
-      await engine.start()
-      setPlaying(true)
-    }
-  }
-
-  // 空格键开始/停止（输入框里打字时不触发）
-  const toggleRef = useRef(togglePlay)
-  useEffect(() => {
-    toggleRef.current = togglePlay
-  })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Space') return
-      const target = e.target as HTMLElement
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(target.tagName)) return
-      e.preventDefault()
-      void toggleRef.current()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
   const changeMeter = (patch: Partial<Meter>) => {
     const next = { ...meter, ...patch }
     const nextPattern = defaultPattern(next)
     onMeterChange(next)
     setPattern(nextPattern)
-    engineRef.current?.setMeter(next, nextPattern)
+    engine.setMeter(next, nextPattern)
   }
 
   /** 点击一步：静音 → 弱 → 拍 → 重音 → 静音 循环 */
@@ -138,8 +89,14 @@ export default function Metronome({ tempo, onTempoChange, meter, onMeterChange }
     <section className="panel metronome" aria-label="节拍器">
       <header className="panel-header">
         <h2>节拍器</h2>
-        <span className="hint">空格键开始 / 停止</span>
+        <span className="hint">开始 / 停止在页面顶部的播放栏（空格键）</span>
       </header>
+
+      {following && (
+        <p className="follow-note">
+          项目速度正在跟随片段「{model.source}」（可变，平均 {model.average.toFixed(1)} BPM）。在下面改速度会换回固定速度。
+        </p>
+      )}
 
       <div className="tempo-row">
         <button className="round" onClick={() => onTempoChange(clampBpm(tempo - 1))} aria-label="速度减 1">
@@ -158,7 +115,7 @@ export default function Metronome({ tempo, onTempoChange, meter, onMeterChange }
             }}
             aria-label="项目速度 BPM"
           />
-          <span>BPM</span>
+          <span>{following ? '平均 BPM' : 'BPM'}</span>
         </label>
         <button className="round" onClick={() => onTempoChange(clampBpm(tempo + 1))} aria-label="速度加 1">
           +
@@ -242,9 +199,6 @@ export default function Metronome({ tempo, onTempoChange, meter, onMeterChange }
         <i className="swatch level-0" />静音
       </p>
 
-      <button className={`play ${playing ? 'is-playing' : ''}`} onClick={() => void togglePlay()}>
-        {playing ? '■ 停止' : '▶ 开始'}
-      </button>
     </section>
   )
 }

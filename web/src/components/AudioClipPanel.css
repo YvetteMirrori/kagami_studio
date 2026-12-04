@@ -66,32 +66,19 @@
   cursor: default;
 }
 
-.play-small {
-  min-width: 88px;
-  font-weight: 600;
-}
 
-.position {
-  display: inline-flex;
-  gap: 12px;
-  font-variant-numeric: tabular-nums;
-  font-size: 14px;
-  padding: 0 4px;
-}
 
-.position span + span {
-  color: var(--accent);
-}
 
+.slider-label,
 .zoom {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-left: auto;
   color: var(--muted);
   font-size: 14px;
 }
 
+.slider-label input,
 .zoom input {
   accent-color: var(--accent);
   width: 120px;

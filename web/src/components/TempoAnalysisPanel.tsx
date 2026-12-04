@@ -5,10 +5,10 @@ import {
   analyzeBeats,
   averageBpm,
   barTempos,
-  guessBeatsPerBar,
   tempoMap,
   type BeatAnalysis,
 } from '../audio/tempo'
+import { buildTrack } from '../audio/tempoModel'
 import TempoChart from './TempoChart'
 import './TempoAnalysisPanel.css'
 
@@ -17,6 +17,12 @@ interface Props {
   analysis: BeatAnalysis | null
   onAnalysis: (analysis: BeatAnalysis | null) => void
   onSeek: (time: number) => void
+  /** 把分析结果（按当前速度倍数）应用为项目速度 */
+  onApply: (factor: number) => void
+  /** 项目速度现在是否正在跟随这个片段 */
+  applied: boolean
+  /** 换回固定速度 */
+  onRevert: () => void
 }
 
 const SMOOTHING = [
@@ -33,7 +39,7 @@ const FACTORS = [
   { value: 2, label: '×2' },
 ]
 
-export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek }: Props) {
+export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek, onApply, applied, onRevert }: Props) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [smoothing, setSmoothing] = useState(5)
@@ -73,7 +79,8 @@ export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek 
   )
   const average = analysis ? averageBpm(analysis.beats, factor) : null
   const bars = useMemo(() => (analysis ? barTempos(analysis.beats, analysis.downbeats, factor) : []), [analysis, factor])
-  const beatsPerBar = analysis ? guessBeatsPerBar(analysis.beats, analysis.downbeats) : null
+  // 估计拍号：和"应用到项目"用同一套算法（会随速度倍数变化）
+  const beatsPerBar = useMemo(() => (analysis ? (buildTrack(analysis, factor, '')?.beatsPerBar ?? null) : null), [analysis, factor])
   const range = points.length ? [Math.min(...points.map((p) => p.bpm)), Math.max(...points.map((p) => p.bpm))] : null
 
   return (
@@ -138,6 +145,23 @@ export default function TempoAnalysisPanel({ clip, analysis, onAnalysis, onSeek 
                 </button>
               ))}
             </span>
+          </div>
+
+          <div className="apply-row">
+            <button className="apply" onClick={() => onApply(factor)}>
+              {applied ? '重新应用到项目速度' : '应用到项目速度'}
+            </button>
+            {applied ? (
+              <>
+                <span className="applied-badge">✓ 项目速度正在跟随这个片段</span>
+                <button onClick={onRevert}>改回固定速度</button>
+              </>
+            ) : (
+              <span className="hint">
+                项目的小节线和节拍器会对齐到检测到的拍点，第 1 小节从检测到的第一个小节首拍开始
+                {beatsPerBar ? `，拍号改成每小节 ${beatsPerBar} 拍` : ''}
+              </span>
+            )}
           </div>
 
           <TempoChart
