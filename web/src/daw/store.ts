@@ -70,6 +70,11 @@ export interface History {
   /** 上一步的合并键和时间（同一个键 1.5 秒内的连续操作合成一步） */
   lastKey: string | null
   lastAt: number
+  /**
+   * 上一步是不是"改速度"（不是修网格）：是的话播放头保持在同一拍（同一个小节位置），
+   * 跟 Logic 一样；修网格、撤销时保持在同一秒
+   */
+  keepBeat: boolean
 }
 
 const LIMIT = 200
@@ -118,22 +123,23 @@ function apply(doc: Doc, a: Action): Doc {
 export function reducer(h: History, a: Action): History {
   if (a.type === 'undo') {
     if (!h.past.length) return h
-    return { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future], lastKey: null, lastAt: 0 }
+    return { past: h.past.slice(0, -1), present: h.past[h.past.length - 1], future: [h.present, ...h.future], lastKey: null, lastAt: 0, keepBeat: false }
   }
   if (a.type === 'redo') {
     if (!h.future.length) return h
-    return { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1), lastKey: null, lastAt: 0 }
+    return { past: [...h.past, h.present], present: h.future[0], future: h.future.slice(1), lastKey: null, lastAt: 0, keepBeat: false }
   }
-  if (a.type === 'load') return { past: [], present: a.doc, future: [], lastKey: null, lastAt: 0 }
+  if (a.type === 'load') return { past: [], present: a.doc, future: [], lastKey: null, lastAt: 0, keepBeat: false }
   const next = apply(h.present, a)
   if (next === h.present) return h
   const key = 'coalesce' in a ? (a.coalesce ?? null) : null
   const now = Date.now()
-  if (key && key === h.lastKey && now - h.lastAt < 1500) return { ...h, present: next, future: [], lastAt: now }
-  return { past: [...h.past, h.present].slice(-LIMIT), present: next, future: [], lastKey: key, lastAt: now }
+  const keepBeat = a.type === 'tempo' && !a.rebase
+  if (key && key === h.lastKey && now - h.lastAt < 1500) return { ...h, present: next, future: [], lastAt: now, keepBeat }
+  return { past: [...h.past, h.present].slice(-LIMIT), present: next, future: [], lastKey: key, lastAt: now, keepBeat }
 }
 
-export const initialHistory = (): History => ({ past: [], present: emptyDoc(), future: [], lastKey: null, lastAt: 0 })
+export const initialHistory = (): History => ({ past: [], present: emptyDoc(), future: [], lastKey: null, lastAt: 0, keepBeat: false })
 
 /** 生成新 id（同时返回更新过计数的 Doc 片段） */
 export function idMaker(doc: Doc): { next: () => string; patch: () => Pick<Doc, 'nextId'> } {

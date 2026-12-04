@@ -99,7 +99,24 @@ export function groupPoints(doc: Doc, g: Group): MapPoint[] | null {
     if (last && (p.src - last.src < 1e-4 || dst - last.dst < 1e-4)) continue
     out.push({ src: p.src, dst })
   }
-  return out
+  return simplify(out)
+}
+
+/**
+ * 去掉速度没变的中间点（相邻两段变速比例一样）；整段都是原速、也没有平移时返回 null（直接播原始音频）。
+ * 刚打开跟随、或者网格就是按这首歌识别出来的时候，几乎全是原速
+ */
+function simplify(points: MapPoint[]): MapPoint[] | null {
+  if (points.length < 2) return null
+  const rate = (a: MapPoint, b: MapPoint) => (b.dst - a.dst) / (b.src - a.src)
+  const out: MapPoint[] = [points[0]]
+  for (let i = 1; i < points.length - 1; i++) {
+    const prev = out[out.length - 1]
+    if (Math.abs(rate(prev, points[i]) - rate(points[i], points[i + 1])) > 1e-4) out.push(points[i])
+  }
+  out.push(points[points.length - 1])
+  const identity = Math.abs(out[0].dst - out[0].src) < 1e-4 && out.every((p, i) => i === 0 || Math.abs(rate(out[i - 1], p) - 1) < 1e-4)
+  return identity ? null : out
 }
 
 /** 组里放原始文件的那条轨上最早的片段：用它确定音频在时间线上的位置 */

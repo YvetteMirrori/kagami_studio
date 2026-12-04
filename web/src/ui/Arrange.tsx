@@ -3,7 +3,7 @@
  * 横轴是时间（秒），小节线按项目速度和拍号画；所有编辑按吸附设置对齐到小节 / 拍。
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { activeMarkers, addMarker, moveMarker, removeMarker } from '../audio/flex'
+import { activeMarkers, addMarker, dstToSrc, moveMarker, removeMarker } from '../audio/flex'
 import { engine, usePlaying } from '../audio/engine'
 import { envelopeOf } from '../audio/lanes'
 import { barAtBeat, barStart, barsInRange, beatOf, snapBeat, snapCeil, snapFloor, tempoAtTime, timeOf } from '../daw/grid'
@@ -688,8 +688,10 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           g.textAlign = 'left'
         }
         // 波形
-        const audio = s.flexedBuffer(r.sourceId) ?? s.buffers.get(r.sourceId)
+        // 波形用原始音频画：Flex 时每个像素按时间映射换回原始位置（不用预先渲染）
+        const audio = s.buffers.get(r.sourceId)
         const env = audio ? envelopeOf(audio) : { peaks: new Float32Array(2), duration: 1 }
+        const wpts = s.pointsOf(src?.groupId ?? '')
         const mid = top + 13 + (hh - 13) / 2
         const amp = (hh - 15) / 2
         g.fillStyle = alpha('#ffffff', 0.62)
@@ -700,8 +702,10 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         for (let px = a; px < b; px++) {
           const o = p.o0 + (view.t(px) - p.t0)
           const o2 = o + 1 / view.zoom
-          const i0 = Math.max(0, Math.floor(o * perSec))
-          const i1 = Math.min(pairs, Math.max(i0 + 1, Math.floor(o2 * perSec)))
+          const s1 = wpts ? dstToSrc(wpts, o) : o
+          const s2 = wpts ? dstToSrc(wpts, o2) : o2
+          const i0 = Math.max(0, Math.floor(s1 * perSec))
+          const i1 = Math.min(pairs, Math.max(i0 + 1, Math.floor(s2 * perSec)))
           let hi = 0
           let lo = 0
           for (let i = i0; i < i1; i++) {

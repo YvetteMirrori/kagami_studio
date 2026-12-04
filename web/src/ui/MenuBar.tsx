@@ -40,8 +40,8 @@ export default function MenuBar() {
       { label: '保存工程', action: () => void runSave(s, true) },
       { label: '保存工程（不含分轨，文件小）', action: () => void runSave(s, false) },
       { separator: true },
-      { label: '导出混音（WAV）', disabled: !s.doc.tracks.length, action: () => exportMix(s, false) },
-      { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => exportMix(s, true) },
+      { label: '导出混音（WAV）', disabled: !s.doc.tracks.length, action: () => void run(s, () => exportMix(s, false)) },
+      { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => void run(s, () => exportMix(s, true)) },
     ],
     编辑: [
       { label: '撤销', shortcut: '⌘Z', disabled: !s.history.past.length, action: () => s.dispatch({ type: 'undo' }) },
@@ -165,10 +165,11 @@ async function runSave(s: Session, withStems: boolean): Promise<void> {
   })
 }
 
-function exportMix(s: Session, cycleOnly: boolean): void {
+async function exportMix(s: Session, cycleOnly: boolean): Promise<void> {
   const from = cycleOnly && s.ui.cycle ? timeOf(s.doc, s.ui.cycle.start) : 0
   const to = cycleOnly && s.ui.cycle ? timeOf(s.doc, s.ui.cycle.end) : projectEnd(s.ctx)
-  const blob = bounce(s, Math.max(0, from), to)
+  s.setStatus({ text: '正在导出混音…', busy: true })
+  const blob = await bounce(s, Math.max(0, from), to)
   const name = `${projectTitle(s)}${cycleOnly ? ' - 循环' : ''} - 混音.wav`
   downloadBlob(blob, name)
   s.setStatus({ text: `已导出「${name}」` })

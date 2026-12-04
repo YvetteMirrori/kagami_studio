@@ -20,8 +20,6 @@ interface Mascot {
   blinkT: number
   hopT: number
   nextHop: number
-  /** 拍子跳的分组：0 在拍上跳，1 晚半拍，前后错开看起来更热闹 */
-  lane: 0 | 1
 }
 
 interface Note {
@@ -127,7 +125,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
   }
 
   const ids = ['clawd', ...Object.keys(CHARACTERS)]
-  const mascots: Mascot[] = ids.map((id, i) => {
+  const mascots: Mascot[] = ids.map((id) => {
     const { inner, blink } = id === 'clawd' ? buildClawd() : buildCharacter(id)
     const outer = new THREE.Group()
     outer.add(inner)
@@ -143,7 +141,6 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       blinkT: -1,
       hopT: -1,
       nextHop: 4 + Math.random() * 10,
-      lane: (i % 2) as 0 | 1,
     }
   })
 
@@ -259,15 +256,24 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       let y = Math.sin(t * 1.6 + m.phase) * 2.2
       let sy = 1 + Math.sin(t * 1.6 + m.phase + 1) * 0.015
       let spin = 0
+      let lean = 0
 
       if (playing) {
-        // 跟拍子跳：落地在拍上（lane 1 晚半拍），落地瞬间压扁一下
-        const b = beat + (m.lane ? 0.5 : 0)
-        const frac = b - Math.floor(b)
-        const downbeat = engine.isDownbeat(Math.floor(b))
-        const h = (downbeat ? 9 : 5) * (m.lane ? 0.7 : 1)
-        y += h * 4 * frac * (1 - frac)
-        if (frac < 0.12) sy *= 0.9 + frac * 0.8
+        // 跟着节拍器跳：每一拍大家一起落地（落地的瞬间就是节拍器响的那一下），落地压扁一下；
+        // 小节首拍跳得最高；每拍左右摇一下。beat 是"耳朵听到的"位置，已经算上了声音延迟
+        const n = Math.floor(beat)
+        const frac = beat - n
+        const next = n + 1
+        const big = engine.isDownbeat(next) // 这一跳落在下一个小节首拍上：跳高一点
+        const h = big ? 20 : 11
+        y += h * Math.sin(Math.PI * frac)
+        // 落地（拍头）前后 0.12 拍压扁，越靠近拍头越扁
+        const land = Math.min(frac, 1 - frac)
+        if (land < 0.12) {
+          const k = 1 - land / 0.12
+          sy *= 1 - (engine.isDownbeat(frac < 0.5 ? n : next) ? 0.22 : 0.14) * k
+        } else sy *= 1 + 0.05 * Math.sin(Math.PI * frac)
+        lean = (n % 2 ? 1 : -1) * 0.12 * Math.sin(Math.PI * frac)
       } else {
         m.nextHop -= dt
         if (m.nextHop <= 0 && m.hopT < 0) {
@@ -294,7 +300,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       const pitch = THREE.MathUtils.clamp(-dy * 0.25, -0.3, 0.3)
       inner.rotation.y += (yaw + spin - inner.rotation.y) * (spin ? 1 : Math.min(1, dt * 4))
       inner.rotation.x += (pitch - inner.rotation.x) * Math.min(1, dt * 4)
-      inner.rotation.z = Math.sin(t * 0.9 + m.phase) * 0.03
+      inner.rotation.z = lean + Math.sin(t * 0.9 + m.phase) * 0.03
 
       // 眨眼
       m.nextBlink -= dt

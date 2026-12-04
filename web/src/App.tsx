@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import SignalsmithStretch from 'signalsmith-stretch'
 import { engine } from './audio/engine'
 import { beatOf, snapBeat, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
@@ -43,7 +44,7 @@ function Shell() {
   useLayoutEffect(() => {
     sRef.current = s
     // 开发时给自动测试看工程状态
-    if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine } })
+    if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine, SignalsmithStretch } })
   })
   const [dragOver, setDragOver] = useState(false)
   const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)

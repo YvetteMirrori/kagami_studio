@@ -1,10 +1,20 @@
 /** 离线混音（导出）：按每条轨的音量、声像、静音 / 独奏和主音量，把片段混成立体声 */
 import { encodeWav } from '../audio/clip'
+import { renderFlex } from '../audio/flex'
 import { faderToDb } from '../audio/mixer'
 import { placement } from './regions'
 import type { Session } from './sessionContext'
 
-export function bounce(s: Session, from: number, to: number, onlyTrack?: string): Blob {
+/** 导出时才把 Flex 渲染出来（播放用的是实时变速） */
+async function flexed(s: Session, sourceId: string): Promise<AudioBuffer | undefined> {
+  const buffer = s.buffers.get(sourceId)
+  const pts = s.pointsOf(s.doc.sources[sourceId]?.groupId ?? '')
+  if (!buffer || !pts) return buffer
+  return renderFlex(buffer, pts)
+}
+
+export async function bounce(s: Session, from: number, to: number, onlyTrack?: string): Promise<Blob> {
+  const rendered = new Map<string, AudioBuffer | undefined>()
   const { doc } = s
   const anySolo = doc.tracks.some((t) => t.solo)
   const first = [...s.buffers.values()][0]
@@ -22,7 +32,8 @@ export function bounce(s: Session, from: number, to: number, onlyTrack?: string)
     const gl = gain * Math.cos(angle) * Math.SQRT2
     const gr = gain * Math.sin(angle) * Math.SQRT2
     for (const r of t.regions) {
-      const buffer = s.flexedBuffer(r.sourceId) ?? s.buffers.get(r.sourceId)
+      if (!rendered.has(r.sourceId)) rendered.set(r.sourceId, await flexed(s, r.sourceId))
+      const buffer = rendered.get(r.sourceId)
       if (!buffer) continue
       const p = placement(s.ctx, r)
       const a = Math.max(p.t0, from)

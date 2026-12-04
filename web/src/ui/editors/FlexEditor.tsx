@@ -35,7 +35,6 @@ export default function FlexEditor() {
       <section className="ed-section">
         <h3>
           Flex：<span className="accent-text">{g.name}</span>
-          {s.rendering.has(g.id) && <span className="tag busy">渲染中…</span>}
           {isFollowing(g) && <span className="tag ok">跟随速度</span>}
         </h3>
         <div className="ed-row">

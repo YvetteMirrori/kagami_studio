@@ -24,7 +24,7 @@ export default function StatusBar() {
     <div className="statusbar">
       <div className={`status-text ${status?.error ? 'error' : ''}`} role="status">
         {status?.busy && <span className="spinner" />}
-        <span className="status-msg">{status?.text ?? (s.renderError || (s.rendering.size ? 'Flex 渲染中…' : '就绪'))}</span>
+        <span className="status-msg">{status?.text ?? '就绪'}</span>
         {status?.progress !== undefined && (
           <span className="progress">
             <span style={{ width: `${Math.round(status.progress * 100)}%` }} />

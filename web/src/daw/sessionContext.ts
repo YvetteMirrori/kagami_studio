@@ -44,13 +44,8 @@ export interface Session {
   /** 原始文件（按 source id，保存工程用） */
   files: Map<string, File>
   addFile: (id: string, file: File) => void
-  /** 每组的 Flex 时间映射（只在渲染好之后才生效，渲染期间按原始音频播） */
+  /** 每组的 Flex 时间映射（原始 → 最终）；没有 Flex / 原速时是 null */
   pointsOf: (groupId: string) => MapPoint[] | null
-  /** 某份音频按 Flex 渲染后的结果（没有 Flex 或还没渲染好时是 null） */
-  flexedBuffer: (sourceId: string) => AudioBuffer | null
-  /** 正在渲染 Flex 的组 */
-  rendering: Set<string>
-  renderError: string | null
   /** 片段计算用的上下文 */
   ctx: Ctx
   clipboard: Clipboard | null

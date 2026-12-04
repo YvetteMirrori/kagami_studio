@@ -66,10 +66,9 @@ export default function Mixer() {
           solo={t.solo}
           onSolo={() => s.dispatch({ type: 'track', id: t.id, patch: { solo: !t.solo } })}
           meterRef={meterRef(t.id)}
-          onExport={() => {
-            const blob = bounce(s, 0, projectEnd(s.ctx), t.id)
-            downloadBlob(blob, `${t.name}.wav`)
-          }}
+          onExport={() =>
+            void bounce(s, 0, projectEnd(s.ctx), t.id).then((blob) => downloadBlob(blob, `${t.name}.wav`))
+          }
         />
       ))}
       {doc.tracks.length === 0 && <div className="mixer-empty">导入音频后，每条轨会在这里有一条通道</div>}

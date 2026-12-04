@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
+import SignalsmithStretch, { type StretchNode } from 'signalsmith-stretch'
 import * as Tone from 'tone'
+import { dstToSrc, type MapPoint } from './flex'
 import { barAtBeat, beatOf, timeOf } from '../daw/grid'
 import type { MeterChange } from '../daw/types'
 import { CLICK_VELOCITY, defaultPattern, type StepLevel } from './metronome'
@@ -12,13 +14,19 @@ const LATENCY_KEY = 'kagami.outputLatency'
 
 type Listener = () => void
 
-/** 一段要播放的音频：buffer 的 [offset, offset + duration) 秒，放在时间线的 time 秒 */
+/**
+ * 一段要播放的音频：放在时间线的 time 秒，播 duration 秒。
+ * - 没有 points：直接播 buffer 的 [offset, offset + duration)
+ * - 有 points（Flex）：buffer 是原始音频，points 是 原始 → 最终 的时间映射，offset 是最终位置；
+ *   播放时用实时变速（Signalsmith Stretch，音高不变）按映射读原始音频，改速度马上生效，不用预先渲染
+ */
 export interface PlayRegion {
   id: string
   buffer: AudioBuffer
   time: number
   offset: number
   duration: number
+  points?: MapPoint[] | null
 }
 
 export interface PlayTrack {
@@ -45,7 +53,38 @@ interface Channel {
   players: Tone.Player[]
   /** 片段没变就不重建播放器 */
   signature: string
+  /** Flex 片段：每份原始音频一个实时变速节点 */
+  voices: Map<AudioBuffer, Voice>
 }
+
+/** 实时变速的一个变化点：时间线 t 秒开始，从原始音频的 input 秒、以 rate 倍速读（active = false 是停） */
+interface StretchEvent {
+  t: number
+  active: boolean
+  input: number
+  rate: number
+}
+
+interface Voice {
+  node: StretchNode | null
+  /** 原始音频后面补的一小段静音的位置：节点"停"的时候在这里循环（见 SILENT） */
+  silentAt: number
+  loading: boolean
+  events: StretchEvent[]
+  /** 下一个还没排进去的变化点 */
+  cursor: number
+  key: string
+  disposed: boolean
+}
+
+/** 节点里原始音频前面补的静音（秒），见 loadVoice */
+const PRE_PAD = 1
+
+/** 实时变速马上要变时提前多少秒（节点要补偿自己约 0.12 秒的延迟，提前得不够开头会出错） */
+const STRETCH_LEAD = 0.18
+
+/** 实时变速提前多少秒排程（节点要补偿自己约 0.12 秒的延迟） */
+const STRETCH_LOOKAHEAD = 0.4
 
 /**
  * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟（只当"秒"用，BPM 不变）。
@@ -138,12 +177,27 @@ class ProjectEngine {
     return null
   }
 
-  /** 速度、拍号、节拍器图案 */
-  setGrid(grid: GridSpec): void {
-    const timingChanged =
-      grid.tempo !== this.grid.tempo || grid.beatUnit !== this.grid.beatUnit || grid.meters !== this.grid.meters || grid.subdivision !== this.grid.subdivision
+  /**
+   * 速度、拍号、节拍器图案。keepBeat：改速度时播放头保持在同一拍（Logic 的做法，
+   * 跟随速度的音频不会跳到歌里别的地方）；否则保持在同一秒
+   */
+  setGrid(grid: GridSpec, keepBeat = false): void {
+    const old = this.grid
+    const tempoChanged = grid.tempo !== old.tempo || grid.beatUnit !== old.beatUnit
+    const timingChanged = tempoChanged || grid.meters !== old.meters || grid.subdivision !== old.subdivision
     this.grid = grid
-    if (timingChanged) this.reschedule()
+    if (!timingChanged) return
+    if (tempoChanged && keepBeat) {
+      const transport = Tone.getTransport()
+      const wasPlaying = this.playing
+      if (wasPlaying) this.pause()
+      transport.seconds = Math.max(0, timeOf(grid, beatOf(old, transport.seconds)))
+      if (this.cycle) this.setCycle(this.cycle)
+      this.emitState()
+      if (wasPlaying) void this.play()
+      return
+    }
+    this.reschedule()
   }
 
   setClick(on: boolean, db: number): void {
@@ -169,17 +223,22 @@ class ProjectEngine {
     }
   }
 
-  /** 换整个混音：通道按轨的 id 复用，片段变了才重建播放器；正在播放的话从当前位置接着播 */
+  /**
+   * 换整个混音：通道按轨的 id 复用。普通片段变了才重建播放器（会停一下再接着播）；
+   * Flex 片段只更新变速计划，正在播放就从当前位置接着排，不打断
+   */
   setTracks(tracks: PlayTrack[]): void {
     this.ensureMaster()
     const anySolo = tracks.some((t) => t.solo)
-    const needRebuild = tracks.some((t) => this.channels.get(t.id)?.signature !== signature(t)) || [...this.channels.keys()].some((id) => !tracks.some((t) => t.id === id))
+    const needRebuild =
+      tracks.some((t) => this.channels.get(t.id)?.signature !== signature(t)) || [...this.channels.keys()].some((id) => !tracks.some((t) => t.id === id))
     const wasPlaying = this.isPlaying && needRebuild
     if (wasPlaying) this.pause()
 
     for (const [id, ch] of this.channels) {
       if (!tracks.some((t) => t.id === id)) {
         ch.players.forEach((p) => p.unsync().dispose())
+        ch.voices.forEach((v) => disposeVoice(v))
         ch.channel.dispose()
         ch.meter.dispose()
         this.channels.delete(id)
@@ -192,32 +251,136 @@ class ProjectEngine {
         const channel = new Tone.Channel().connect(this.master!)
         const meter = new Tone.Meter({ channelCount: 2, smoothing: 0.7 })
         channel.connect(meter)
-        ch = { channel, meter, players: [], signature: '' }
+        ch = { channel, meter, players: [], signature: '', voices: new Map() }
         this.channels.set(t.id, ch)
       }
       ch.channel.volume.value = t.volume
       ch.channel.pan.value = t.pan
-      // 独奏：自己实现（Tone.Solo 是全局的，和我们按轨的状态不好同步）
-      ch.channel.mute = t.mute || (anySolo && !t.solo)
+      const muted = t.mute || (anySolo && !t.solo)
+      ch.channel.mute = muted
       const sig = signature(t)
       if (ch.signature !== sig) {
         ch.players.forEach((p) => p.unsync().dispose())
-        ch.players = t.regions.map((r) => {
-          const player = new Tone.Player(new Tone.ToneAudioBuffer(r.buffer)).connect(ch!.channel)
-          let { time, offset, duration } = r
-          if (time < 0) {
-            offset -= time
-            duration += time
-            time = 0
-          }
-          if (duration > 0.001) player.sync().start(time, offset, duration)
-          return player
-        })
+        ch.players = t.regions
+          .filter((r) => !r.points)
+          .map((r) => {
+            const player = new Tone.Player(new Tone.ToneAudioBuffer(r.buffer)).connect(ch!.channel)
+            let { time, offset, duration } = r
+            if (time < 0) {
+              offset -= time
+              duration += time
+              time = 0
+            }
+            if (duration > 0.001) player.sync().start(time, offset, duration)
+            return player
+          })
         ch.signature = sig
       }
+      this.updateVoices(ch, t.regions.filter((r) => r.points), muted)
       for (const r of t.regions) this.length = Math.max(this.length, r.time + r.duration)
     }
     if (wasPlaying) void this.play()
+  }
+
+  /** Flex 片段的变速计划：每份原始音频一个节点；静音的轨不建新节点（省内存），打开时再建 */
+  private updateVoices(ch: Channel, regions: PlayRegion[], muted: boolean): void {
+    const byBuffer = new Map<AudioBuffer, PlayRegion[]>()
+    for (const r of regions) byBuffer.set(r.buffer, [...(byBuffer.get(r.buffer) ?? []), r])
+    for (const [buffer, v] of ch.voices) {
+      if (!byBuffer.has(buffer)) {
+        disposeVoice(v)
+        ch.voices.delete(buffer)
+      }
+    }
+    for (const [buffer, list] of byBuffer) {
+      const events = stretchEvents(list)
+      const key = JSON.stringify(events)
+      let v = ch.voices.get(buffer)
+      if (!v) {
+        if (muted) continue
+        v = { node: null, silentAt: PRE_PAD + buffer.duration + 0.2, loading: true, events, cursor: 0, key, disposed: false }
+        ch.voices.set(buffer, v)
+        void this.loadVoice(v, buffer, ch)
+        continue
+      }
+      if (v.key === key) continue
+      v.events = events
+      v.key = key
+      // 正在播放：从现在的位置按新的计划接着播（改速度马上听到）
+      if (this.isPlaying && v.node) {
+        const when = Tone.now() + STRETCH_LEAD
+        this.syncVoice(v, Tone.getTransport().getSecondsAtTime(when), when)
+      }
+    }
+  }
+
+  private async loadVoice(v: Voice, buffer: AudioBuffer, ch: Channel): Promise<void> {
+    const ctx = Tone.getContext().rawContext as AudioContext
+    const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [buffer.numberOfChannels] })
+    // 前后各补静音，拼成一整段一次加进去：
+    // - 读到音频最开头时 Signalsmith 会坏掉（之后一直没声音），所以所有位置都往后挪 PRE_PAD
+    // - 分几次 addBuffers 时，读到两段的接缝处也会出问题
+    // - 节点从"停止"状态开始时，排在将来的开始不会生效，所以节点一直开着，"停"就是在后面的静音里循环
+    const pre = Math.ceil(PRE_PAD * buffer.sampleRate)
+    const post = Math.ceil(buffer.sampleRate)
+    await node.addBuffers(
+      Array.from({ length: buffer.numberOfChannels }, (_, c) => {
+        const out = new Float32Array(pre + buffer.length + post)
+        out.set(buffer.getChannelData(c), pre)
+        return out
+      }),
+    )
+    void node.schedule(silence(v))
+    if (v.disposed) {
+      void node.dropBuffers()
+      node.disconnect()
+      return
+    }
+    node.setUpdateInterval(0.1)
+    node.addEventListener('processorerror', (e) => console.error('实时变速出错', e))
+    node.connect(nativeInput(ch.channel))
+    v.node = node
+    v.loading = false
+    if (this.isPlaying) {
+      const when = Tone.now() + STRETCH_LEAD
+      this.syncVoice(v, Tone.getTransport().getSecondsAtTime(when), when)
+    }
+  }
+
+  /** 让节点在音频时钟 when（对应时间线 from 秒）处于正确的状态，并从这里开始往后排 */
+  private syncVoice(v: Voice, from: number, when: number): void {
+    if (!v.node) return
+    const e = stateAt(v.events, from)
+    void v.node.schedule(e ? sound(when, e.input, e.rate) : { ...silence(v), output: when, outputTime: when })
+    v.cursor = v.events.findIndex((x) => x.t > from + 1e-6)
+    if (v.cursor < 0) v.cursor = v.events.length
+  }
+
+  /** 排时间线 [from, horizon) 里的变速变化点（按时间顺序加，节点会保留所有排好的变化） */
+  private scheduleVoices(from: number, contextTime: number): void {
+    let horizon = from + STRETCH_LOOKAHEAD
+    if (this.cycle) horizon = Math.min(horizon, this.cycle.end)
+    for (const ch of this.channels.values()) {
+      for (const v of ch.voices.values()) {
+        if (!v.node) continue
+        while (v.cursor < v.events.length && v.events[v.cursor].t < horizon) {
+          const e = v.events[v.cursor++]
+          const when = contextTime + (e.t - from)
+          void v.node.schedule(e.active ? sound(when, e.input, e.rate) : { ...silence(v), output: when, outputTime: when })
+        }
+      }
+    }
+  }
+
+  /** 每个实时变速节点现在读到原始音频的哪一秒（调试 / 测试用） */
+  voicePositions(): number[] {
+    const out: number[] = []
+    this.forEachVoice((v) => v.node && out.push(v.node.inputTime - PRE_PAD))
+    return out
+  }
+
+  private forEachVoice(fn: (v: Voice) => void): void {
+    for (const ch of this.channels.values()) ch.voices.forEach(fn)
   }
 
   /** 每条轨（和主通道 'master'）此刻的电平（dB，左右取大的） */
@@ -247,9 +410,13 @@ class ProjectEngine {
     const transport = Tone.getTransport()
     // 循环打开、播放头在循环外面时，从循环开头播
     if (this.cycle && (this.seconds < this.cycle.start || this.seconds >= this.cycle.end)) transport.seconds = this.cycle.start
-    const startAt = Tone.now() + 0.05
+    // 有实时变速时多留一点时间，节点能补偿自己的延迟，开头不会糊
+    let hasVoices = false
+    this.forEachVoice(() => (hasVoices = true))
+    const startAt = Tone.now() + (hasVoices ? STRETCH_LEAD : 0.05)
     const from = this.seconds
     transport.start(startAt)
+    this.forEachVoice((v) => this.syncVoice(v, from, startAt))
     this.startedAt = startAt
     this.startedFrom = from
     this.scheduledUntil = from
@@ -262,6 +429,7 @@ class ProjectEngine {
   pause(): void {
     this.isPlaying = false
     Tone.getTransport().pause()
+    this.forEachVoice((v) => void v.node?.schedule(silence(v)))
     this.clearSchedule()
     this.emitStep(-1)
     this.emitState()
@@ -308,7 +476,11 @@ class ProjectEngine {
   /** 把 Transport 时间 [from, from + WINDOW) 里的节拍器声音排进去 */
   private scheduleWindow(from: number, contextTime: number): void {
     // 循环跳回开头了：重新从这里排
-    if (from < this.scheduledUntil - WINDOW * 2) this.scheduledUntil = from
+    if (from < this.scheduledUntil - WINDOW * 2) {
+      this.scheduledUntil = from
+      this.forEachVoice((v) => this.syncVoice(v, from, contextTime))
+    }
+    this.scheduleVoices(from, contextTime)
     const start = Math.max(from, this.scheduledUntil)
     let end = from + WINDOW
     if (this.cycle && end > this.cycle.end) end = this.cycle.end
@@ -385,7 +557,70 @@ function bufferId(b: AudioBuffer): number {
   return id
 }
 function signature(t: PlayTrack): string {
-  return t.regions.map((r) => `${bufferId(r.buffer)}@${r.time.toFixed(4)}+${r.offset.toFixed(4)}/${r.duration.toFixed(4)}`).join('|')
+  return t.regions.filter((r) => !r.points).map((r) => `${bufferId(r.buffer)}@${r.time.toFixed(4)}+${r.offset.toFixed(4)}/${r.duration.toFixed(4)}`).join('|')
+}
+
+/** Flex 片段 → 变速变化点（按时间排好；相邻片段首尾相接时不停） */
+function stretchEvents(regions: PlayRegion[]): StretchEvent[] {
+  const out: StretchEvent[] = []
+  for (const r of [...regions].sort((a, b) => a.time - b.time)) {
+    const pts = r.points!
+    const o0 = r.offset
+    const o1 = r.offset + r.duration
+    if (o1 - o0 < 0.001) continue
+    const ds = [o0, ...pts.filter((p) => p.dst > o0 + 1e-6 && p.dst < o1 - 1e-6).map((p) => p.dst), o1]
+    const last = out[out.length - 1]
+    if (last && !last.active && Math.abs(last.t - r.time) < 1e-4) out.pop()
+    for (let k = 0; k < ds.length - 1; k++) {
+      const sa = dstToSrc(pts, ds[k])
+      const sb = dstToSrc(pts, ds[k + 1])
+      const rate = (sb - sa) / (ds[k + 1] - ds[k])
+      const prev = out[out.length - 1]
+      if (prev && prev.active && k > 0 && Math.abs(prev.rate - rate) < 1e-5) continue
+      out.push({ t: r.time + ds[k] - o0, active: true, input: sa, rate })
+    }
+    out.push({ t: r.time + r.duration, active: false, input: 0, rate: 1 })
+  }
+  return out
+}
+
+/** 时间线 x 秒时节点应该在哪里：最后一个已开始的变化点往后推；停着时是 null */
+function stateAt(events: StretchEvent[], x: number): StretchEvent | null {
+  let e: StretchEvent | null = null
+  for (const ev of events) {
+    if (ev.t > x + 1e-6) break
+    e = ev
+  }
+  if (!e || !e.active) return null
+  return { ...e, input: e.input + (x - e.t) * e.rate }
+}
+
+/**
+ * Tone 节点最里面的原生输入：原生的 AudioWorkletNode 要直接接到它上面
+ * （Tone.connect 碰到原生节点时找不到正确的输入，接不通，节点没人拉就会停）
+ */
+function nativeInput(n: unknown): AudioNode {
+  let x = n as { input?: unknown }
+  for (let i = 0; i < 10 && !(x instanceof AudioNode); i++) x = x.input as { input?: unknown }
+  if (!(x instanceof AudioNode)) throw new Error('找不到通道的原生输入')
+  return x
+}
+
+/**
+ * 播原始音频的 input 秒起、rate 倍速（关掉循环）。
+ * outputTime 必须和 output 一样：Signalsmith 的 schedule 会删掉 outputTime（默认是"现在"）之后排好的所有变化，
+ * 不给的话，按顺序排的下一个变化会把前面排在将来的变化删掉
+ */
+const sound = (output: number, input: number, rate: number) => ({ output, outputTime: output, active: true, input: input + PRE_PAD, rate, loopStart: 0, loopEnd: 0 })
+/** "停"：在补的静音里循环 */
+const silence = (v: Voice) => ({ active: true, input: v.silentAt, rate: 1, loopStart: v.silentAt - 0.1, loopEnd: v.silentAt + 0.6 })
+
+function disposeVoice(v: Voice): void {
+  v.disposed = true
+  if (!v.node) return
+  void v.node.schedule({ active: false })
+  void v.node.dropBuffers()
+  v.node.disconnect()
 }
 
 function reportedLatency(): number {

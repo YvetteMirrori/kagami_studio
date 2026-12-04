@@ -16,7 +16,6 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
   const src = doc.sources[track.sourceId]
   const group = doc.groups[src?.groupId ?? '']
   const flexing = group?.flexOn && !!group.flex
-  const rendering = group && s.rendering.has(group.id)
 
   const commit = () => {
     if (name !== null && name.trim()) patch({ name: name.trim() })
@@ -102,7 +101,7 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
           />
           {ui.flexView && group ? (
             <button
-              className={`flex-toggle ${group.flexOn ? 'on flex' : ''} ${rendering ? 'busy' : ''}`}
+              className={`flex-toggle ${group.flexOn ? 'on flex' : ''}`}
               title={
                 group.flexOn
                   ? `Flex 开${isFollowing(group) ? '，跟随速度' : ''}（点一下关掉；同一首歌的分轨一起）`
@@ -115,7 +114,7 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
               Flex
             </button>
           ) : (
-            flexing && <span className={`flex-badge ${rendering ? 'busy' : ''}`} title={rendering ? 'Flex 渲染中…' : 'Flex 开（⌘F 显示 Flex 按钮）'}>F</span>
+            flexing && <span className="flex-badge" title="Flex 开（⌘F 显示 Flex 按钮）">F</span>
           )}
         </div>
       </div>
