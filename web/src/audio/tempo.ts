@@ -170,24 +170,6 @@ export function barTempos(beats: number[], downbeats: number[], factor = 1): Bar
   return bars
 }
 
-/** 估计每小节几拍：两个小节首拍之间的拍数，取出现最多的那个 */
-export function guessBeatsPerBar(beats: number[], downbeats: number[]): number | null {
-  const counts = new Map<number, number>()
-  for (let i = 0; i < downbeats.length - 1; i++) {
-    const n = beats.filter((b) => b >= downbeats[i] - 0.03 && b < downbeats[i + 1] - 0.03).length
-    if (n > 0) counts.set(n, (counts.get(n) ?? 0) + 1)
-  }
-  let best: number | null = null
-  let bestCount = 0
-  for (const [n, c] of counts) {
-    if (c > bestCount) {
-      best = n
-      bestCount = c
-    }
-  }
-  return best
-}
-
 /** 时间 t 位于第几小节（按检测到的小节首拍，从 1 开始；第一个小节首拍之前算 0，即弱起） */
 export function barAt(t: number, downbeats: number[]): number {
   let lo = 0

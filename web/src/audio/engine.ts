@@ -1,0 +1,223 @@
+import { useEffect, useState } from 'react'
+import * as Tone from 'tone'
+import { defaultPattern, type Meter, type StepLevel } from './metronome'
+import { beatAt, beatTime, type TempoModel } from './tempoModel'
+
+const PITCH: Record<1 | 2 | 3, number> = { 1: 880, 2: 1320, 3: 1760 }
+const VELOCITY: Record<1 | 2 | 3, number> = { 1: 0.35, 2: 0.7, 3: 1 }
+/** 每次往前排多少秒的节拍器声音 */
+const WINDOW = 0.1
+
+type Listener = () => void
+
+/**
+ * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟，片段和节拍器都挂在上面，所以总是同步。
+ *
+ * Transport 的 BPM 保持不变，只把它当成"秒"的时钟；真正的项目速度（固定或跟随片段）由 TempoModel 决定，
+ * 节拍器每一下的时间都按 TempoModel 算出来再排进去，这样可变速度也能准确对齐。
+ */
+class ProjectEngine {
+  private model: TempoModel = { kind: 'fixed', bpm: 120 }
+  private meter: Meter = { beatsPerBar: 4, beatUnit: 4, subdivision: 1 }
+  private pattern: StepLevel[] = defaultPattern(this.meter)
+  private clickOn = true
+  private clickVolume = -6
+  private clipVolume = 0
+  private synth: Tone.Synth | null = null
+  private player: Tone.Player | null = null
+  private clipDuration = 0
+  private repeatId: number | null = null
+  /** 已经排到哪一秒（Transport 时间），避免重复或漏排 */
+  private scheduledUntil = 0
+  private stepListeners = new Set<(index: number) => void>()
+  private stateListeners = new Set<Listener>()
+
+  get playing(): boolean {
+    return Tone.getTransport().state === 'started'
+  }
+
+  /** 当前播放位置（秒） */
+  get seconds(): number {
+    return Math.max(0, Tone.getTransport().seconds)
+  }
+
+  setModel(model: TempoModel): void {
+    this.model = model
+    this.reschedule()
+  }
+
+  setMeter(meter: Meter, pattern: StepLevel[]): void {
+    this.meter = meter
+    this.pattern = pattern
+    this.reschedule()
+  }
+
+  setPattern(pattern: StepLevel[]): void {
+    this.pattern = pattern
+  }
+
+  setClickEnabled(on: boolean): void {
+    this.clickOn = on
+  }
+
+  setClickVolume(db: number): void {
+    this.clickVolume = db
+    if (this.synth) this.synth.volume.value = db
+  }
+
+  setClipVolume(db: number): void {
+    this.clipVolume = db
+    if (this.player) this.player.volume.value = db
+  }
+
+  /** 换片段：片段从项目的 0 秒开始播放 */
+  setClip(buffer: AudioBuffer | null): void {
+    this.player?.unsync().dispose()
+    this.player = null
+    this.clipDuration = 0
+    if (buffer) {
+      this.player = new Tone.Player(new Tone.ToneAudioBuffer(buffer)).toDestination()
+      this.player.volume.value = this.clipVolume
+      this.player.sync().start(0)
+      this.clipDuration = buffer.duration
+    }
+  }
+
+  get clipLength(): number {
+    return this.clipDuration
+  }
+
+  async play(): Promise<void> {
+    if (this.playing) return
+    await Tone.start() // 浏览器要求在用户操作后才能开启音频
+    this.ensureSynth()
+    const transport = Tone.getTransport()
+    const startAt = Tone.now() + 0.05
+    const from = this.seconds
+    transport.start(startAt)
+    this.scheduledUntil = from
+    this.scheduleWindow(from, startAt)
+    this.repeatId = transport.scheduleRepeat((time) => this.scheduleWindow(transport.getSecondsAtTime(time), time), WINDOW)
+    this.emitState()
+  }
+
+  pause(): void {
+    Tone.getTransport().pause()
+    this.clearSchedule()
+    this.emitStep(-1)
+    this.emitState()
+  }
+
+  async toggle(): Promise<void> {
+    if (this.playing) this.pause()
+    else await this.play()
+  }
+
+  seek(seconds: number): void {
+    const wasPlaying = this.playing
+    if (wasPlaying) this.pause()
+    Tone.getTransport().seconds = Math.max(0, seconds)
+    this.emitState()
+    if (wasPlaying) void this.play()
+  }
+
+  onStep(fn: (index: number) => void): () => void {
+    this.stepListeners.add(fn)
+    return () => this.stepListeners.delete(fn)
+  }
+
+  onState(fn: Listener): () => void {
+    this.stateListeners.add(fn)
+    return () => this.stateListeners.delete(fn)
+  }
+
+  /** 速度或拍号变了：正在播放的话，从当前位置重新排节拍器 */
+  private reschedule(): void {
+    if (!this.playing) return
+    this.pause()
+    void this.play()
+  }
+
+  /** 把 Transport 时间 [from, from + WINDOW) 里的节拍器声音排进去；from 对应音频时钟的 contextTime */
+  private scheduleWindow(from: number, contextTime: number): void {
+    const start = Math.max(from, this.scheduledUntil)
+    const end = from + WINDOW
+    if (end <= start) return
+    this.scheduledUntil = end
+    const sub = this.meter.subdivision
+    const perBar = this.meter.beatsPerBar
+    const first = Math.floor(beatAt(this.model, this.meter, start))
+    const last = Math.ceil(beatAt(this.model, this.meter, end))
+    for (let n = first; n <= last; n++) {
+      const t0 = beatTime(this.model, this.meter, n)
+      const t1 = beatTime(this.model, this.meter, n + 1)
+      for (let k = 0; k < sub; k++) {
+        const t = t0 + ((t1 - t0) * k) / sub
+        if (t < start || t >= end) continue
+        const when = contextTime + (t - from)
+        const index = (((n % perBar) + perBar) % perBar) * sub + k
+        const level = this.pattern[index] ?? 0
+        if (this.clickOn && level > 0 && this.synth) {
+          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, VELOCITY[level as 1 | 2 | 3])
+        }
+        Tone.getDraw().schedule(() => this.emitStep(index), when)
+      }
+    }
+  }
+
+  private clearSchedule(): void {
+    if (this.repeatId !== null) {
+      Tone.getTransport().clear(this.repeatId)
+      this.repeatId = null
+    }
+    Tone.getDraw().cancel()
+  }
+
+  private ensureSynth(): void {
+    if (this.synth) return
+    this.synth = new Tone.Synth({
+      oscillator: { type: 'triangle' },
+      envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.01 },
+    }).toDestination()
+    this.synth.volume.value = this.clickVolume
+  }
+
+  private emitStep(index: number): void {
+    this.stepListeners.forEach((fn) => fn(index))
+  }
+
+  private emitState(): void {
+    this.stateListeners.forEach((fn) => fn())
+  }
+}
+
+/** 整个页面共用一个引擎 */
+export const engine = new ProjectEngine()
+
+/** 是否正在播放（React 用） */
+export function usePlaying(): boolean {
+  const [playing, setPlaying] = useState(engine.playing)
+  useEffect(() => engine.onState(() => setPlaying(engine.playing)), [])
+  return playing
+}
+
+/** 播放位置（秒），播放时每帧更新（React 用） */
+export function usePlayhead(): number {
+  const [seconds, setSeconds] = useState(engine.seconds)
+  const playing = usePlaying()
+  useEffect(() => {
+    const unsub = engine.onState(() => setSeconds(engine.seconds))
+    if (!playing) return unsub
+    let raf = 0
+    const tick = () => {
+      setSeconds(engine.seconds)
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => {
+      cancelAnimationFrame(raf)
+      unsub()
+    }
+  }, [playing])
+  return seconds
+}
