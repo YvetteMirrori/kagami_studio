@@ -1,154 +1,136 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { downloadBlob } from '../../audio/clip'
 import { engine, usePlayhead } from '../../audio/engine'
-import { deleteLyric, insertLyric, lrcTime, lyricBlocks, setLyric, shiftLyrics, toLrc } from '../../daw/lyrics'
-import { currentGroup } from '../../daw/ops'
-import { useSession } from '../../daw/sessionContext'
-import { importLyricsFile, importLyricsText } from '../lyricsImport'
+import { deleteLyrics, insertLyric, lrcTime, lyricBlocks, setLyric, shiftLyrics } from '../../daw/lyrics'
+import { useSession, type Session } from '../../daw/sessionContext'
+import { importLyricsText } from '../lyricsImport'
+
+/** 一路打点的快捷键：把播放头的时间给选中的那句，然后选到下一句 */
+export const TAP_KEY = 'l'
 
 /**
- * 歌词：导入（粘贴 / LRC / TXT）、逐句编辑、打点对时间（边听边按 Enter）、整体挪动、导出 LRC。
- * 不做自动识别。
+ * 歌词：粘贴导入、逐句编辑、打点对时间、选中的句子一起挪。
+ * 选句子和文件夹里选文件一样：单击选一句，Ctrl 单击加选 / 取消，Shift 单击选一段。
+ * 导入 / 导出 LRC 在「文件」菜单里。不做自动识别。
  */
 export default function LyricsEditor() {
   const s = useSession()
   const { doc } = s
   const t = usePlayhead()
   const [paste, setPaste] = useState<string | null>(null)
-  const [tap, setTap] = useState<number | null>(null)
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [sel, setSel] = useState<string[]>([])
+  const [anchor, setAnchor] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const lines = doc.lyrics
   const blocks = useMemo(() => lyricBlocks(doc, Infinity), [doc])
   const currentId = blocks.find((b) => t >= b.start && t < b.end)?.line.id ?? null
 
-  const stamp = (i: number) => {
-    const cur = sRef.current
-    const line = cur.doc.lyrics[i]
-    if (!line) return
-    setLyric(cur, line.id, { start: engine.heardSeconds })
-    if (i + 1 >= cur.doc.lyrics.length) {
-      setTap(null)
-      cur.setStatus({ text: `打点完成：${cur.doc.lyrics.length} 句都对好了时间。拖编排区歌词轨上的句子可以微调` })
-    } else setTap(i + 1)
+  // 删掉的句子不能还算选中
+  const selected = useMemo(() => {
+    const alive = new Set(lines.map((l) => l.id))
+    return new Set(sel.filter((id) => alive.has(id)))
+  }, [sel, lines])
+  const selectedTimed = lines.filter((l) => selected.has(l.id) && l.start !== null).length
+
+  const select = (ids: string[], anchorId: string | null) => {
+    setSel(ids)
+    setAnchor(anchorId)
   }
 
-  // —— 打点：Enter / ↓ 把播放头的时间给下一句，↑ 回到上一句，Esc 结束 ——
-  const tapRef = useRef(tap)
-  const sRef = useRef(s)
+  /** 和文件夹一样：单击 / Ctrl 单击 / Shift 单击（Ctrl+Shift 把一段加进已选的） */
+  const clickRow = (e: React.MouseEvent, i: number) => {
+    const id = lines[i].id
+    const ctrl = e.ctrlKey || e.metaKey
+    const from = anchor ? lines.findIndex((l) => l.id === anchor) : -1
+    if (e.shiftKey && from >= 0) {
+      const [a, b] = from < i ? [from, i] : [i, from]
+      const range = lines.slice(a, b + 1).map((l) => l.id)
+      setSel(ctrl ? [...new Set([...selected, ...range])] : range)
+    } else if (ctrl) {
+      select(selected.has(id) ? [...selected].filter((x) => x !== id) : [...selected, id], id)
+    } else {
+      select([id], id)
+    }
+    // 按着 Ctrl / Shift 时只是选句子，不进输入框、不选中文字
+    if (ctrl || e.shiftKey) e.preventDefault()
+  }
+
+  // —— 一路打点：按 L 把播放头的时间给选中的那句，然后自动选到下一句 ——
+  const latest = useRef({ s, selected, lines })
   useEffect(() => {
-    tapRef.current = tap
-    sRef.current = s
+    latest.current = { s, selected, lines }
   })
   useEffect(() => {
-    if (tap === null) return
     const onKey = (e: KeyboardEvent) => {
-      const i = tapRef.current
-      const cur = sRef.current
-      if (i === null || (e.target as HTMLElement).closest('input, textarea, select')) return
-      if (e.key === 'Enter' || e.key === 'ArrowDown') {
-        stamp(i)
-      } else if (e.key === 'ArrowUp' || e.key === 'Backspace') {
-        setTap(Math.max(0, i - 1))
-      } else if (e.key === 'Escape') {
-        setTap(null)
-        cur.setStatus({ text: '已结束打点' })
-      } else return
-      // 不让全局快捷键（Enter 回到开头、⌫ 删除片段）再处理
+      if (e.key.toLowerCase() !== TAP_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
+      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      const { s: cur, selected: picked, lines: ls } = latest.current
+      if (!ls.length) return
       e.preventDefault()
       e.stopImmediatePropagation()
+      let i = ls.findIndex((l) => picked.has(l.id))
+      if (i < 0) i = Math.max(0, ls.findIndex((l) => l.start === null))
+      setLyric(cur, ls[i].id, { start: engine.heardSeconds })
+      const next = ls[i + 1]
+      if (next) select([next.id], next.id)
+      else {
+        select([], null)
+        cur.setStatus({ text: `打点打到最后一句了。拖编排区歌词轨上的句子可以微调` })
+      }
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tap === null])
+  }, [])
 
-  const startTap = () => {
-    const first = lines.findIndex((l) => l.start === null)
-    setTap(first >= 0 ? first : 0)
-    if (!engine.playing) void engine.play()
+  // 列表里（不在输入框里）的键盘：Ctrl+A 全选、Delete 删除选中的句子、Esc 取消选择
+  const onListKey = (e: React.KeyboardEvent) => {
+    if ((e.target as HTMLElement).closest('input, textarea')) return
+    const key = e.key.toLowerCase()
+    if ((e.ctrlKey || e.metaKey) && key === 'a') select(lines.map((l) => l.id), lines[0]?.id ?? null)
+    else if ((key === 'delete' || key === 'backspace') && selected.size) deleteLyrics(s, selected)
+    else if (key === 'escape') select([], null)
+    else return
+    e.preventDefault()
+    e.stopPropagation()
   }
 
-  // 播放时让正在唱的那句（打点时是下一句）保持在列表里看得见
-  const focusId = tap !== null ? lines[tap]?.id : currentId
+  // 播放时让正在唱的那句保持在列表里看得见；打点时跟着选中的那句
+  const focusId = selected.size === 1 ? [...selected][0] : currentId
   useEffect(() => {
     if (!focusId) return
     listRef.current?.querySelector(`[data-id="${focusId}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [focusId])
 
   const doImport = (text: string, replace: boolean) => importLyricsText(s, text, replace)
-
-  const exportLrc = () => {
-    const g = currentGroup(s)
-    downloadBlob(new Blob([toLrc(s)], { type: 'text/plain;charset=utf-8' }), `${g?.name ?? '歌词'}.lrc`)
-  }
-
-  const tapLine = tap !== null ? lines[tap] : null
+  const nudge = (dt: number) => shiftLyrics(s, selected, dt)
 
   return (
     <div className="lyrics-editor">
       <div className="ed-row toolbar-row">
-        <button className="primary" onClick={() => fileRef.current?.click()}>
-          导入 LRC / TXT…
-        </button>
         <button className={paste !== null ? 'on' : ''} onClick={() => setPaste(paste === null ? '' : null)}>
           粘贴歌词
         </button>
-        <button disabled={!lines.some((l) => l.start !== null)} onClick={exportLrc}>
-          导出 LRC
-        </button>
         <span className="sep" />
-        {tap === null ? (
-          <button className="primary" disabled={!lines.length} onClick={startTap} title="边听边在每句开头按 Enter（或点「打点」）">
-            开始打点
-          </button>
-        ) : (
-          <>
-            <button className="primary tap-btn" onClick={() => stamp(tap)} title="Enter / ↓">
-              打点（Enter）
-            </button>
-            <button onClick={() => setTap(Math.max(0, tap - 1))} title="↑">
-              上一句
-            </button>
-            <button onClick={() => setTap(null)} title="Esc">
-              结束打点
-            </button>
-          </>
-        )}
-        <span className="sep" />
-        <span className="label">整体</span>
-        <button disabled={!blocks.length} onClick={() => shiftLyrics(s, -0.1)} title="所有句子提前 0.1 秒">
+        <span className="label">选中 {selected.size} 句</span>
+        <button disabled={!selectedTimed} onClick={() => nudge(-0.1)} title="选中的句子提前 0.1 秒">
           提前 0.1 秒
         </button>
-        <button disabled={!blocks.length} onClick={() => shiftLyrics(s, 0.1)} title="所有句子推后 0.1 秒">
+        <button disabled={!selectedTimed} onClick={() => nudge(0.1)} title="选中的句子推后 0.1 秒">
           推后 0.1 秒
         </button>
+        <button disabled={!selected.size} onClick={() => deleteLyrics(s, selected)} title="删除选中的句子（Delete）">
+          删除
+        </button>
+        <span className="sep" />
         <button
           disabled={!lines.length}
           onClick={() => confirm('清空所有歌词？（可以撤销）') && s.dispatch({ type: 'patch', patch: { lyrics: [] } })}
         >
           清空
         </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept=".lrc,.txt,text/plain"
-          hidden
-          onChange={(e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (f) void importLyricsFile(s, f)
-          }}
-        />
+        <span className="lyrics-hint">
+          <kbd>{TAP_KEY.toUpperCase()}</kbd> 打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选
+        </span>
       </div>
-
-      {tapLine && (
-        <div className="tap-banner">
-          <span className="muted">下一句（第 {(tap ?? 0) + 1} / {lines.length} 句）：</span>
-          <span className="tap-text">{tapLine.text || '（空行：上一句到这里结束）'}</span>
-          <span className="hint">在这句开始唱的时候按 Enter；↑ 回到上一句；Esc 结束</span>
-        </div>
-      )}
 
       {paste !== null && (
         <div className="paste-box">
@@ -176,55 +158,76 @@ export default function LyricsEditor() {
       {lines.length === 0 ? (
         paste === null && (
           <div className="editor-empty">
-            还没有歌词。导入 LRC / TXT 文件，或者点「粘贴歌词」。纯文本歌词导入后点「开始打点」：放歌，每句开始唱的时候按一下 Enter，就对好时间了。
+            还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下{' '}
+            {TAP_KEY.toUpperCase()}，就对好时间了。
           </div>
         )
       ) : (
-        <div className="lyrics-list" ref={listRef}>
+        <div className="lyrics-list" ref={listRef} tabIndex={-1} onKeyDown={onListKey}>
           {lines.map((l, i) => (
-            <div
+            <LyricRow
               key={l.id}
-              data-id={l.id}
-              className={`lyric-row ${l.id === currentId ? 'playing' : ''} ${i === tap ? 'tap-target' : ''}`}
-            >
-              <span className="lyric-num">{i + 1}</span>
-              <button
-                className="lyric-time mono"
-                disabled={l.start === null}
-                onClick={() => l.start !== null && engine.seek(l.start)}
-                title={l.start === null ? '还没对时间' : '跳到这句'}
-              >
-                {l.start === null ? '--:--.--' : lrcTime(l.start)}
-              </button>
-              <input
-                className="lyric-text"
-                value={l.text}
-                placeholder="（空行：上一句到这里结束）"
-                aria-label={`第 ${i + 1} 句`}
-                onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
-              />
-              <button title="把这句的开始设成播放头的位置" onClick={() => setLyric(s, l.id, { start: engine.heardSeconds })}>
-                设到播放头
-              </button>
-              <button
-                title="从这句开始打点（没在播放的话，播放头先退到这句前 2 秒）"
-                onClick={() => {
-                  setTap(i)
-                  if (!engine.playing && l.start !== null) engine.seek(Math.max(0, l.start - 2))
-                }}
-              >
-                从这句打点
-              </button>
-              <button title="在后面插一句" onClick={() => insertLyric(s, i)}>
-                +
-              </button>
-              <button title="删除这句" onClick={() => deleteLyric(s, l.id)}>
-                ✕
-              </button>
-            </div>
+              s={s}
+              index={i}
+              line={l}
+              playing={l.id === currentId}
+              selected={selected.has(l.id)}
+              onPick={(e) => !(e.target as HTMLElement).closest('button') && clickRow(e, i)}
+            />
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function LyricRow({
+  s,
+  index,
+  line: l,
+  playing,
+  selected,
+  onPick,
+}: {
+  s: Session
+  index: number
+  line: Session['doc']['lyrics'][number]
+  playing: boolean
+  selected: boolean
+  onPick: (e: React.MouseEvent) => void
+}) {
+  return (
+    <div
+      data-id={l.id}
+      className={`lyric-row ${playing ? 'playing' : ''} ${selected ? 'selected' : ''}`}
+      onMouseDown={onPick}
+      aria-selected={selected}
+    >
+      <span className="lyric-num">{index + 1}</span>
+      <button
+        className="lyric-time mono"
+        disabled={l.start === null}
+        onClick={() => l.start !== null && engine.seek(l.start)}
+        title={l.start === null ? '还没对时间' : '跳到这句'}
+      >
+        {l.start === null ? '--:--.--' : lrcTime(l.start)}
+      </button>
+      <input
+        className="lyric-text"
+        value={l.text}
+        placeholder="（空行：上一句到这里结束）"
+        aria-label={`第 ${index + 1} 句`}
+        onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
+      />
+      <button title="把这句的开始设成播放头的位置" onClick={() => setLyric(s, l.id, { start: engine.heardSeconds })}>
+        设到播放头
+      </button>
+      <button title="在后面插一句" onClick={() => insertLyric(s, index)}>
+        +
+      </button>
+      <button title="删除这句" onClick={() => deleteLyrics(s, [l.id])}>
+        ✕
+      </button>
     </div>
   )
 }

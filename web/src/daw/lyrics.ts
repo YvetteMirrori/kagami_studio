@@ -110,10 +110,6 @@ export function setLyric(s: Session, id: string, patch: Partial<Omit<LyricLine, 
   s.dispatch({ type: 'update', fn: (doc) => ({ lyrics: doc.lyrics.map((l) => (l.id === id ? { ...l, ...patch } : l)) }), coalesce })
 }
 
-export function deleteLyric(s: Session, id: string): void {
-  s.dispatch({ type: 'update', fn: (doc) => ({ lyrics: doc.lyrics.filter((l) => l.id !== id) }) })
-}
-
 /** 在第 index 句后面插一句空的 */
 export function insertLyric(s: Session, index: number): void {
   const ids = idMaker(s.doc)
@@ -123,13 +119,19 @@ export function insertLyric(s: Session, index: number): void {
   s.dispatch({ type: 'patch', patch: { lyrics, ...ids.patch() } })
 }
 
-/** 所有对过时间的句子整体挪 dt 秒 */
-export function shiftLyrics(s: Session, dt: number): void {
+/** 选中的、对过时间的句子一起挪 dt 秒（连续点几下算一步撤销） */
+export function shiftLyrics(s: Session, ids: Iterable<string>, dt: number): void {
+  const pick = new Set(ids)
   s.dispatch({
     type: 'update',
-    fn: (doc) => ({ lyrics: doc.lyrics.map((l) => (l.start === null ? l : { ...l, start: Math.max(0, l.start + dt) })) }),
-    coalesce: 'lyrics-shift',
+    fn: (doc) => ({ lyrics: doc.lyrics.map((l) => (l.start === null || !pick.has(l.id) ? l : { ...l, start: Math.max(0, l.start + dt) })) }),
+    coalesce: `lyrics-shift-${[...pick].sort().join(',')}`,
   })
+}
+
+export function deleteLyrics(s: Session, ids: Iterable<string>): void {
+  const pick = new Set(ids)
+  s.dispatch({ type: 'update', fn: (doc) => ({ lyrics: doc.lyrics.filter((l) => !pick.has(l.id)) }) })
 }
 
 /**

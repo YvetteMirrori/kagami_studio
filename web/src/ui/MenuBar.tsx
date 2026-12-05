@@ -22,7 +22,7 @@ import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
 import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from '../project/projectFile'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { importLyricsFile } from './lyricsImport'
+import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runOneClick, runSeparation } from './tasks'
 
 /** 顶部菜单栏 */
@@ -39,6 +39,7 @@ export default function MenuBar() {
       { label: '导入音频…', shortcut: '拖入窗口', action: () => audioInput?.click() },
       { label: `打开工程（${PROJECT_EXT}）…`, action: () => projectInput?.click() },
       { label: '导入歌词（LRC / TXT）…', action: () => lyricsInput?.click() },
+      { label: '导出歌词（LRC）', disabled: !s.doc.lyrics.some((l) => l.start !== null), action: () => exportLyrics(s) },
       { separator: true },
       { label: '保存工程', action: () => void runSave(s, true) },
       { label: '保存工程（不含分轨，文件小）', action: () => void runSave(s, false) },

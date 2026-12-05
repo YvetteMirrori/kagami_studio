@@ -1,4 +1,6 @@
-import { importLyrics, parseLyrics } from '../daw/lyrics'
+import { downloadBlob } from '../audio/clip'
+import { importLyrics, parseLyrics, toLrc } from '../daw/lyrics'
+import { currentGroup } from '../daw/ops'
 import type { Session } from '../daw/sessionContext'
 
 /** 读文本文件：先按 UTF-8，不是的话按 GB18030（很多中文 LRC 是 GBK 编码） */
@@ -25,7 +27,7 @@ export function importLyricsText(s: Session, text: string, replace: boolean): bo
   s.setStatus({
     text: timed
       ? `导入了 ${n} 句歌词（LRC，带时间）。和音频差一点的话，在「歌词」里用「整体提前 / 推后」调`
-      : `导入了 ${n} 句歌词。在「歌词」里点「开始打点」，边听边在每句开头按 Enter`,
+      : `导入了 ${n} 句歌词。在「歌词」里选中第一句，放歌，每句开始唱时按 L 打点`,
   })
   s.setUi({ editor: 'lyrics', editorOpen: true })
   return true
@@ -39,4 +41,10 @@ export async function importLyricsFile(s: Session, file: File): Promise<void> {
   } catch (e) {
     s.setStatus({ text: `读不了「${file.name}」：${(e as Error).message}`, error: true })
   }
+}
+
+/** 导出 LRC（时间按当前这首歌的原始音频算） */
+export function exportLyrics(s: Session): void {
+  const g = currentGroup(s)
+  downloadBlob(new Blob([toLrc(s)], { type: 'text/plain;charset=utf-8' }), `${g?.name ?? '歌词'}.lrc`)
 }
