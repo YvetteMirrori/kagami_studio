@@ -22,7 +22,7 @@ import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
 import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from '../project/projectFile'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { run, runSeparation } from './tasks'
+import { run, runOneClick, runSeparation } from './tasks'
 
 /** 顶部菜单栏 */
 export default function MenuBar() {
@@ -73,6 +73,12 @@ export default function MenuBar() {
       },
     ],
     分析: [
+      {
+        label: '一键扒歌（速度 + 六轨分轨）',
+        disabled: !group || !!s.status?.busy,
+        action: () => group && void runOneClick(s, group.id),
+      },
+      { separator: true as const },
       { label: '识别速度（Beat This!）', disabled: !group, action: () => group && void run(s, () => analyzeTempo(s, group), 'tempo') },
       { label: '识别和弦', disabled: !group, action: () => group && void run(s, () => analyzeChords(s, group), 'chords') },
       { label: '检测瞬变（Flex）', disabled: !group, action: () => group && void run(s, () => detectFlex(s, group), 'flex') },

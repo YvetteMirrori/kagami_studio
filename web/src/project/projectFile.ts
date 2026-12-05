@@ -185,7 +185,7 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
   const groups = Object.fromEntries(
     Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
   )
-  return { doc: { ...emptyDoc(), ...doc, groups }, buffers, files: out, ui: m.ui ?? {} }
+  return { doc: { ...emptyDoc(), ...doc, groups, tempo: cleanTempo(doc.tempo) }, buffers, files: out, ui: m.ui ?? {} }
 }
 
 /** 版本 1：一个片段 + 可选分轨，单一拍号 */
@@ -267,4 +267,13 @@ async function fromV1(m: Record<string, unknown>, files: Unzipped): Promise<Load
     doc.nextId = n
   }
   return { doc, buffers, files: out, ui: {} }
+}
+
+/** 速度点坏了（不是数字、超出拍点范围、没排好序）就丢掉，速度本身不受影响 */
+function cleanTempo(t: TempoModel): TempoModel {
+  if (t.kind !== 'track' || t.nodes === undefined) return t
+  const ok =
+    Array.isArray(t.nodes) &&
+    t.nodes.every((n, j, a) => isObj(n) && Number.isInteger(n.i) && n.i >= 0 && n.i < t.beats.length && Number.isFinite(n.bpm) && n.bpm > 0 && (j === 0 || a[j - 1].i <= n.i))
+  return ok ? t : { ...t, nodes: undefined }
 }

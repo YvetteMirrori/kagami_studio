@@ -50,9 +50,18 @@ export interface Session {
   ctx: Ctx
   clipboard: Clipboard | null
   setClipboard: (c: Clipboard | null) => void
-  /** 状态栏提示 */
-  status: { text: string; error?: boolean; busy?: boolean; progress?: number; cancel?: () => void } | null
+  /** 状态栏提示；actions 是提示后面的按钮（有按钮时提示不自动消失） */
+  status: {
+    text: string
+    error?: boolean
+    busy?: boolean
+    progress?: number
+    cancel?: () => void
+    actions?: { label: string; title?: string; run: () => void }[]
+  } | null
   setStatus: (s: Session['status']) => void
+  /** 最新的会话。耗时操作（分轨等）await 之后要用它，不然会拿等待前的旧工程覆盖掉中间的改动 */
+  latest: () => Session
 }
 
 export const SessionContext = createContext<Session | null>(null)

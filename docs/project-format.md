@@ -37,7 +37,7 @@
 
 | 字段 | 说明 |
 | --- | --- |
-| `tempo` | 项目速度。固定：`{ "kind": "fixed", "bpm": 98, "offset": 0.42 }`（bpm 按四分音符计，第 1 小节从 offset 秒开始）；速度轨道：`{ "kind": "track", "beats": [秒, …], "anchor": 3, "average": 97.6, "source": "歌名" }`（beats 是每一拍的时间，`beats[anchor]` 是第 1 小节第 1 拍） |
+| `tempo` | 项目速度。固定：`{ "kind": "fixed", "bpm": 98, "offset": 0.42 }`（bpm 按四分音符计，第 1 小节从 offset 秒开始）；速度轨道：`{ "kind": "track", "beats": [秒, …], "anchor": 3, "average": 97.6, "source": "歌名" }`（beats 是每一拍的时间，`beats[anchor]` 是第 1 小节第 1 拍）。可选 `nodes: [{ "i": 拍点下标, "bpm": 速度 }, …]`：速度轨上的自动化点，按 i 排序，两个相邻点之间按直线渐变；同一个 i 可以有两个点（左边的值、右边的值）表示跳变。速度以 beats 为准，nodes 只用于编辑 |
 | `beatUnit` | 以几分音符为一拍（全曲统一） |
 | `meters` | 拍号变化 `[{ "bar": 0, "beatsPerBar": 4 }, { "bar": 16, "beatsPerBar": 3 }]`，按 bar 排序，第一个是 bar 0 |
 | `subdivision`, `pattern` | 节拍器：每拍几步；第一个拍号下每一步的强度（0 静音 1 弱 2 拍 3 重音） |

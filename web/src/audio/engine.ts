@@ -186,7 +186,7 @@ class ProjectEngine {
    */
   setGrid(grid: GridSpec, keepBeat = false): void {
     const old = this.grid
-    const tempoChanged = grid.tempo !== old.tempo || grid.beatUnit !== old.beatUnit
+    const tempoChanged = !sameTiming(grid.tempo, old.tempo) || grid.beatUnit !== old.beatUnit
     const timingChanged = tempoChanged || grid.meters !== old.meters || grid.subdivision !== old.subdivision
     this.grid = grid
     if (!timingChanged) return
@@ -563,6 +563,13 @@ class ProjectEngine {
   private emitState(): void {
     this.stateListeners.forEach((fn) => fn())
   }
+}
+
+/** 拍点一样（只是加 / 删了速度点）就不用重新排 */
+function sameTiming(a: TempoModel, b: TempoModel): boolean {
+  if (a === b) return true
+  if (a.kind === 'track' && b.kind === 'track') return a.beats === b.beats && a.anchor === b.anchor
+  return false
 }
 
 /** 片段（缓冲区 + 位置）没变就不用重建播放器 */
