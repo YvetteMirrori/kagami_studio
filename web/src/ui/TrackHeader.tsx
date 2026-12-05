@@ -5,6 +5,7 @@ import { isFollowing } from '../daw/follow'
 import { setFlexOn } from '../daw/ops'
 import type { Track } from '../daw/types'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { runVocalSplit } from './tasks'
 
 /** 轨道头：颜色、名字（双击改名）、静音 / 独奏、音量；右键删除轨道 */
 export default function TrackHeader({ track, index }: { track: Track; index: number }) {
@@ -35,6 +36,15 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
           items: [
             { label: '重命名', action: () => setName(track.name) },
             { label: '选中这条轨的全部片段', action: () => setUi({ selected: track.regions.map((r) => r.id), range: null }) },
+            ...(src?.stem === 'vocals' && group
+              ? [
+                  {
+                    label: '分成主唱 / 和声',
+                    disabled: !!s.status?.busy,
+                    action: () => void runVocalSplit(s, group.id),
+                  },
+                ]
+              : []),
             { separator: true },
             {
               label: '删除轨道',

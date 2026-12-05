@@ -20,7 +20,7 @@ Flex 的变速不变调用 [Signalsmith Stretch](https://signalsmith-audio.co.uk
 cd server
 python -m venv .venv
 # 有 NVIDIA 显卡用这行（约 3GB）；没有的话把 cu128 换成 cpu
-.\.venv\Scripts\python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
+.\.venv\Scripts\python -m pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
@@ -31,7 +31,7 @@ cd server
 .\.venv\Scripts\python -m uvicorn app.main:app --port 8000
 ```
 
-第一次分析时会自动下载 Beat This! 的模型文件（约 80MB）。
+第一次分析时会自动下载 Beat This! 的模型文件（约 80MB）。第一次「人声分成主唱 / 和声」时会下载卡拉 OK 模型（约 870MB，放在 `~/.cache/audio-separator-models`）。
 
 #### macOS / Linux
 
@@ -40,7 +40,7 @@ cd server
 ```bash
 cd server
 uv venv --python 3.12 .venv          # 或 python3.12 -m venv .venv
-uv pip install --python .venv/bin/python torch torchaudio
+uv pip install --python .venv/bin/python torch torchaudio torchvision
 uv pip install --python .venv/bin/python -r requirements.txt
 # 启动
 .venv/bin/python -m uvicorn app.main:app --port 8000
@@ -49,6 +49,8 @@ uv pip install --python .venv/bin/python -r requirements.txt
 Linux 上没有 NVIDIA 显卡时，torch 用 CPU 版：`--index-url https://download.pytorch.org/whl/cpu`。
 
 拉取新代码后如果 `requirements.txt` 有变化（例如新加了 librosa），再运行一次上面的 `pip install -r requirements.txt`。
+
+以前装过、还没有 torchvision 的：先按上面装 torch 的那行（同样的 `--index-url`）装上 `torchvision`，再 `pip install -r requirements.txt`，不然 pip 会把显卡版 torch 换成别的版本。
 
 ### 前端
 

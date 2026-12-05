@@ -7,7 +7,7 @@ import { analyzeOnBackend } from '../audio/api'
 import { decodeAudioFile } from '../audio/clip'
 import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
-import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
+import { separateStems, mixStems, STEM_LABELS, VOCAL_SPLIT_MODEL, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { analyzeBeats, type BeatAnalysis } from '../audio/tempo'
 import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoModel'
 import { barAtBeat, barStart, beatOf, timeOf } from './grid'
@@ -125,6 +125,57 @@ export async function separate(start: Session, g: Group, model: SeparationModel,
   tracks.splice(at, 0, ...added)
   s.dispatch({ type: 'patch', patch: { sources, tracks, ...ids.patch() } })
   say(s, `分轨完成：${stems.map((x) => STEM_LABELS[x.id]).join(' / ')}（主轨已静音）`)
+}
+
+/** 这一组的人声分轨（Demucs 分出来的） */
+export function vocalsSource(s: Pick<Session, 'doc'>, g: Group) {
+  return Object.values(s.doc.sources).find((x) => x.groupId === g.id && x.stem === 'vocals') ?? null
+}
+
+/**
+ * 把人声分轨再分成主唱和和声（卡拉 OK 模型），两轨放在人声轨下面，人声轨静音。
+ * 主唱 + 和声 ≈ 原来的人声（不做音量归一化）。再分一次会替换掉上次的结果
+ */
+export async function splitVocals(start: Session, g: Group, signal: AbortSignal, onProgress: (phase: SeparationPhase, value: number) => void) {
+  const vocals = vocalsSource(start, g)
+  if (!vocals) throw new Error('先分轨（或者一键扒歌）得到人声轨，再把人声分成主唱和和声')
+  const buffer = start.buffers.get(vocals.id)
+  if (!buffer) throw new Error('找不到人声分轨的音频')
+  const stems = await separateStems(buffer, VOCAL_SPLIT_MODEL, onProgress, signal)
+  const s = start.latest()
+  const doc = s.doc
+  const ids = idMaker(doc)
+  const old = new Set(Object.values(doc.sources).filter((x) => x.groupId === g.id && (x.stem === 'lead' || x.stem === 'backing')).map((x) => x.id))
+  const sources = Object.fromEntries(Object.entries(doc.sources).filter(([id]) => !old.has(id)))
+  let tracks = doc.tracks.filter((t) => !old.has(t.sourceId))
+  const vocalTrack = tracks.find((t) => t.sourceId === vocals.id)
+  // 片段照着人声轨的（剪辑过的话也一样剪）；人声轨被删了就照着主轨
+  const templateTrack = vocalTrack ?? tracks.find((t) => t.sourceId === g.fileSourceId)
+  const template = templateTrack?.regions.filter((r) => r.sourceId === templateTrack.sourceId) ?? []
+  const added: Track[] = []
+  const entries: [string, AudioBuffer][] = []
+  for (const stem of stems) {
+    const sid = ids.next()
+    sources[sid] = { id: sid, name: `${g.name} - ${STEM_LABELS[stem.id]}`, groupId: g.id, stem: stem.id, duration: stem.buffer.duration }
+    entries.push([sid, stem.buffer])
+    added.push({
+      id: ids.next(),
+      name: STEM_LABELS[stem.id],
+      color: STEM_COLORS[stem.id] ?? '#888',
+      sourceId: sid,
+      regions: template.map((r) => ({ ...r, id: ids.next(), sourceId: sid, srcEnd: Math.min(r.srcEnd, stem.buffer.duration) })),
+      volume: vocalTrack?.volume ?? 0,
+      pan: vocalTrack?.pan ?? 0,
+      mute: false,
+      solo: false,
+    })
+  }
+  s.addBuffers(entries)
+  const at = vocalTrack ? tracks.indexOf(vocalTrack) + 1 : tracks.length
+  tracks = tracks.map((t) => (t === vocalTrack ? { ...t, mute: true, solo: false } : t))
+  tracks.splice(at, 0, ...added)
+  s.dispatch({ type: 'patch', patch: { sources, tracks, ...ids.patch() } })
+  say(s, `人声已分成${stems.map((x) => STEM_LABELS[x.id]).join(' / ')}（人声轨已静音）。和声轨里也可能带一点主唱的尾音`)
 }
 
 /* ============================== 速度 ============================== */

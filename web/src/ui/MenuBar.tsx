@@ -17,13 +17,14 @@ import {
   pasteAt,
   splitAt,
   splitRange,
+  vocalsSource,
 } from '../daw/ops'
 import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
 import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from '../project/projectFile'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { importLyricsFile } from './lyricsImport'
-import { run, runOneClick, runSeparation } from './tasks'
+import { run, runOneClick, runSeparation, runVocalSplit } from './tasks'
 
 /** 顶部菜单栏 */
 export default function MenuBar() {
@@ -68,6 +69,11 @@ export default function MenuBar() {
         disabled: !group,
         action: () => group && void runSeparation(s, group.id, m.id),
       })),
+      {
+        label: '人声分成主唱 / 和声',
+        disabled: !group || !vocalsSource(s, group) || !!s.status?.busy,
+        action: () => group && void runVocalSplit(s, group.id),
+      },
       { separator: true as const },
       {
         label: '删除当前轨',

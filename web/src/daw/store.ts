@@ -15,6 +15,8 @@ export const STEM_COLORS: Record<string, string> = {
   guitar: '#8bbf5a',
   piano: '#b07ad9',
   other: '#5bb5a9',
+  lead: '#f08a6c',
+  backing: '#c98ad6',
 }
 
 export function emptyDoc(): Doc {

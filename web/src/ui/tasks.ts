@@ -1,6 +1,6 @@
 import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { averageBpm } from '../audio/tempo'
-import { analyzeTempo, applyDetectedTempo, scaleTempo, separate } from '../daw/ops'
+import { analyzeTempo, applyDetectedTempo, scaleTempo, separate, splitVocals } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
 
 /** 跑一个耗时操作：出错显示在状态栏；分析完打开对应的编辑器 */
@@ -41,6 +41,26 @@ export async function runSeparation(s: Session, groupId: string, model: Separati
     ),
   )
   if (controller.signal.aborted) s.setStatus({ text: '已取消分轨' })
+}
+
+/** 人声分成主唱 / 和声（第一次要下载约 870 MB 的模型） */
+export async function runVocalSplit(s: Session, groupId: string): Promise<void> {
+  const group = s.doc.groups[groupId]
+  if (!group) return
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  s.setStatus({ text: '分主唱 / 和声：准备中…', busy: true, cancel })
+  await run(s, () =>
+    splitVocals(s, group, controller.signal, (phase, value) =>
+      s.setStatus({
+        text: `分主唱 / 和声：${phase === 'loading' ? '加载模型（第一次要下载约 870 MB，请耐心等）' : (PHASES[phase] ?? phase)}`,
+        busy: true,
+        progress: phase === 'running' ? value : undefined,
+        cancel,
+      }),
+    ),
+  )
+  if (controller.signal.aborted) s.setStatus({ text: '已取消分主唱 / 和声' })
 }
 
 /** 一键扒歌用的分轨模型：六轨（人声、鼓、贝斯、吉他、钢琴、其他） */

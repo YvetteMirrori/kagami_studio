@@ -1,6 +1,7 @@
 # PyTorch 需要单独按显卡装（见 README），这里不写，避免 pip 装成 CPU 版：
-#   显卡版（NVIDIA）：pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
-#   CPU 版：          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+#   显卡版（NVIDIA）：pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cu128
+#   CPU 版：          pip install torch torchaudio torchvision --index-url https://download.pytorch.org/whl/cpu
+# torchvision 要和 torch 一起装：audio-separator 会用到它，单独从 PyPI 装最新版会把 torch 也换掉
 fastapi
 uvicorn[standard]
 numpy
@@ -10,3 +11,7 @@ beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
 librosa
 # 分轨（人声 / 鼓 / 贝斯 / 其他），MIT：https://github.com/adefossez/demucs
 demucs>=4.1.0
+# 人声分成主唱 / 和声（Mel-Band Roformer Karaoke 模型，第一次用时下载约 870 MB），MIT：
+# https://github.com/nomadkaraoke/python-audio-separator
+audio-separator[cpu]>=0.49
+audioread

@@ -1,4 +1,6 @@
-"""Demucs 分轨（https://github.com/adefossez/demucs，MIT）。
+"""Demucs 分轨（https://github.com/adefossez/demucs，MIT），以及把人声再分成主唱 / 和声
+（audio-separator，MIT：https://github.com/nomadkaraoke/python-audio-separator，
+模型 Mel-Band Roformer Karaoke，aufr33 & viperx）。
 
 分轨要跑几秒到几分钟，所以做成后台任务：
     POST   /api/separate?model=htdemucs&channels=2   上传音频，返回任务 id
@@ -18,6 +20,7 @@ import time
 import uuid
 import wave
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request
@@ -35,7 +38,12 @@ MAX_SECONDS = 20 * 60
 KEEP_JOBS = 3  # 内存里最多保留几个任务的结果
 # htdemucs：一个模型，快；htdemucs_ft：4 个微调模型，人声更干净，慢约 4 倍；
 # htdemucs_6s：六轨，多分出吉他和钢琴（钢琴效果一般，串音较多）
-MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s")
+# karaoke：输入人声分轨，分成主唱（lead）和和声（backing）
+KARAOKE = "karaoke"
+MODELS = ("htdemucs", "htdemucs_ft", "htdemucs_6s", KARAOKE)
+# 约 870 MB，第一次用时下载到这里
+KARAOKE_MODEL = "mel_band_roformer_karaoke_aufr33_viperx_sdr_10.1956.ckpt"
+KARAOKE_MODEL_DIR = Path.home() / ".cache" / "audio-separator-models"
 
 _models: dict[str, object] = {}
 # GPU 同一时间只跑一个分轨任务；排队的任务状态是 queued
@@ -89,6 +97,59 @@ def _get_model(name: str):
     return _models[name]
 
 
+def _get_karaoke():
+    """懒加载 audio-separator 的卡拉 OK 模型（主唱 / 其他）。不做音量归一化：主唱 + 和声要和原来的人声一样响"""
+    if KARAOKE not in _models:
+        import logging
+
+        from audio_separator.separator import Separator
+
+        # 只用内存里的数组（separate_numpy），不读写音频文件，用不到 FFmpeg；它的检查在没装 FFmpeg 时会直接报错
+        Separator.check_ffmpeg_installed = lambda self: None
+        sep = Separator(
+            log_level=logging.WARNING,
+            model_file_dir=str(KARAOKE_MODEL_DIR),
+            output_dir=str(KARAOKE_MODEL_DIR / "out"),
+            sample_rate=SAMPLE_RATE,
+            normalization_threshold=1.0,  # 只有超过 0 dB 才压下来（本来也会削波）
+            amplification_threshold=0.0,
+        )
+        sep.load_model(model_filename=KARAOKE_MODEL)
+        _models[KARAOKE] = sep
+    return _models[KARAOKE]
+
+
+def _run_karaoke(job: Job, mix: np.ndarray) -> dict[str, np.ndarray]:
+    """人声 → 主唱 + 和声（都是 (声道, 采样)）。进度按模型处理到第几段算；取消在两段之间生效"""
+    from audio_separator.separator.architectures import mdxc_separator
+
+    sep = _get_karaoke()
+    job.device = str(getattr(sep, "torch_device", "") or "") or None
+    job.state = "running"
+
+    def chunks(iterable, *_args, **_kwargs):
+        items = list(iterable)
+        for i, x in enumerate(items):
+            if job.cancel.is_set():
+                raise _Cancelled()
+            job.progress = min(0.99, i / max(1, len(items)))
+            yield x
+
+    original = mdxc_separator.tqdm
+    mdxc_separator.tqdm = chunks  # 只在 _run_lock 里换，同时只有一个任务
+    try:
+        out = sep.separate_numpy(np.ascontiguousarray(mix.T), SAMPLE_RATE)
+    finally:
+        mdxc_separator.tqdm = original
+    lead = next((v for k, v in out.items() if "vocal" in k.lower() and "back" not in k.lower()), None)
+    rest = [v for k, v in out.items() if v is not lead]
+    if lead is None or not rest:
+        raise RuntimeError(f"模型输出不认识：{list(out)}")
+    n = mix.shape[1]
+    fit = lambda a: np.pad(a.T, ((0, 0), (0, max(0, n - a.shape[0]))))[:, :n]  # noqa: E731
+    return {"lead": fit(lead), "backing": fit(rest[0])}
+
+
 def best_device() -> str:
     """分轨用的设备：NVIDIA 显卡 → Apple 芯片的 GPU（MPS）→ CPU。
     在 M 系列 Mac 上 MPS 跑 htdemucs 比 CPU 快约 1.8 倍，结果和 CPU 的差别与 CPU 自己两次运行的随机差别相当。
@@ -125,6 +186,12 @@ def _run(job: Job, mix: np.ndarray) -> None:
         started = time.perf_counter()
         try:
             job.state = "loading"
+            if job.model == KARAOKE:
+                stems = _run_karaoke(job, mix)
+                job.stems = {name: _to_wav(a, SAMPLE_RATE) for name, a in stems.items()}
+                job.progress = 1.0
+                job.state = "done"
+                return
             model = _get_model(job.model)
             device = best_device()
             job.device = device

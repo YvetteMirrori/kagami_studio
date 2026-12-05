@@ -1,7 +1,10 @@
 import * as Tone from 'tone'
 
-/** Demucs 分出来的轨，按显示顺序；吉他和钢琴只有六轨模型才有 */
-export const STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'] as const
+/**
+ * 分出来的轨，按显示顺序。Demucs：人声、鼓、贝斯、其他（六轨模型多吉他、钢琴）；
+ * 人声再分（卡拉 OK 模型）：主唱、和声
+ */
+export const STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other', 'lead', 'backing'] as const
 export type StemId = (typeof STEM_IDS)[number]
 
 export const STEM_LABELS: Record<StemId, string> = {
@@ -11,6 +14,8 @@ export const STEM_LABELS: Record<StemId, string> = {
   guitar: '吉他',
   piano: '钢琴',
   other: '其他',
+  lead: '主唱',
+  backing: '和声',
 }
 
 export interface Stem {
@@ -26,6 +31,10 @@ export const SEPARATION_MODELS = [
 
 export const isSeparationModel = (id: string | null): id is SeparationModel => SEPARATION_MODELS.some((m) => m.id === id)
 export type SeparationModel = (typeof SEPARATION_MODELS)[number]['id']
+
+/** 人声分成主唱 / 和声用的后端模型（只接受人声分轨） */
+export const VOCAL_SPLIT_MODEL = 'karaoke'
+type BackendModel = SeparationModel | typeof VOCAL_SPLIT_MODEL
 
 export type SeparationPhase = 'uploading' | 'queued' | 'loading' | 'running' | 'downloading'
 
@@ -89,12 +98,12 @@ const sleep = (ms: number, signal: AbortSignal) =>
   })
 
 /**
- * 用后端的 Demucs 把片段分成 人声 / 鼓 / 贝斯 / 其他。
+ * 用后端的 Demucs 把片段分成 人声 / 鼓 / 贝斯 / 其他；model 是 karaoke 时把人声分成主唱 / 和声。
  * onProgress 报告当前阶段和进度（0~1）；signal 取消时会通知后端停止。
  */
 export async function separateStems(
   buffer: AudioBuffer,
-  model: SeparationModel,
+  model: BackendModel,
   onProgress: (phase: SeparationPhase, progress: number) => void,
   signal: AbortSignal,
 ): Promise<Stem[]> {
