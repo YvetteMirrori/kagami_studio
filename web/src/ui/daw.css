@@ -1269,3 +1269,115 @@ button.primary:hover:not(:disabled) {
   pointer-events: none;
   z-index: 3;
 }
+
+/* ============================== 歌词 ============================== */
+
+.global.lyrics-row {
+  height: 28px;
+}
+
+.lyrics-lane {
+  cursor: pointer;
+}
+
+.lane-input.wide {
+  width: 320px;
+}
+
+.lyrics-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.lyrics-editor .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 4px;
+}
+
+.tap-banner {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 8px 12px;
+  background: rgb(224 112 138 / 0.12);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.tap-text {
+  font-size: 18px;
+  font-weight: 600;
+  color: #f6e3e8;
+}
+
+.paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.paste-box textarea {
+  height: 120px;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+
+.lyrics-list {
+  flex: 1;
+  overflow: auto;
+  padding: 4px 10px 10px;
+}
+
+.lyric-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.lyric-row.playing {
+  background: rgb(224 112 138 / 0.14);
+}
+
+.lyric-row.tap-target {
+  outline: 1px solid #e0708a;
+  background: rgb(224 112 138 / 0.08);
+}
+
+.lyric-num {
+  width: 26px;
+  text-align: right;
+  color: var(--dim);
+  font-size: 11px;
+}
+
+.lyric-time {
+  width: 74px;
+  padding: 2px 4px;
+}
+
+.lyric-text {
+  flex: 1;
+  min-width: 120px;
+}
+
+.lyric-row button:not(.lyric-time) {
+  opacity: 0.55;
+}
+
+.lyric-row:hover button,
+.lyric-row.tap-target button {
+  opacity: 1;
+}

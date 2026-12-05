@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { useSession, type EditorTab } from '../daw/sessionContext'
 import ChordEditor from './editors/ChordEditor'
 import FlexEditor from './editors/FlexEditor'
+import LyricsEditor from './editors/LyricsEditor'
 import MetronomeEditor from './editors/MetronomeEditor'
 import Mixer from './editors/Mixer'
 import TempoEditor from './editors/TempoEditor'
@@ -11,6 +12,7 @@ const TABS: { id: EditorTab; label: string }[] = [
   { id: 'flex', label: 'Flex 编辑' },
   { id: 'tempo', label: '速度与拍子' },
   { id: 'chords', label: '和弦' },
+  { id: 'lyrics', label: '歌词' },
   { id: 'metronome', label: '节拍器' },
 ]
 
@@ -71,6 +73,7 @@ export default function EditorPane() {
         {s.ui.editor === 'flex' && <FlexEditor />}
         {s.ui.editor === 'tempo' && <TempoEditor />}
         {s.ui.editor === 'chords' && <ChordEditor />}
+        {s.ui.editor === 'lyrics' && <LyricsEditor />}
         {s.ui.editor === 'metronome' && <MetronomeEditor />}
       </div>
     </div>

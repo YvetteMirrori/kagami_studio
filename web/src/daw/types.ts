@@ -75,6 +75,13 @@ export interface ChordSegment {
   bass: number | null
 }
 
+/** 一句歌词：start 是时间线上的秒（null = 还没对时间）；text 为空表示上一句到这里结束（间奏） */
+export interface LyricLine {
+  id: string
+  start: number | null
+  text: string
+}
+
 export interface KeyInfo {
   root: number
   mode: 'major' | 'minor'
@@ -96,6 +103,8 @@ export interface Doc {
   tracks: Track[]
   chords: ChordSegment[]
   key: KeyInfo | null
+  /** 歌词（按歌里的顺序；手动导入、手动对时间） */
+  lyrics: LyricLine[]
   /** 节拍器轨的推子 */
   click: { volume: number; mute: boolean }
   master: { volume: number }

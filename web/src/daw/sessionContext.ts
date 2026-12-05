@@ -4,7 +4,7 @@ import type { Action, History } from './store'
 import type { Ctx } from './regions'
 import type { Clipboard, Doc, RangeSelection, Snap, Tool } from './types'
 
-export type EditorTab = 'mixer' | 'flex' | 'tempo' | 'chords' | 'metronome'
+export type EditorTab = 'mixer' | 'flex' | 'tempo' | 'chords' | 'lyrics' | 'metronome'
 
 export interface UiState {
   /** 选区（按拍，跨若干轨） */
