@@ -1527,7 +1527,11 @@ button.primary:hover:not(:disabled) {
   width: 12px;
   height: 3px;
   border-radius: 2px;
-  margin-left: 6px;
+}
+.pitch-legend .check {
+  gap: 4px;
+  margin-left: 4px;
+  cursor: pointer;
 }
 .pitch-take-row {
   display: flex;

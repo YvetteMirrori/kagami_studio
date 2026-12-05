@@ -31,6 +31,7 @@ interface Line {
  * 纵轴是音高（左边标音名，播放头上也标 C 的位置）。
  * - 橙色：识别出来的人声音高（方块是按半音归好的音）；移调了按移调后的音高显示
  * - 青色：自己唱的（左下角录音键跟着伴奏录，边录边画；录好的在下面一条预备轨，可以删掉或者并进「录音」轨）
+ * 上下的范围只按人声定，琴键可以上下拖；人声、录音可以分开显示 / 隐藏。
  */
 export default function PitchEditor() {
   const s = useSession()
@@ -42,12 +43,14 @@ export default function PitchEditor() {
   const recording = rec.phase !== 'idle'
   const take = rec.take
   const boxRef = useRef<HTMLDivElement>(null)
-  const { width } = useSize(boxRef)
+  const { width, height } = useSize(boxRef)
   const [pxPerSec, setPxPerSec] = useState(90)
   const [start, setStart] = useState(0)
   const [follow, setFollow] = useState(true)
   const [showNotes, setShowNotes] = useState(true)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
+  const [showVocal, setShowVocal] = useState(true)
+  const [showRec, setShowRec] = useState(true)
 
   const pitch = doc.pitch
   const src = pitch ? doc.sources[pitch.sourceId] : null
@@ -91,12 +94,20 @@ export default function PitchEditor() {
     [take],
   )
 
-  // 显示范围：人声 + 录音唱到的音（录的过程中不跟着变，免得画面跳）
-  const settledTake = recording ? null : takeLine
-  const range = useMemo(() => {
-    const all = [...(line?.c ?? []), ...recLines.flatMap((l) => l.c), ...(settledTake?.c ?? [])]
-    return pitchRange(all, shift)
-  }, [line, recLines, settledTake, shift])
+  // 显示范围只按人声定（录音里的杂音、唱高唱低跑出去的都不管，出了范围就画到外面去）；
+  // 琴键可以上下拖 / 在琴键上滚轮，整体上下挪几个半音。人声范围变了（重新识别、移调）就回到原位
+  const base = useMemo(() => pitchRange(line?.c ?? [], shift), [line, shift])
+  const baseKey = `${base.lo},${base.hi}`
+  const [vMove, setVMove] = useState({ key: baseKey, off: 0 })
+  const pitchOff = vMove.key === baseKey ? vMove.off : 0
+  // 最低到 C1，最高到 C8
+  const clampOff = (off: number) => Math.max(24 - base.lo, Math.min(108 - base.hi, Math.round(off)))
+  const setPitchOff = (off: number) => setVMove({ key: baseKey, off: clampOff(off) })
+  const movePitch = (d: number) => setVMove((v) => ({ key: baseKey, off: clampOff((v.key === baseKey ? v.off : 0) + d) }))
+  const range = { lo: base.lo + pitchOff, hi: base.hi + pitchOff }
+  const rowPx = Math.max(1, (height - LYRICS_H) / (base.hi - base.lo + 1))
+  const keyDrag = useRef<{ y: number; off: number } | null>(null)
+  const [keyDragging, setKeyDragging] = useState(false)
   const lyrics = useMemo(() => lyricBlocks(doc), [doc])
 
   const plotW = Math.max(1, width - KEYS_W)
@@ -120,8 +131,12 @@ export default function PitchEditor() {
     return `${name(m)} ${off >= 0 ? '+' : ''}${off}`
   }
 
-  const vocalNow = line ? valueAt(line, t) : 0
-  const recNow = recording && takeLine ? lastValue(takeLine, 0.15) : [...recLines, ...(takeLine ? [takeLine] : [])].map((l) => valueAt(l, t)).find((c) => c) ?? 0
+  const vocalNow = line && showVocal ? valueAt(line, t) : 0
+  const recNow = !showRec
+    ? 0
+    : recording && takeLine
+      ? lastValue(takeLine, 0.15)
+      : ([...recLines, ...(takeLine ? [takeLine] : [])].map((l) => valueAt(l, t)).find((c) => c) ?? 0)
 
   const ref = useCanvas(
     (gc, w, h) => {
@@ -177,8 +192,14 @@ export default function PitchEditor() {
         gc.restore()
       }
 
+      // 音符块、音高线只画在卷帘里（出了范围的不会画到歌词条、琴键上）
+      gc.save()
+      gc.beginPath()
+      gc.rect(KEYS_W, LYRICS_H, w - KEYS_W, h - LYRICS_H)
+      gc.clip()
+
       // —— 人声的音符块：按半音归好的音 ——
-      if (line && showNotes) {
+      if (line && showNotes && showVocal) {
         for (const n of notes) {
           if (n.end < view0 || n.start > v1) continue
           const y = yOf(n.midi * 100) - rowH / 2
@@ -214,9 +235,12 @@ export default function PitchEditor() {
         gc.stroke()
         gc.lineWidth = 1
       }
-      if (line) stroke(line, LINE, 2)
-      for (const l of recLines) stroke(l, RECORDING_COLOR, 2)
-      if (takeLine) stroke(takeLine, recording ? RECORDING_COLOR : 'rgba(86,208,238,0.7)', 2)
+      if (line && showVocal) stroke(line, LINE, 2)
+      if (showRec) {
+        for (const l of recLines) stroke(l, RECORDING_COLOR, 2)
+        if (takeLine) stroke(takeLine, recording ? RECORDING_COLOR : 'rgba(86,208,238,0.7)', 2)
+      }
+      gc.restore()
 
       // —— 鼠标所在的音 ——
       if (hover && hover.x > KEYS_W && hover.y > LYRICS_H) {
@@ -237,11 +261,16 @@ export default function PitchEditor() {
           if (y < LYRICS_H + 6) continue
           tag(gc, name(m), px + 4, y - 7, 'rgba(28,29,33,0.85)', '#c8cad2', '#4a4d57')
         }
+        // 此刻的音在范围外：贴着上 / 下边显示，前面加 ▲ / ▼
+        const top = LYRICS_H + 9
+        const bottom = h - 9
+        const pillY = (c: number) => Math.max(top, Math.min(bottom, yOf(c)))
+        const pillText = (c: number) => (yOf(c) < top ? '▲ ' : yOf(c) > bottom ? '▼ ' : '') + label(c)
         let after = px + 4
-        if (vocalNow) after = tag(gc, label(vocalNow), px + 4, yOf(vocalNow), 'rgba(60,40,20,0.92)', '#ffd2a6', LINE, true) + 4
+        if (vocalNow) after = tag(gc, pillText(vocalNow), px + 4, pillY(vocalNow), 'rgba(60,40,20,0.92)', '#ffd2a6', LINE, true) + 4
         // 两个音挨得近（比如唱准了）就并排放，不叠在一起
-        const recX = vocalNow && Math.abs(yOf(recNow) - yOf(vocalNow)) < 18 ? after : px + 4
-        if (recNow) tag(gc, label(recNow), recX, yOf(recNow), 'rgba(16,48,58,0.92)', '#bfefff', RECORDING_COLOR, true)
+        const recX = vocalNow && Math.abs(pillY(recNow) - pillY(vocalNow)) < 18 ? after : px + 4
+        if (recNow) tag(gc, pillText(recNow), recX, pillY(recNow), 'rgba(16,48,58,0.92)', '#bfefff', RECORDING_COLOR, true)
       }
 
       // —— 左边的琴键 ——
@@ -259,7 +288,7 @@ export default function PitchEditor() {
       gc.fillStyle = '#1c1d21'
       gc.fillRect(0, 0, KEYS_W, LYRICS_H)
     },
-    [line, notes, recLines, takeLine, recording, range, lyrics, view0, pxPerSec, span, t, showNotes, hover, doc.tempo, doc.meters, flats, vocalNow, recNow],
+    [line, notes, recLines, takeLine, recording, range.lo, range.hi, lyrics, view0, pxPerSec, span, t, showNotes, showVocal, showRec, hover, doc.tempo, doc.meters, flats, vocalNow, recNow],
   )
 
   // —— 下面的预备录音轨：录的时候实时长出来，录好可以删掉或者并进「录音」轨 ——
@@ -306,9 +335,9 @@ export default function PitchEditor() {
     if (!hover || hover.x < KEYS_W) return null
     const time = timeAt(hover.x)
     const parts = [formatTime(time)]
-    const v = line ? valueAt(line, time) : 0
-    if (line) parts.push(v ? `人声 ${label(v)}` : '没有人声')
-    const r = [...recLines, ...(takeLine ? [takeLine] : [])].map((l) => valueAt(l, time)).find((c) => c)
+    const v = line && showVocal ? valueAt(line, time) : 0
+    if (line && showVocal) parts.push(v ? `人声 ${label(v)}` : '没有人声')
+    const r = showRec ? [...recLines, ...(takeLine ? [takeLine] : [])].map((l) => valueAt(l, time)).find((c) => c) : 0
     if (r) parts.push(`录音 ${label(r)}`)
     return parts.length > 1 ? parts.join('　') : null
   })()
@@ -332,6 +361,12 @@ export default function PitchEditor() {
   }
   const onWheel = (e: React.WheelEvent, offset: number) => {
     const x = e.clientX - e.currentTarget.getBoundingClientRect().left + offset
+    // 在琴键上滚 / 按住 Alt 滚：上下挪音高（往下滚看低的音）
+    if (offset === 0 && (x <= KEYS_W || e.altKey)) {
+      const d = e.deltaY || e.deltaX
+      if (d) movePitch(-Math.sign(d) * 2)
+      return
+    }
     if (e.ctrlKey || e.metaKey) {
       zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, Math.max(KEYS_W, x))
       return
@@ -339,6 +374,11 @@ export default function PitchEditor() {
     const d = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY
     if (playing && follow) setFollow(false)
     setStart(Math.max(0, view0 + d / pxPerSec))
+  }
+
+  const endKeyDrag = () => {
+    keyDrag.current = null
+    setKeyDragging(false)
   }
 
   const takeSeconds = take ? take.peaks.length * take.hop : 0
@@ -371,10 +411,16 @@ export default function PitchEditor() {
           +
         </button>
         <span className="pitch-legend">
-          <i style={{ background: LINE }} />
-          人声
-          <i style={{ background: RECORDING_COLOR }} />
-          录音
+          <label className="check" title="显示 / 隐藏人声的音高线和音符块">
+            <input type="checkbox" checked={showVocal} onChange={(e) => setShowVocal(e.target.checked)} />
+            <i style={{ background: LINE }} />
+            人声
+          </label>
+          <label className="check" title="显示 / 隐藏录音的音高线">
+            <input type="checkbox" checked={showRec} onChange={(e) => setShowRec(e.target.checked)} />
+            <i style={{ background: RECORDING_COLOR }} />
+            录音
+          </label>
         </span>
         {doc.transpose !== 0 && pitch && (
           <span className="muted">人声按移调 {doc.transpose > 0 ? `+${doc.transpose}` : doc.transpose} 显示</span>
@@ -384,12 +430,30 @@ export default function PitchEditor() {
       <div
         className="pitch-canvas"
         ref={boxRef}
+        style={{ cursor: keyDragging ? 'grabbing' : hover && hover.x <= KEYS_W ? 'ns-resize' : undefined }}
+        title={hover && hover.x <= KEYS_W ? '上下拖（或滚轮）挪音高范围，双击回到原位' : undefined}
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           setHover({ x: e.clientX - r.left, y: e.clientY - r.top })
+          // 拖琴键：往下拖露出上面的高音（像拖纸一样）
+          if (keyDrag.current) setPitchOff(keyDrag.current.off + (e.clientY - keyDrag.current.y) / rowPx)
         }}
         onPointerLeave={() => setHover(null)}
-        onPointerDown={(e) => seekAt(e.clientX, e.currentTarget, 0)}
+        onPointerDown={(e) => {
+          if (e.clientX - e.currentTarget.getBoundingClientRect().left <= KEYS_W) {
+            if (e.button !== 0) return
+            e.currentTarget.setPointerCapture(e.pointerId)
+            keyDrag.current = { y: e.clientY, off: pitchOff }
+            setKeyDragging(true)
+            return
+          }
+          seekAt(e.clientX, e.currentTarget, 0)
+        }}
+        onPointerUp={endKeyDrag}
+        onPointerCancel={endKeyDrag}
+        onDoubleClick={(e) => {
+          if (e.clientX - e.currentTarget.getBoundingClientRect().left <= KEYS_W) setPitchOff(0)
+        }}
         onWheel={(e) => onWheel(e, 0)}
       >
         <canvas ref={ref} />
@@ -406,7 +470,11 @@ export default function PitchEditor() {
           <button
             className={`rec-btn ${recording ? 'on' : ''}`}
             disabled={rec.phase === 'starting'}
-            onClick={() => void toggleRecording()}
+            onClick={() => {
+              // 录的时候总要看得到自己唱的线
+              if (!recording) setShowRec(true)
+              void toggleRecording()
+            }}
             title={recording ? '停止录音' : '从播放头开始跟着伴奏录音（实时显示你唱的音高）'}
             aria-label={recording ? '停止录音' : '录音'}
           >
