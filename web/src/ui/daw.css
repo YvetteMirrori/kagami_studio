@@ -305,7 +305,7 @@ button.on.flex {
 }
 
 .global.tempo-row {
-  height: 46px;
+  height: 84px;
 }
 
 .global-head {
@@ -325,7 +325,30 @@ button.on.flex {
 }
 
 .tempo-lane {
-  cursor: ns-resize;
+  cursor: crosshair;
+}
+
+.tempo-sel-tools {
+  position: absolute;
+  top: 3px;
+  display: flex;
+  gap: 3px;
+  z-index: 3;
+}
+
+.tempo-sel-tools button {
+  padding: 1px 7px;
+  font-size: 11px;
+  border-radius: 3px;
+  background: #2f3138;
+  color: #e8e9ec;
+  border: 1px solid #45474f;
+  cursor: pointer;
+}
+
+.tempo-sel-tools button:hover {
+  background: #3b5bdb;
+  border-color: #3b5bdb;
 }
 
 .sig-lane {

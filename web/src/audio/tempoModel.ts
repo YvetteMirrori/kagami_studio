@@ -17,7 +17,18 @@ export type TempoModel =
       average: number
       /** 来源片段名 */
       source: string
+      /** 速度自动化点（Logic 速度轨上的点）：两个点之间按直线渐变；点以外每一拍的速度保持不变 */
+      nodes?: TempoNode[]
     }
+
+/**
+ * 速度点：在第 i 个拍点（beats[i]）上，速度 bpm（四分音符计）。按 i 排序；
+ * 同一个 i 可以有两个点（前一个是左边的值、后一个是右边的值），表示速度在这里跳变
+ */
+export interface TempoNode {
+  i: number
+  bpm: number
+}
 
 /** 一拍（按拍号单位）的秒数 */
 export function fixedBeatSeconds(bpm: number, meter: Meter): number {
