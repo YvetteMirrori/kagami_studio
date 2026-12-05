@@ -22,6 +22,7 @@ import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
 import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from '../project/projectFile'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runOneClick, runSeparation } from './tasks'
 
 /** 顶部菜单栏 */
@@ -30,12 +31,15 @@ export default function MenuBar() {
   const [open, setOpen] = useState<{ name: string; x: number; y: number } | null>(null)
   const [audioInput, setAudioInput] = useState<HTMLInputElement | null>(null)
   const [projectInput, setProjectInput] = useState<HTMLInputElement | null>(null)
+  const [lyricsInput, setLyricsInput] = useState<HTMLInputElement | null>(null)
   const group = currentGroup(s)
 
   const menus: Record<string, MenuItem[]> = {
     文件: [
       { label: '导入音频…', shortcut: '拖入窗口', action: () => audioInput?.click() },
       { label: `打开工程（${PROJECT_EXT}）…`, action: () => projectInput?.click() },
+      { label: '导入歌词（LRC / TXT）…', action: () => lyricsInput?.click() },
+      { label: '导出歌词（LRC）', disabled: !s.doc.lyrics.some((l) => l.start !== null), action: () => exportLyrics(s) },
       { separator: true },
       { label: '保存工程', action: () => void runSave(s, true) },
       { label: '保存工程（不含分轨，文件小）', action: () => void runSave(s, false) },
@@ -90,6 +94,7 @@ export default function MenuBar() {
           ['flex', 'Flex 编辑'],
           ['tempo', '速度与拍子'],
           ['chords', '和弦'],
+          ['lyrics', '歌词'],
           ['metronome', '节拍器'],
         ] as [EditorTab, string][]
       ).map(([id, label]) => ({
@@ -148,6 +153,17 @@ export default function MenuBar() {
           const f = e.target.files?.[0]
           e.target.value = ''
           if (f) void run(s, () => openProjectFile(s, f))
+        }}
+      />
+      <input
+        ref={setLyricsInput}
+        type="file"
+        accept=".lrc,.txt,text/plain"
+        hidden
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (f) void importLyricsFile(s, f)
         }}
       />
     </div>

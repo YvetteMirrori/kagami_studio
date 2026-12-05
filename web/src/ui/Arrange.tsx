@@ -32,6 +32,7 @@ import {
   joinRegions,
   trimRegion,
 } from '../daw/ops'
+import { lyricBlocks, setLyric } from '../daw/lyrics'
 import { placement } from '../daw/regions'
 import { useSession, type Session } from '../daw/sessionContext'
 import { finalOf, isFollowing, localOf } from '../daw/follow'
@@ -178,6 +179,10 @@ export default function Arrange() {
       <div className="arr-row global chord-row">
         <div className="arr-head global-head">和弦</div>
         <ChordLane view={view} />
+      </div>
+      <div className="arr-row global lyrics-row">
+        <div className="arr-head global-head">歌词</div>
+        <LyricsLane view={view} />
       </div>
       <div className="arr-row global tempo-row">
         <div className="arr-head global-head">
@@ -407,6 +412,107 @@ function ChordLane({ view }: { view: View }) {
           className="lane-input"
           style={{ left: edit.x }}
           aria-label="和弦"
+          value={edit.text}
+          onChange={(e) => setEdit({ ...edit, text: e.target.value })}
+          onBlur={commit}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') commit()
+            if (e.key === 'Escape') setEdit(null)
+            e.stopPropagation()
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/* ============================== 歌词轨 ============================== */
+
+/** 歌词轨：每句显示到下一句开始。点一下跳过去；左右拖动改这句的开始时间；双击改字 */
+function LyricsLane({ view }: { view: View }) {
+  const s = useSession()
+  const { doc } = s
+  const [edit, setEdit] = useState<{ id: string; x: number; text: string } | null>(null)
+  const drag = useRef<{ id: string; start: number; x0: number; moved: boolean } | null>(null)
+  const blocks = useMemo(() => lyricBlocks(doc), [doc])
+  const ref = useCanvas(
+    (g, w, h) => {
+      g.fillStyle = '#202125'
+      g.fillRect(0, 0, w, h)
+      drawGrid(g, s, view, h)
+      g.font = '12px -apple-system, "Microsoft YaHei", sans-serif'
+      g.textBaseline = 'middle'
+      for (const b of blocks) {
+        const x0 = view.x(b.start)
+        const x1 = view.x(b.end)
+        if (x1 < 0 || x0 > w) continue
+        g.fillStyle = 'rgba(224,112,138,0.18)'
+        g.fillRect(x0 + 0.5, 3, Math.max(1, x1 - x0 - 1), h - 6)
+        g.fillStyle = 'rgba(224,112,138,0.95)'
+        g.fillRect(x0 + 0.5, 3, 2, h - 6)
+        if (x1 - x0 > 14) {
+          g.save()
+          g.beginPath()
+          g.rect(x0, 0, x1 - x0 - 2, h)
+          g.clip()
+          g.fillStyle = '#f6e3e8'
+          g.fillText(b.line.text, Math.max(x0, 0) + 6, h / 2)
+          g.restore()
+        }
+      }
+      if (!blocks.length) {
+        g.fillStyle = '#5f616a'
+        g.font = '11px -apple-system, sans-serif'
+        g.fillText(doc.lyrics.length ? '歌词还没对时间：在下方「歌词」里打点' : '文件 → 导入歌词，或在下方「歌词」里粘贴', 8, h / 2)
+      }
+    },
+    [view, blocks, doc.lyrics.length, doc.tempo, doc.meters],
+  )
+  const timeAt = (e: React.MouseEvent) => view.t(e.clientX - e.currentTarget.getBoundingClientRect().left)
+  const hit = (e: React.MouseEvent) => {
+    const t = timeAt(e)
+    return blocks.find((b) => t >= b.start && t < b.end) ?? null
+  }
+  const commit = () => {
+    if (!edit) return
+    setLyric(s, edit.id, { text: edit.text.trim() })
+    setEdit(null)
+  }
+  return (
+    <div
+      className="lane lyrics-lane"
+      title="点一句跳到那里；左右拖动改开始时间；双击改字"
+      onPointerDown={(e) => {
+        const b = hit(e)
+        if (!b) return
+        e.currentTarget.setPointerCapture(e.pointerId)
+        drag.current = { id: b.line.id, start: b.start, x0: e.clientX, moved: false }
+      }}
+      onPointerMove={(e) => {
+        const d = drag.current
+        if (!d) return
+        const dx = e.clientX - d.x0
+        if (!d.moved && Math.abs(dx) < 4) return
+        d.moved = true
+        setLyric(s, d.id, { start: Math.max(0, d.start + dx / view.zoom) }, `lyric-move-${d.id}`)
+      }}
+      onPointerUp={() => {
+        const d = drag.current
+        drag.current = null
+        if (d && !d.moved) engine.seek(d.start)
+      }}
+      onDoubleClick={(e) => {
+        const b = hit(e)
+        if (b) setEdit({ id: b.line.id, x: Math.max(0, view.x(b.start)), text: b.line.text })
+      }}
+    >
+      <canvas ref={ref} />
+      {edit && (
+        <input
+          autoFocus
+          className="lane-input wide"
+          style={{ left: edit.x }}
+          aria-label="歌词"
           value={edit.text}
           onChange={(e) => setEdit({ ...edit, text: e.target.value })}
           onBlur={commit}

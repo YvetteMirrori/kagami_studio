@@ -75,7 +75,7 @@ export function currentGroup(s: Session): Group | null {
 }
 
 /** 原始音频的时间 → 时间线上的秒（按这一组的主片段和现在的 Flex / 跟随，不在片段里的部分往两边延伸） */
-function srcToTimeline(s: Session, g: Group, times: number[]): number[] {
+export function srcToTimeline(s: Session, g: Group, times: number[]): number[] {
   const r = homeRegion(s.doc, g)
   if (!r) return times
   const pts = groupPoints(s.doc, g)

@@ -24,6 +24,7 @@ import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
 import ContextMenu from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
+import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
 import Inspector from './ui/Inspector'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
@@ -149,13 +150,14 @@ function Shell() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  // 把文件拖进窗口：音频导入成新轨，.kagami 打开工程
+  // 把文件拖进窗口：音频导入成新轨，.kagami 打开工程，.lrc / .txt 导入歌词
   const onDrop = async (e: React.DragEvent) => {
     e.preventDefault()
     setDragOver(false)
     for (const file of Array.from(e.dataTransfer.files)) {
       try {
         if (isProjectFile(file)) await openProjectFile(s, file)
+        else if (isLyricsFile(file)) await importLyricsFile(s, file)
         else await importAudio(s, file)
       } catch (err) {
         s.setStatus({ text: (err as Error).message || `无法打开「${file.name}」`, error: true })
