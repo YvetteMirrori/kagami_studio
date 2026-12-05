@@ -1,4 +1,4 @@
-"""kagami_studio 后端：音频分析（速度分析、瞬变分析）和 Demucs 分轨。
+"""kagami_studio 后端：音频分析（速度、和弦、瞬变、人声音高）和分轨（Demucs、主唱 / 和声）。
 
 启动（在 server 目录下）：
     Windows：      .venv\\Scripts\\python -m uvicorn app.main:app --port 8000
@@ -154,3 +154,23 @@ async def analyze_onsets(request: Request, sr: int = Query(..., ge=8000, le=1920
         "duration": len(signal) / sr,
         "elapsed": round(elapsed, 3),
     }
+
+
+@app.post("/api/analyze/pitch")
+async def analyze_pitch_endpoint(request: Request, sr: int = Query(..., ge=8000, le=192000)):
+    """人声音高线（torchcrepe，见 pitch.py）。返回每 hop 秒一个 MIDI 音分（0 = 不是人声）。"""
+    signal = await _read_pcm(request, sr)
+
+    def run():
+        from .pitch import analyze_pitch
+
+        started = time.perf_counter()
+        with _model_lock:
+            result = analyze_pitch(signal, sr)
+        result["elapsed"] = round(time.perf_counter() - started, 3)
+        result["duration"] = len(signal) / sr
+        return result
+
+    from starlette.concurrency import run_in_threadpool
+
+    return await run_in_threadpool(run)

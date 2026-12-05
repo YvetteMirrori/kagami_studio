@@ -9,7 +9,8 @@ import type { Session } from './sessionContext'
 async function flexed(s: Session, sourceId: string): Promise<AudioBuffer | undefined> {
   const buffer = s.buffers.get(sourceId)
   const pts = s.pointsOf(s.doc.sources[sourceId]?.groupId ?? '')
-  const semitones = s.doc.transpose
+  // 自己的录音不移调（录的时候已经是跟着移调后的伴奏唱的）
+  const semitones = sourceId in s.doc.recordings ? 0 : s.doc.transpose
   if (!buffer || (!pts && !semitones)) return buffer
   return renderFlex(buffer, pts ?? identityPoints(buffer.duration), semitones)
 }

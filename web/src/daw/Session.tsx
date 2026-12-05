@@ -88,12 +88,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const buffer = buffers.get(r.sourceId)
         if (!buffer) return []
         const p = placement(ctx, r)
-        // 移调时没开 Flex 的片段也走实时变速（不变速，只变音高）
-        const points = pointsOf(src.groupId) ?? (doc.transpose ? identityPoints(buffer.duration) : null)
+        // 移调时没开 Flex 的片段也走实时变速（不变速，只变音高）。
+        // 自己的录音不移调：录的时候跟着移过调的伴奏唱，录下来的已经是移调后的音高
+        const shifted = doc.transpose !== 0 && !(src.id in doc.recordings)
+        const points = pointsOf(src.groupId) ?? (shifted ? identityPoints(buffer.duration) : null)
         return [{ id: r.id, buffer, time: p.t0, offset: p.o0, duration: p.o1 - p.o0, points }]
       }),
     }))
-  }, [doc.tracks, doc.sources, doc.transpose, buffers, pointsOf, ctx])
+  }, [doc.tracks, doc.sources, doc.transpose, doc.recordings, buffers, pointsOf, ctx])
 
   useEffect(() => {
     engine.setTranspose(doc.transpose)

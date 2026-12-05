@@ -8,6 +8,8 @@ import { beatOf, timeOf } from './grid'
 import type { Doc, Group, Region, Track } from './types'
 
 export const TRACK_COLORS = ['#4fb3a9', '#d9a441', '#c86b8f', '#6c8fd9', '#8bbf5a', '#b07ad9', '#d97757', '#5bb5d9']
+/** 「录音」轨和录音音高线的颜色（人声音高线是橙色） */
+export const RECORDING_COLOR = '#56d0ee'
 export const STEM_COLORS: Record<string, string> = {
   vocals: '#e0708a',
   drums: '#d9a441',
@@ -30,6 +32,8 @@ export function emptyDoc(): Doc {
     chords: [],
     key: null,
     transpose: 0,
+    pitch: null,
+    recordings: {},
     lyrics: [],
     click: { volume: -6, mute: false },
     master: { volume: 0 },

@@ -15,11 +15,11 @@ export async function toMono(buffer: AudioBuffer, sampleRate = ANALYSIS_SR): Pro
 }
 
 /** 把片段发给后端的某个分析接口（例如 /api/analyze/beats），返回 JSON */
-export async function analyzeOnBackend<T>(path: string, buffer: AudioBuffer, signal?: AbortSignal): Promise<T> {
-  const mono = await toMono(buffer)
+export async function analyzeOnBackend<T>(path: string, buffer: AudioBuffer, signal?: AbortSignal, sampleRate = ANALYSIS_SR): Promise<T> {
+  const mono = await toMono(buffer, sampleRate)
   let res: Response
   try {
-    res = await fetch(`${path}?sr=${ANALYSIS_SR}`, {
+    res = await fetch(`${path}?sr=${sampleRate}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: mono as Float32Array<ArrayBuffer>,

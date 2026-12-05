@@ -141,6 +141,17 @@ class ProjectEngine {
     return Math.max(0, Tone.getTransport().getSecondsAtTime(heardAt))
   }
 
+  /**
+   * context 时刻 contextTime 耳朵听到的是时间线上的第几秒（录音对齐用：跟着唱的人在那一刻听到的位置）。
+   * 没在播放、或者那一刻还没开始出声时是 null
+   */
+  heardAt(contextTime: number): number | null {
+    if (!this.isPlaying) return null
+    const t = contextTime - this.latency
+    if (t < this.startedAt) return null
+    return Math.max(0, Tone.getTransport().getSecondsAtTime(t))
+  }
+
   /** 耳朵此刻听到的是第几拍；没在播放时是 null */
   get heardBeat(): number | null {
     return this.isPlaying ? beatOf(this.grid, this.heardSeconds) : null

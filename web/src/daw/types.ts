@@ -88,6 +88,16 @@ export interface KeyInfo {
   name: string
 }
 
+/**
+ * 人声音高线：从人声分轨音频识别出来，每 hop 秒一个值，
+ * MIDI 音分（6000 = C4），0 = 这一帧不是人声。时间是那份音频自己的秒（显示时换算到时间线）
+ */
+export interface PitchLine {
+  sourceId: string
+  hop: number
+  cents: number[]
+}
+
 /** 整个工程（可撤销的部分） */
 export interface Doc {
   tempo: TempoModel
@@ -105,6 +115,10 @@ export interface Doc {
   key: KeyInfo | null
   /** 移调（半音，-12 ~ 12）：播放和导出的音高都变，节拍器不变；和弦、调按移调后显示 */
   transpose: number
+  /** 人声音高线（可选） */
+  pitch: PitchLine | null
+  /** 自己录的音（「录音」轨上的每一条）的音高：按 sourceId，录的时候实时算的，格式同 PitchLine */
+  recordings: Record<string, { hop: number; cents: number[] }>
   /** 歌词（按歌里的顺序；手动导入、手动对时间） */
   lyrics: LyricLine[]
   /** 节拍器轨的推子 */

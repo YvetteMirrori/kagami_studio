@@ -6,6 +6,7 @@ import { bounce } from '../daw/bounce'
 import { beatOf, snapBeat, timeOf } from '../daw/grid'
 import {
   analyzeChords,
+  analyzePitch,
   analyzeTempo,
   copySelection,
   currentGroup,
@@ -78,13 +79,14 @@ export default function MenuBar() {
     ],
     分析: [
       {
-        label: '一键扒歌（速度 + 六轨分轨）',
+        label: '一键扒歌（速度 + 六轨分轨 + 音高线）',
         disabled: !group || !!s.status?.busy,
         action: () => group && void runOneClick(s, group.id),
       },
       { separator: true as const },
       { label: '识别速度（Beat This!）', disabled: !group, action: () => group && void run(s, () => analyzeTempo(s, group), 'tempo') },
       { label: '识别和弦', disabled: !group, action: () => group && void run(s, () => analyzeChords(s, group), 'chords') },
+      { label: '识别人声音高线', disabled: !group, action: () => group && void run(s, () => analyzePitch(s, group), 'pitch') },
       { label: '检测瞬变（Flex）', disabled: !group, action: () => group && void run(s, () => detectFlex(s, group), 'flex') },
     ],
     视图: [
@@ -95,6 +97,7 @@ export default function MenuBar() {
           ['tempo', '速度与拍子'],
           ['chords', '和弦'],
           ['lyrics', '歌词'],
+          ['pitch', '音高线'],
           ['metronome', '节拍器'],
         ] as [EditorTab, string][]
       ).map(([id, label]) => ({

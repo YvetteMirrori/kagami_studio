@@ -4,6 +4,7 @@ import ChordEditor from './editors/ChordEditor'
 import FlexEditor from './editors/FlexEditor'
 import LyricsEditor from './editors/LyricsEditor'
 import MetronomeEditor from './editors/MetronomeEditor'
+import PitchEditor from './editors/PitchEditor'
 import Mixer from './editors/Mixer'
 import TempoEditor from './editors/TempoEditor'
 
@@ -13,6 +14,7 @@ const TABS: { id: EditorTab; label: string }[] = [
   { id: 'tempo', label: '速度与拍子' },
   { id: 'chords', label: '和弦' },
   { id: 'lyrics', label: '歌词' },
+  { id: 'pitch', label: '音高线' },
   { id: 'metronome', label: '节拍器' },
 ]
 
@@ -74,6 +76,7 @@ export default function EditorPane() {
         {s.ui.editor === 'tempo' && <TempoEditor />}
         {s.ui.editor === 'chords' && <ChordEditor />}
         {s.ui.editor === 'lyrics' && <LyricsEditor />}
+        {s.ui.editor === 'pitch' && <PitchEditor />}
         {s.ui.editor === 'metronome' && <MetronomeEditor />}
       </div>
     </div>
