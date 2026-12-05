@@ -73,6 +73,8 @@ interface Voice {
   events: StretchEvent[]
   /** 下一个还没排进去的变化点 */
   cursor: number
+  /** 最后排进去的变化在音频时钟上的时间：它生效之前不排下一个（见 pumpVoices） */
+  pendingAt: number
   key: string
   disposed: boolean
 }
@@ -83,8 +85,8 @@ const PRE_PAD = 1
 /** 实时变速马上要变时提前多少秒（节点要补偿自己约 0.12 秒的延迟，提前得不够开头会出错） */
 const STRETCH_LEAD = 0.18
 
-/** 实时变速提前多少秒排程（节点要补偿自己约 0.12 秒的延迟） */
-const STRETCH_LOOKAHEAD = 0.4
+/** 下一个变化最多提前多少秒排进节点 */
+const STRETCH_LOOKAHEAD = 0.3
 
 /**
  * 项目播放引擎：Tone.js 的 Transport 是唯一的时钟（只当"秒"用，BPM 不变）。
@@ -118,6 +120,7 @@ class ProjectEngine {
   private startedAt = 0
   private startedFrom = 0
   private cycle: { start: number; end: number } | null = null
+  private pump = () => this.pumpVoices()
 
   get playing(): boolean {
     return this.isPlaying
@@ -298,7 +301,7 @@ class ProjectEngine {
       let v = ch.voices.get(buffer)
       if (!v) {
         if (muted) continue
-        v = { node: null, silentAt: PRE_PAD + buffer.duration + 0.2, loading: true, events, cursor: 0, key, disposed: false }
+        v = { node: null, silentAt: PRE_PAD + buffer.duration + 0.2, loading: true, events, cursor: 0, pendingAt: 0, key, disposed: false }
         ch.voices.set(buffer, v)
         void this.loadVoice(v, buffer, ch)
         continue
@@ -316,7 +319,9 @@ class ProjectEngine {
 
   private async loadVoice(v: Voice, buffer: AudioBuffer, ch: Channel): Promise<void> {
     const ctx = Tone.getContext().rawContext as AudioContext
-    const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [buffer.numberOfChannels] })
+    // numberOfInputs 要是 1（不接任何东西）：Signalsmith 1.3.2 在 numberOfInputs 为 0 时，节点处于"停"的状态处理一块音频
+    // 就会抛异常（读 inputs[c % inputs.length]，inputs 是 undefined），之后永远没声音。会不会碰上看加载时机，所以是随机的
+    const node = await SignalsmithStretch(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [buffer.numberOfChannels] })
     // 前后各补静音，拼成一整段一次加进去：
     // - 读到音频最开头时 Signalsmith 会坏掉（之后一直没声音），所以所有位置都往后挪 PRE_PAD
     // - 分几次 addBuffers 时，读到两段的接缝处也会出问题
@@ -347,29 +352,39 @@ class ProjectEngine {
     }
   }
 
-  /** 让节点在音频时钟 when（对应时间线 from 秒）处于正确的状态，并从这里开始往后排 */
+  /** 让节点在音频时钟 when（对应时间线 from 秒）处于正确的状态，后面的变化由 pumpVoices 接着排 */
   private syncVoice(v: Voice, from: number, when: number): void {
     if (!v.node) return
     const e = stateAt(v.events, from)
-    void v.node.schedule(e ? sound(when, e.input, e.rate) : { ...silence(v), output: when, outputTime: when })
+    void v.node.schedule(e ? sound(when, e.input, e.rate, rawNow()) : { ...silence(v), output: when, outputTime: rawNow() })
+    v.pendingAt = when
     v.cursor = v.events.findIndex((x) => x.t > from + 1e-6)
     if (v.cursor < 0) v.cursor = v.events.length
   }
 
-  /** 排时间线 [from, horizon) 里的变速变化点（按时间顺序加，节点会保留所有排好的变化） */
-  private scheduleVoices(from: number, contextTime: number): void {
-    let horizon = from + STRETCH_LOOKAHEAD
-    if (this.cycle) horizon = Math.min(horizon, this.cycle.end)
-    for (const ch of this.channels.values()) {
-      for (const v of ch.voices.values()) {
-        if (!v.node) continue
-        while (v.cursor < v.events.length && v.events[v.cursor].t < horizon) {
-          const e = v.events[v.cursor++]
-          const when = contextTime + (e.t - from)
-          void v.node.schedule(e.active ? sound(when, e.input, e.rate) : { ...silence(v), output: when, outputTime: when })
-        }
+  /**
+   * 把下一个变速变化排进节点（Tone 的时钟每 ~50 毫秒调一次，后台标签页也不节流）。
+   * Signalsmith 一次只能记住"现在的"和"下一个"变化：再排一个会把还没生效的那个删掉（或者让它提前生效），
+   * 所以上一个生效了才排下一个。来晚了也没关系：排在过去的变化，节点会从正确的位置接着读，不会错位
+   */
+  private pumpVoices(): void {
+    if (!this.isPlaying || this.startedAt === Infinity) return
+    const now = rawNow()
+    const transport = Tone.getTransport()
+    const pos = now < this.startedAt ? this.startedFrom - (this.startedAt - now) : transport.getSecondsAtTime(now)
+    const end = this.cycle ? this.cycle.end : Infinity
+    this.forEachVoice((v) => {
+      if (!v.node) return
+      while (v.pendingAt <= now && v.cursor < v.events.length) {
+        const e = v.events[v.cursor]
+        if (e.t >= end) return
+        const when = now + (e.t - pos)
+        if (when - now > STRETCH_LOOKAHEAD) return
+        void v.node.schedule(e.active ? sound(when, e.input, e.rate, now) : { ...silence(v), output: when, outputTime: now })
+        v.pendingAt = when
+        v.cursor++
       }
-    }
+    })
   }
 
   /** 每个实时变速节点现在读到原始音频的哪一秒（调试 / 测试用） */
@@ -423,13 +438,19 @@ class ProjectEngine {
     this.beatClicks = []
     this.scheduleWindow(from, startAt)
     this.repeatId = transport.scheduleRepeat((time) => this.scheduleWindow(transport.getSecondsAtTime(time), time), WINDOW)
+    Tone.getContext().on('tick', this.pump)
+    this.pumpVoices()
     this.emitState()
   }
 
   pause(): void {
     this.isPlaying = false
     Tone.getTransport().pause()
-    this.forEachVoice((v) => void v.node?.schedule(silence(v)))
+    Tone.getContext().off('tick', this.pump)
+    this.forEachVoice((v) => {
+      void v.node?.schedule(silence(v))
+      v.pendingAt = 0
+    })
     this.clearSchedule()
     this.emitStep(-1)
     this.emitState()
@@ -480,7 +501,6 @@ class ProjectEngine {
       this.scheduledUntil = from
       this.forEachVoice((v) => this.syncVoice(v, from, contextTime))
     }
-    this.scheduleVoices(from, contextTime)
     const start = Math.max(from, this.scheduledUntil)
     let end = from + WINDOW
     if (this.cycle && end > this.cycle.end) end = this.cycle.end
@@ -607,13 +627,14 @@ function nativeInput(n: unknown): AudioNode {
 }
 
 /**
- * 播原始音频的 input 秒起、rate 倍速（关掉循环）。
- * outputTime 必须和 output 一样：Signalsmith 的 schedule 会删掉 outputTime（默认是"现在"）之后排好的所有变化，
- * 不给的话，按顺序排的下一个变化会把前面排在将来的变化删掉
+ * 从音频时钟 output 起播原始音频的 input 秒起、rate 倍速（关掉循环）。
+ * outputTime 是"现在"：Signalsmith 会删掉它之后排好的变化，保留它之前已经开始的那个
  */
-const sound = (output: number, input: number, rate: number) => ({ output, outputTime: output, active: true, input: input + PRE_PAD, rate, loopStart: 0, loopEnd: 0 })
+const sound = (output: number, input: number, rate: number, outputTime: number) => ({ output, outputTime, active: true, input: input + PRE_PAD, rate, loopStart: 0, loopEnd: 0 })
 /** "停"：在补的静音里循环 */
 const silence = (v: Voice) => ({ active: true, input: v.silentAt, rate: 1, loopStart: v.silentAt - 0.1, loopEnd: v.silentAt + 0.6 })
+
+const rawNow = () => Tone.getContext().rawContext.currentTime
 
 function disposeVoice(v: Voice): void {
   v.disposed = true

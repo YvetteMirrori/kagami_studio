@@ -211,7 +211,8 @@ export async function renderFlex(buffer: AudioBuffer, points: MapPoint[]): Promi
   const channels = buffer.numberOfChannels
   const duration = points[points.length - 1].dst
   const ctx = new OfflineAudioContext(channels, Math.max(1, Math.ceil(duration * sampleRate)), sampleRate)
-  const node = await SignalsmithStretch(ctx, { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [channels] })
+  // numberOfInputs 是 1：为 0 时节点处于"停"会抛异常（见 engine.ts 的 loadVoice）
+  const node = await SignalsmithStretch(ctx, { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [channels] })
   node.connect(ctx.destination)
   await node.addBuffers(Array.from({ length: channels }, (_, c) => buffer.getChannelData(c)))
 
