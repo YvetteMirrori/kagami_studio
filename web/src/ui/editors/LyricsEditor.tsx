@@ -173,6 +173,7 @@ export default function LyricsEditor() {
               playing={l.id === currentId}
               selected={selected.has(l.id)}
               onPick={(e) => !(e.target as HTMLElement).closest('button') && clickRow(e, i)}
+              onStamp={() => select([l.id], l.id)}
             />
           ))}
         </div>
@@ -188,6 +189,7 @@ function LyricRow({
   playing,
   selected,
   onPick,
+  onStamp,
 }: {
   s: Session
   index: number
@@ -195,6 +197,8 @@ function LyricRow({
   playing: boolean
   selected: boolean
   onPick: (e: React.MouseEvent) => void
+  /** 设到播放头之后：选中这句（接着可以微调提前 / 推后） */
+  onStamp: () => void
 }) {
   return (
     <div
@@ -219,7 +223,13 @@ function LyricRow({
         aria-label={`第 ${index + 1} 句`}
         onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
       />
-      <button title="把这句的开始设成播放头的位置" onClick={() => setLyric(s, l.id, { start: engine.heardSeconds })}>
+      <button
+        title="把这句的开始设成播放头的位置（并选中这句）"
+        onClick={() => {
+          setLyric(s, l.id, { start: engine.heardSeconds })
+          onStamp()
+        }}
+      >
         设到播放头
       </button>
       <button title="在后面插一句" onClick={() => insertLyric(s, index)}>
