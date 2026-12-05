@@ -1,6 +1,6 @@
 import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { averageBpm } from '../audio/tempo'
-import { analyzeTempo, applyDetectedTempo, scaleTempo, separate } from '../daw/ops'
+import { analyzePitch, analyzeTempo, applyDetectedTempo, pitchSource, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
 
 /** 跑一个耗时操作：出错显示在状态栏；分析完打开对应的编辑器 */
@@ -43,6 +43,17 @@ export async function runSeparation(s: Session, groupId: string, model: Separati
   if (controller.signal.aborted) s.setStatus({ text: '已取消分轨' })
 }
 
+/** 等最新的工程里有这首歌的人声分轨（和它的音频），最多等 3 秒；等不到就用当时的 */
+async function untilVocals(s: Session, groupId: string): Promise<Session> {
+  for (let waited = 0; ; waited += 50) {
+    const cur = s.latest()
+    const g = cur.doc.groups[groupId]
+    const src = g ? pitchSource(cur, g) : null
+    if ((src?.stem === 'vocals' && cur.buffers.has(src.id)) || waited >= 3000) return cur
+    await new Promise((r) => setTimeout(r, 50))
+  }
+}
+
 /** 一键扒歌用的分轨模型：六轨（人声、鼓、贝斯、吉他、钢琴、其他） */
 const ONE_CLICK_MODEL: SeparationModel = 'htdemucs_6s'
 
@@ -50,8 +61,8 @@ const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
 const messageOf = (e: unknown) => (e as Error)?.message || '未知错误'
 
 /**
- * 一键扒歌：识别速度 → 应用为项目速度（网格跟着歌走）→ 六轨分轨。
- * 先做速度（几秒就好，网格和节拍器马上能用），再分轨（最慢）。某一步失败不影响后面，最后汇总。
+ * 一键扒歌：识别速度 → 应用为项目速度（网格跟着歌走）→ 六轨分轨 → 用人声分轨识别人声音高线。
+ * 先做速度（几秒就好，网格和节拍器马上能用），再分轨（最慢），音高线要等分出人声才准。某一步失败不影响后面，最后汇总。
  */
 export async function runOneClick(s: Session, groupId: string): Promise<void> {
   const group = s.doc.groups[groupId]
@@ -67,7 +78,7 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   try {
     const pending = analyzeTempo(s, group, controller.signal)
     // analyzeTempo 自己会写状态栏，这里换成带步骤和"取消"的
-    s.setStatus({ text: '一键扒歌 1/2：识别速度…', busy: true, cancel })
+    s.setStatus({ text: '一键扒歌 1/3：识别速度…', busy: true, cancel })
     const analysis = await pending
     if (controller.signal.aborted) return cancelled()
     const cur = s.latest()
@@ -85,10 +96,10 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   const label = modelLabel(ONE_CLICK_MODEL)
   let stemsOk = false
   try {
-    s.setStatus({ text: `一键扒歌 2/2：分轨（${label}）准备中…`, busy: true, cancel })
+    s.setStatus({ text: `一键扒歌 2/3：分轨（${label}）准备中…`, busy: true, cancel })
     await separate(s.latest(), group, ONE_CLICK_MODEL, controller.signal, (phase, value) =>
       s.setStatus({
-        text: `一键扒歌 2/2：分轨（${label}）${PHASES[phase] ?? phase}`,
+        text: `一键扒歌 2/3：分轨（${label}）${PHASES[phase] ?? phase}`,
         busy: true,
         progress: phase === 'running' ? value : undefined,
         cancel,
@@ -100,11 +111,31 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
     failed.push(`分轨：${messageOf(e)}`)
   }
 
+  // —— 3. 人声音高线（要用人声分轨；分轨没成功就不做，用混音识别伴奏干扰太大）——
+  let pitchOk = false
+  if (stemsOk) {
+    try {
+      // 分轨刚加进工程，最新的工程里不一定马上就有：等人声分轨和它的音频都到了再识别（不然会用原始音频）
+      const cur = await untilVocals(s, groupId)
+      const g = cur.doc.groups[groupId]
+      if (!g) throw new Error('找不到这首歌')
+      const pending = analyzePitch(cur, g, controller.signal)
+      // analyzePitch 自己会写状态栏，这里换成带步骤和"取消"的
+      s.setStatus({ text: '一键扒歌 3/3：识别人声音高线…', busy: true, cancel })
+      await pending
+      pitchOk = true
+    } catch (e) {
+      if (isAbort(e) || controller.signal.aborted) return cancelled()
+      failed.push(`人声音高线：${messageOf(e)}`)
+    }
+  }
+
   // —— 汇总 ——
   const doc = s.latest().doc
   const done = [
     tempoOk && `${bpm !== null ? `速度约 ${bpm.toFixed(0)} BPM、` : ''}拍号 ${doc.meters[0].beatsPerBar}/${doc.beatUnit}`,
     stemsOk && '已分成六轨（主轨已静音）',
+    pitchOk && '人声音高线已识别（下方「音高线」页）',
   ].filter(Boolean)
   const text = [
     done.length ? `一键扒歌完成：${done.join('；')}。` : '一键扒歌没有成功。',

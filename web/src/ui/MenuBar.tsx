@@ -79,7 +79,7 @@ export default function MenuBar() {
     ],
     分析: [
       {
-        label: '一键扒歌（速度 + 六轨分轨）',
+        label: '一键扒歌（速度 + 六轨分轨 + 音高线）',
         disabled: !group || !!s.status?.busy,
         action: () => group && void runOneClick(s, group.id),
       },

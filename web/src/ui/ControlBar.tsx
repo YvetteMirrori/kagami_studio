@@ -153,7 +153,7 @@ export default function ControlBar() {
           className="primary one-click"
           disabled={!group || !!s.status?.busy}
           onClick={() => group && void runOneClick(s, group.id)}
-          title="一键扒歌：识别速度并设为项目速度（网格和节拍器跟着歌走），再分成六轨（人声、鼓、贝斯、吉他、钢琴、其他）"
+          title="一键扒歌：识别速度并设为项目速度（网格和节拍器跟着歌走），再分成六轨（人声、鼓、贝斯、吉他、钢琴、其他），最后用人声分轨识别人声音高线"
         >
           一键扒歌
         </button>
