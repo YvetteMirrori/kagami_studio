@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="220" viewBox="0 0 1000 220">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F3E6E3"/>
+      <stop offset="0.5" stop-color="#F2ECDF"/>
+      <stop offset="1" stop-color="#E6ECF1"/>
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" width="1000" height="220" rx="20" fill="url(#g)"/>
+  <circle cx="90" cy="40" r="90" fill="#C49A92" opacity="0.14"/>
+  <circle cx="920" cy="200" r="110" fill="#8FA3B5" opacity="0.14"/>
+  <circle cx="770" cy="30" r="40" fill="#93A891" opacity="0.14"/>
+  <text x="500" y="96" text-anchor="middle" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="58" font-weight="800" letter-spacing="2" fill="#4A4340">kagami_studio</text>
+  <text x="500" y="140" text-anchor="middle" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="22" letter-spacing="4" fill="#7A6D66">给主唱 / 唱见的扒歌工作台</text>
+  <circle cx="425" cy="182" r="8" fill="#8FA3B5"/>
+  <circle cx="455" cy="182" r="8" fill="#C49A92"/>
+  <circle cx="485" cy="182" r="8" fill="#93A891"/>
+  <circle cx="515" cy="182" r="8" fill="#C2AD86"/>
+  <circle cx="545" cy="182" r="8" fill="#A397B5"/>
+  <circle cx="575" cy="182" r="8" fill="#ADA096"/>
+</svg>

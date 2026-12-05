@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="112" viewBox="0 0 1000 112">
+  <rect x="0" y="0" width="1000" height="112" rx="16" fill="#E6ECF1"/>
+  <rect x="0" y="0" width="10" height="112" rx="5" fill="#8FA3B5"/>
+  <circle cx="930" cy="56" r="64" fill="#8FA3B5" opacity="0.13"/>
+  <circle cx="850" cy="104" r="34" fill="#8FA3B5" opacity="0.10"/>
+  <text x="40" y="70" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="44" font-weight="700" fill="#8FA3B5">01</text>
+  <text x="112" y="52" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="30" font-weight="700" fill="#3E5062">界面</text>
+  <text x="114" y="82" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="15" fill="#6F8293">按 DAW 的布局，一屏放下所有东西</text>
+  <text x="964" y="61" text-anchor="end" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="14" font-weight="600" letter-spacing="3" fill="#8FA3B5">INTERFACE</text>
+</svg>

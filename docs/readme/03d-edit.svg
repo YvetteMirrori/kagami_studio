@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="56" viewBox="0 0 1000 56">
+  <rect x="0" y="0" width="1000" height="56" rx="12" fill="#E5ECE3"/>
+  <circle cx="30" cy="28" r="7" fill="#93A891"/>
+  <text x="50" y="36" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="21" font-weight="700" fill="#42563E">编辑 · 混音 · 导出</text>
+  <text x="972" y="35" text-anchor="end" font-family="'PingFang SC','Microsoft YaHei','Noto Sans SC','Noto Sans CJK SC','Source Han Sans SC',sans-serif" font-size="14" fill="#6E8269">剪辑 · 调音台 · 节拍器 · 工程文件</text>
+</svg>
