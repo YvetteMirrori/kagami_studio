@@ -3,7 +3,7 @@
 export interface PitchNote {
   start: number
   end: number
-  /** 原调的 MIDI 音高（显示时再加移调） */
+  /** MIDI 音高（输入是什么音高就是什么：人声线已经加了移调） */
   midi: number
 }
 
@@ -41,18 +41,21 @@ export function notesOf(times: number[], cents: number[], hop: number): PitchNot
   return out
 }
 
-/** 显示的音高范围（MIDI，含两头）：唱到的音（去掉最极端的 1%）上下各留两个半音，至少一个半八度多 */
-export function pitchRange(cents: number[], shift: number): { lo: number; hi: number } {
+/**
+ * 显示的音高范围（MIDI，含两头）：唱到的音（去掉最极端的 1%）上下各留两个半音，至少一个半八度多。
+ * 一个音都没有时用默认范围，按移调（音分）挪
+ */
+export function pitchRange(cents: number[], emptyShift = 0): { lo: number; hi: number } {
   const voiced = cents.filter((c) => c > 0).sort((a, b) => a - b)
   let lo = 52
   let hi = 72
   if (voiced.length) {
     const p = (q: number) => voiced[Math.min(voiced.length - 1, Math.floor(q * voiced.length))]
-    lo = Math.floor((p(0.01) + shift) / 100) - 2
-    hi = Math.ceil((p(0.99) + shift) / 100) + 2
+    lo = Math.floor(p(0.01) / 100) - 2
+    hi = Math.ceil(p(0.99) / 100) + 2
   } else {
-    lo += Math.round(shift / 100)
-    hi += Math.round(shift / 100)
+    lo += Math.round(emptyShift / 100)
+    hi += Math.round(emptyShift / 100)
   }
   const min = 15
   if (hi - lo < min) {

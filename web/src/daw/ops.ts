@@ -4,7 +4,7 @@
  */
 import * as Tone from 'tone'
 import { analyzeOnBackend } from '../audio/api'
-import { decodeAudioFile } from '../audio/clip'
+import { decodeAudioFile, encodeWav } from '../audio/clip'
 import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
 import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
@@ -13,7 +13,7 @@ import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoMod
 import { barAtBeat, barStart, beatOf, timeOf } from './grid'
 import { clearRange, copyRange, paste, placement, rippleDelete, splitRegion, type Ctx } from './regions'
 import { beatAtPos, finalOf, followAnchors, groupPoints, homeRegion, localOf, localPos } from './follow'
-import { idMaker, STEM_COLORS, TRACK_COLORS } from './store'
+import { idMaker, RECORDING_COLOR, STEM_COLORS, TRACK_COLORS } from './store'
 import { addNode, averageSpan, clearNodes, indexOfBeat, moveNode, nearestIndex, rampSpan, remapNodes, removeNode, scaleNodes, type TrackTempo } from './tempoNodes'
 import type { Session } from './sessionContext'
 import type { ChordSegment, Doc, Group, KeyInfo, MeterChange, Region, Track } from './types'
@@ -521,6 +521,91 @@ export async function analyzePitch(start: Session, g: Group, signal?: AbortSigna
   s.dispatch({ type: 'patch', patch: { pitch: { sourceId: src.id, hop: result.hop, cents: result.cents } } })
   const voiced = result.cents.filter((c) => c > 0).length
   say(s, `音高线识别完成（用${which.replace(/（.*/, '')}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`)
+}
+
+/* ============================== 录音 ============================== */
+
+export const RECORDING_TRACK_NAME = '录音'
+
+/** 这一组是不是自己录的音（「录音」轨的组） */
+export const isRecordingGroup = (doc: Doc, groupId: string) =>
+  Object.keys(doc.recordings).some((id) => doc.sources[id]?.groupId === groupId)
+
+/** 「录音」轨：放自己录的音，在人声轨下面 */
+export function recordingTrack(doc: Doc): Track | null {
+  return doc.tracks.find((t) => t.sourceId in doc.recordings) ?? null
+}
+
+/** 音高线、识别之类按"歌"来的功能用哪一组：当前组，但选着「录音」轨时用歌那一组 */
+export function songGroup(s: Session): Group | null {
+  const g = currentGroup(s)
+  if (g && !isRecordingGroup(s.doc, g.id)) return g
+  return Object.values(s.doc.groups).find((x) => !isRecordingGroup(s.doc, x.id)) ?? null
+}
+
+/**
+ * 把一条录音并进编排区：放进「录音」轨（没有就在人声轨下面新建一条），
+ * 和轨上已有的录音重叠的部分被新录的盖掉。录音的音高一起存进工程（音高线里显示）
+ */
+export function addRecording(s: Session, take: { buffer: AudioBuffer; start: number; hop: number; cents: number[] }): void {
+  const doc = s.doc
+  const ids = idMaker(doc)
+  const sourceId = ids.next()
+  const existing = recordingTrack(doc)
+  const groupId = existing ? doc.sources[existing.sourceId].groupId : ids.next()
+  const name = `录音 ${Object.keys(doc.recordings).length + 1}`
+  const duration = take.buffer.duration
+  const b0 = beatOf(doc, take.start)
+  const region: Region = { id: ids.next(), sourceId, start: b0, srcStart: 0, srcEnd: duration }
+  let tracks: Track[]
+  let trackId: string
+  if (existing) {
+    trackId = existing.id
+    const cleared = clearRange(s.ctx, { start: b0, end: beatOf(doc, take.start + duration), trackIds: [trackId] }, ids.next)
+    tracks = cleared.map((t) => (t.id === trackId ? { ...t, regions: [...t.regions, region].sort((a, b) => a.start - b.start) } : t))
+  } else {
+    trackId = ids.next()
+    const track: Track = {
+      id: trackId,
+      name: RECORDING_TRACK_NAME,
+      color: RECORDING_COLOR,
+      sourceId,
+      regions: [region],
+      volume: 0,
+      pan: 0,
+      mute: false,
+      solo: false,
+    }
+    const g = songGroup(s)
+    const isVocals = (t: Track, any: boolean) => {
+      const src = doc.sources[t.sourceId]
+      return src?.stem === 'vocals' && (any || src.groupId === g?.id)
+    }
+    let at = doc.tracks.findIndex((t) => isVocals(t, false))
+    if (at < 0) at = doc.tracks.findIndex((t) => isVocals(t, true))
+    if (at < 0 && g) at = doc.tracks.findIndex((t) => t.sourceId === g.fileSourceId)
+    at = at < 0 ? doc.tracks.length : at + 1
+    tracks = [...doc.tracks.slice(0, at), track, ...doc.tracks.slice(at)]
+  }
+  s.addBuffers([[sourceId, take.buffer]])
+  const wav = encodeWav([take.buffer.getChannelData(0)], take.buffer.sampleRate)
+  s.addFile(sourceId, new File([wav], `${name}.wav`, { type: 'audio/wav' }))
+  s.dispatch({
+    type: 'patch',
+    patch: {
+      sources: { ...doc.sources, [sourceId]: { id: sourceId, name, groupId, stem: null, duration } },
+      groups: existing
+        ? doc.groups
+        : {
+            ...doc.groups,
+            [groupId]: { id: groupId, name: RECORDING_TRACK_NAME, fileSourceId: sourceId, flexOn: false, flex: null, follow: null, analysis: null },
+          },
+      tracks,
+      recordings: { ...doc.recordings, [sourceId]: { hop: take.hop, cents: take.cents } },
+      ...ids.patch(),
+    },
+  })
+  say(s, `已把${name}（${duration.toFixed(1)} 秒）放进「${RECORDING_TRACK_NAME}」轨`)
 }
 
 /* ============================== 片段编辑 ============================== */
