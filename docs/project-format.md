@@ -48,6 +48,7 @@
 | `chords` | 和弦：`{ start, end, label, root, quality, bass }`，start / end 是时间线上的秒；root、bass 是音级 0–11（C=0），label 是 `N` 表示无和弦 |
 | `key` | 调：`{ root, mode: "major" \| "minor", name }` |
 | `transpose` | 移调（半音，-12 ~ 12，可选，旧工程没有就是 0）：播放和导出的音高都变，节拍器不变。`chords`、`key` 存的是原调 |
+| `pitch` | 人声音高线（可选，没有是 `null`）：`{ sourceId, hop, cents }`，从 sourceId 那份音频（主唱 / 人声分轨）识别，每 hop 秒一个值，MIDI 音分（6000 = C4），0 表示不是人声；时间是那份音频自己的秒 |
 | `lyrics` | 歌词（可选，旧工程没有就是空的）：`[{ id, start, text }]`，按歌里的顺序；start 是时间线上的秒，`null` 表示还没对时间；text 为空表示上一句到这里结束 |
 | `click` | 节拍器通道 `{ volume, mute }` |
 | `master` | 主通道 `{ volume }` |

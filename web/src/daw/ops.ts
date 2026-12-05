@@ -501,6 +501,28 @@ export async function analyzeChords(s: Session, g: Group): Promise<void> {
   say(s, `和弦识别完成：${chords.filter((c) => c.label !== 'N').length} 个和弦，调性 ${result.key.name}（用时 ${result.elapsed.toFixed(1)} 秒）`)
 }
 
+/* ============================== 人声音高线 ============================== */
+
+/** 识别音高用哪一份音频：人声分轨 > 原始音频（伴奏会干扰） */
+export function pitchSource(s: Pick<Session, 'doc'>, g: Group) {
+  const own = Object.values(s.doc.sources).filter((x) => x.groupId === g.id)
+  return own.find((x) => x.stem === 'vocals') ?? s.doc.sources[g.fileSourceId] ?? null
+}
+
+/** 识别人声音高线（torchcrepe，后端）。CREPE 用 16 kHz，直接按这个采样率上传 */
+export async function analyzePitch(start: Session, g: Group, signal?: AbortSignal): Promise<void> {
+  const src = pitchSource(start, g)
+  const buffer = src && start.buffers.get(src.id)
+  if (!src || !buffer) throw new Error('找不到这一组的音频')
+  const which = src.stem === 'vocals' ? '人声分轨' : '原始音频（没分轨，伴奏会干扰，先分轨会准很多）'
+  say(start, `正在识别人声音高（用${which}）…`, { busy: true })
+  const result = await analyzeOnBackend<{ hop: number; cents: number[]; elapsed: number; model: string }>('/api/analyze/pitch', buffer, signal, 16000)
+  const s = start.latest()
+  s.dispatch({ type: 'patch', patch: { pitch: { sourceId: src.id, hop: result.hop, cents: result.cents } } })
+  const voiced = result.cents.filter((c) => c > 0).length
+  say(s, `音高线识别完成（用${which.replace(/（.*/, '')}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`)
+}
+
 /* ============================== 片段编辑 ============================== */
 
 function withIds(s: Session, fn: (next: () => string) => Track[]): void {

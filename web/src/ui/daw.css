@@ -1468,3 +1468,50 @@ button.primary:hover:not(:disabled) {
     margin-left: 2px;
   }
 }
+
+/* —— 人声音高线 —— */
+.pitch-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pitch-editor .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 4px;
+}
+.pitch-editor .check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pitch-editor .warn {
+  color: #ffd27a;
+}
+.pitch-readout {
+  margin-left: auto;
+  color: var(--muted);
+  min-width: 190px;
+  text-align: right;
+}
+.pitch-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.pitch-canvas canvas {
+  position: absolute;
+  inset: 0;
+}
+.pitch-empty {
+  position: absolute;
+  left: 60px;
+  right: 20px;
+  top: 40px;
+  color: var(--muted);
+  line-height: 1.7;
+  pointer-events: none;
+}

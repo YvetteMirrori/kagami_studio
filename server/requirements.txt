@@ -10,3 +10,5 @@ beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
 librosa
 # 分轨（人声 / 鼓 / 贝斯 / 其他），MIT：https://github.com/adefossez/demucs
 demucs>=4.1.0
+# 人声音高线（CREPE），MIT：https://github.com/maxrmorrison/torchcrepe
+torchcrepe
