@@ -1,5 +1,6 @@
-import { SEPARATION_MODELS, type SeparationModel } from '../audio/stems'
-import { separate } from '../daw/ops'
+import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
+import { averageBpm } from '../audio/tempo'
+import { analyzeTempo, applyDetectedTempo, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
 
 /** 跑一个耗时操作：出错显示在状态栏；分析完打开对应的编辑器 */
@@ -13,17 +14,26 @@ export async function run(s: Session, fn: () => Promise<unknown>, editor?: Edito
   }
 }
 
+const PHASES: Record<SeparationPhase, string> = {
+  uploading: '上传中',
+  queued: '排队中',
+  loading: '加载模型',
+  running: '分轨中',
+  downloading: '下载分轨',
+}
+
+const modelLabel = (model: SeparationModel) => SEPARATION_MODELS.find((m) => m.id === model)?.label ?? model
+
 export async function runSeparation(s: Session, groupId: string, model: SeparationModel): Promise<void> {
   const group = s.doc.groups[groupId]
   if (!group) return
   const controller = new AbortController()
-  const label = SEPARATION_MODELS.find((m) => m.id === model)?.label ?? model
-  const phases: Record<string, string> = { uploading: '上传中', queued: '排队中', loading: '加载模型', running: '分轨中', downloading: '下载分轨' }
+  const label = modelLabel(model)
   s.setStatus({ text: `分轨（${label}）：准备中…`, busy: true, cancel: () => controller.abort() })
   await run(s, () =>
     separate(s, group, model, controller.signal, (phase, value) =>
       s.setStatus({
-        text: `分轨（${label}）：${phases[phase] ?? phase}`,
+        text: `分轨（${label}）：${PHASES[phase] ?? phase}`,
         busy: true,
         progress: phase === 'running' ? value : undefined,
         cancel: () => controller.abort(),
@@ -31,4 +41,84 @@ export async function runSeparation(s: Session, groupId: string, model: Separati
     ),
   )
   if (controller.signal.aborted) s.setStatus({ text: '已取消分轨' })
+}
+
+/** 一键扒歌用的分轨模型：六轨（人声、鼓、贝斯、吉他、钢琴、其他） */
+const ONE_CLICK_MODEL: SeparationModel = 'htdemucs_6s'
+
+const isAbort = (e: unknown) => (e as Error)?.name === 'AbortError'
+const messageOf = (e: unknown) => (e as Error)?.message || '未知错误'
+
+/**
+ * 一键扒歌：识别速度 → 应用为项目速度（网格跟着歌走）→ 六轨分轨。
+ * 先做速度（几秒就好，网格和节拍器马上能用），再分轨（最慢）。某一步失败不影响后面，最后汇总。
+ */
+export async function runOneClick(s: Session, groupId: string): Promise<void> {
+  const group = s.doc.groups[groupId]
+  if (!group) return
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  const failed: string[] = []
+  const cancelled = () => s.setStatus({ text: '已取消一键扒歌（已经完成的步骤保留，可以撤销）' })
+
+  // —— 1. 识别速度并应用 ——
+  let tempoOk = false
+  let bpm: number | null = null
+  try {
+    const pending = analyzeTempo(s, group, controller.signal)
+    // analyzeTempo 自己会写状态栏，这里换成带步骤和"取消"的
+    s.setStatus({ text: '一键扒歌 1/2：识别速度…', busy: true, cancel })
+    const analysis = await pending
+    if (controller.signal.aborted) return cancelled()
+    const cur = s.latest()
+    const g = cur.doc.groups[groupId]
+    // 刚 dispatch 的识别结果不一定已经进了最新的工程，直接带上
+    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, 1)
+    if (tempoOk) bpm = averageBpm(analysis.beats, 1)
+    else failed.push('应用速度（拍点太少）')
+  } catch (e) {
+    if (isAbort(e)) return cancelled()
+    failed.push(`识别速度：${messageOf(e)}`)
+  }
+
+  // —— 2. 六轨分轨 ——
+  const label = modelLabel(ONE_CLICK_MODEL)
+  let stemsOk = false
+  try {
+    s.setStatus({ text: `一键扒歌 2/2：分轨（${label}）准备中…`, busy: true, cancel })
+    await separate(s.latest(), group, ONE_CLICK_MODEL, controller.signal, (phase, value) =>
+      s.setStatus({
+        text: `一键扒歌 2/2：分轨（${label}）${PHASES[phase] ?? phase}`,
+        busy: true,
+        progress: phase === 'running' ? value : undefined,
+        cancel,
+      }),
+    )
+    stemsOk = true
+  } catch (e) {
+    if (isAbort(e) || controller.signal.aborted) return cancelled()
+    failed.push(`分轨：${messageOf(e)}`)
+  }
+
+  // —— 汇总 ——
+  const doc = s.latest().doc
+  const done = [
+    tempoOk && `${bpm !== null ? `速度约 ${bpm.toFixed(0)} BPM、` : ''}拍号 ${doc.meters[0].beatsPerBar}/${doc.beatUnit}`,
+    stemsOk && '已分成六轨（主轨已静音）',
+  ].filter(Boolean)
+  const text = [
+    done.length ? `一键扒歌完成：${done.join('；')}。` : '一键扒歌没有成功。',
+    failed.length ? `没成功：${failed.join('；')}` : tempoOk ? '速度听着快一倍或慢一倍？点右边改。' : '',
+  ].join('')
+  s.setStatus({
+    text,
+    error: failed.length > 0,
+    actions:
+      tempoOk
+        ? [
+            { label: '速度 ÷2', title: '识别成了两倍速：两拍并成一拍（音频不动）', run: () => scaleTempo(s.latest(), 0.5) },
+            { label: '速度 ×2', title: '识别成了一半速度：每拍拆成两拍（音频不动）', run: () => scaleTempo(s.latest(), 2) },
+          ]
+        : undefined,
+  })
 }

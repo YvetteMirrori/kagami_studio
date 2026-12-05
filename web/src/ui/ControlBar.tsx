@@ -2,10 +2,11 @@ import { useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { clampBpm } from '../audio/metronome'
 import { barAtBeat, beatOf, formatPosition, formatTime, tempoAtTime } from '../daw/grid'
-import { averageBpm, setBpm } from '../daw/ops'
+import { averageBpm, currentGroup, setBpm } from '../daw/ops'
 import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
 import { keyName } from './music'
+import { runOneClick } from './tasks'
 import { TOOLS } from './tools'
 
 const SNAPS: { value: Snap; label: string }[] = [
@@ -19,6 +20,7 @@ const SNAPS: { value: Snap; label: string }[] = [
 export default function ControlBar() {
   const s = useSession()
   const { doc, ui, setUi } = s
+  const group = currentGroup(s)
   const playing = usePlaying()
   const t = usePlayhead()
   const beat = beatOf(doc, t)
@@ -127,6 +129,14 @@ export default function ControlBar() {
       </div>
 
       <div className="cb-group">
+        <button
+          className="primary one-click"
+          disabled={!group || !!s.status?.busy}
+          onClick={() => group && void runOneClick(s, group.id)}
+          title="一键扒歌：识别速度并设为项目速度（网格和节拍器跟着歌走），再分成六轨（人声、鼓、贝斯、吉他、钢琴、其他）"
+        >
+          一键扒歌
+        </button>
         <button onClick={tap} title="跟着歌敲几下，测出速度（改成固定速度）">
           敲击测速
         </button>

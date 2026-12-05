@@ -201,7 +201,9 @@ export default function Arrange() {
         ))}
         {doc.tracks.length === 0 && (
           <div className="empty-hint">
-            把音频文件（WAV / MP3 / M4A / FLAC / OGG）或 .kagami 工程拖进窗口，或者用「文件 → 导入音频」
+            把音频文件（WAV / MP3 / M4A / FLAC / OGG）或 .kagami 工程拖进窗口，或者用「文件 → 导入音频」。
+            <br />
+            导入后点上面的「一键扒歌」：自动识别速度、对好网格，再分成六轨。
           </div>
         )}
         <div className="stage">

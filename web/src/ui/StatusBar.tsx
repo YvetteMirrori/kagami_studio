@@ -10,9 +10,9 @@ export default function StatusBar() {
   const [from, setFrom] = useState('1')
   const [to, setTo] = useState('8')
 
-  // 普通提示 8 秒后淡出；出错和进行中的保留
+  // 普通提示 8 秒后淡出；出错、进行中、带按钮的保留
   useEffect(() => {
-    if (!status || status.busy || status.error) return
+    if (!status || status.busy || status.error || status.actions?.length) return
     const timer = setTimeout(() => s.setStatus(null), 8000)
     return () => clearTimeout(timer)
   }, [status, s])
@@ -30,8 +30,13 @@ export default function StatusBar() {
             <span style={{ width: `${Math.round(status.progress * 100)}%` }} />
           </span>
         )}
+        {status?.actions?.map((a) => (
+          <button key={a.label} title={a.title} onClick={a.run}>
+            {a.label}
+          </button>
+        ))}
         {status?.cancel && <button onClick={status.cancel}>取消</button>}
-        {status?.error && <button onClick={() => s.setStatus(null)}>知道了</button>}
+        {(status?.error || !!status?.actions?.length) && <button onClick={() => s.setStatus(null)}>知道了</button>}
       </div>
       <div className="status-right">
         <form

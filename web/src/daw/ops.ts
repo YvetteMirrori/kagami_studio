@@ -85,10 +85,12 @@ function srcToTimeline(s: Session, g: Group, times: number[]): number[] {
 
 /* ============================== 分轨 ============================== */
 
-export async function separate(s: Session, g: Group, model: SeparationModel, signal: AbortSignal, onProgress: (phase: SeparationPhase, value: number) => void) {
-  const buffer = s.buffers.get(g.fileSourceId)
+export async function separate(start: Session, g: Group, model: SeparationModel, signal: AbortSignal, onProgress: (phase: SeparationPhase, value: number) => void) {
+  const buffer = start.buffers.get(g.fileSourceId)
   if (!buffer) throw new Error('找不到这一组的原始音频')
   const stems = await separateStems(buffer, model, onProgress, signal)
+  // 分轨要等很久，这期间工程可能改过（比如一键扒歌先应用了速度，片段位置变了），按最新的工程加分轨
+  const s = start.latest()
   const doc = s.doc
   const ids = idMaker(doc)
   // 旧的分轨（重新分轨时）先去掉
@@ -138,17 +140,18 @@ export async function analyzeTempo(s: Session, g: Group, signal?: AbortSignal): 
 }
 
 /** 把识别出的拍点应用为项目速度（速度轨道，网格跟着歌走，音频不动）；factor 修正 ×2 / ÷2；拍号按识别结果 */
-export function applyDetectedTempo(s: Session, g: Group, factor: number, setMeter = true): void {
-  if (!g.analysis) return
+export function applyDetectedTempo(s: Session, g: Group, factor: number, setMeter = true): boolean {
+  if (!g.analysis) return false
   const a = g.analysis
   const mapped: BeatAnalysis = { ...a, beats: srcToTimeline(s, g, a.beats), downbeats: srcToTimeline(s, g, a.downbeats) }
   const built = buildTrack(mapped, factor, g.name)
   if (!built) {
     say(s, '拍点太少，没法生成速度轨道', { error: true })
-    return
+    return false
   }
   setTempo(s, built.model, { rebase: true, meters: setMeter && built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : undefined })
   say(s, `项目速度已跟随「${g.name}」${built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''}。打开这条轨的 Flex 后，改速度音频会跟着变`)
+  return true
 }
 
 /**

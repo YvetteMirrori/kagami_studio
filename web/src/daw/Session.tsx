@@ -1,7 +1,7 @@
 /**
  * 会话：工程状态（可撤销）+ 音频数据 + Flex 渲染 + 编辑界面状态，并把它们同步给播放引擎。
  */
-import { useCallback, useEffect, useMemo, useReducer, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { engine, type PlayTrack } from '../audio/engine'
 import { faderToDb } from '../audio/mixer'
 import { timeOf } from './grid'
@@ -108,7 +108,14 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     engine.setCycle(ui.cycleOn && ui.cycle ? { start: timeOf(doc, ui.cycle.start), end: timeOf(doc, ui.cycle.end) } : null)
   }, [ui.cycleOn, ui.cycle, doc])
 
+  const latestRef = useRef<Session | null>(null)
+  const latest = useCallback(() => {
+    if (!latestRef.current) throw new Error('会话还没准备好')
+    return latestRef.current
+  }, [])
+
   const value: Session = {
+    latest,
     history,
     doc,
     dispatch,
@@ -125,5 +132,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     status,
     setStatus,
   }
+  useLayoutEffect(() => {
+    latestRef.current = value
+  })
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
 }
