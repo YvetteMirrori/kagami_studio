@@ -1,16 +1,17 @@
 /** 离线混音（导出）：按每条轨的音量、声像、静音 / 独奏和主音量，把片段混成立体声 */
 import { encodeWav } from '../audio/clip'
-import { renderFlex } from '../audio/flex'
+import { identityPoints, renderFlex } from '../audio/flex'
 import { faderToDb } from '../audio/mixer'
 import { placement } from './regions'
 import type { Session } from './sessionContext'
 
-/** 导出时才把 Flex 渲染出来（播放用的是实时变速） */
+/** 导出时才把 Flex 和移调渲染出来（播放用的是实时变速） */
 async function flexed(s: Session, sourceId: string): Promise<AudioBuffer | undefined> {
   const buffer = s.buffers.get(sourceId)
   const pts = s.pointsOf(s.doc.sources[sourceId]?.groupId ?? '')
-  if (!buffer || !pts) return buffer
-  return renderFlex(buffer, pts)
+  const semitones = s.doc.transpose
+  if (!buffer || (!pts && !semitones)) return buffer
+  return renderFlex(buffer, pts ?? identityPoints(buffer.duration), semitones)
 }
 
 export async function bounce(s: Session, from: number, to: number, onlyTrack?: string): Promise<Blob> {

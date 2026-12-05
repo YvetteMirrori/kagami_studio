@@ -21,6 +21,9 @@ export function keyName(key: KeyInfo, transpose = 0): string {
   return `${noteName(root, usesFlats(k))} ${key.mode === 'major' ? '大调' : '小调'}`
 }
 
+/** 移调的说明文字，比如 "升 2 个半音" */
+export const transposeText = (v: number) => (v === 0 ? '原调' : `${v > 0 ? '升' : '降'} ${Math.abs(v)} 个半音`)
+
 /** 和弦名：按调拼写，可以移调 */
 export function chordName(c: ChordSegment, key: KeyInfo | null, transpose = 0): string {
   if (c.root === null) return c.label === 'N' ? '—' : c.label
@@ -59,4 +62,13 @@ export function parseChord(text: string): Pick<ChordSegment, 'label' | 'root' | 
   const root = pc(m[1], m[2])
   const bass = m[4] ? pc(m[4], m[5]) : null
   return { label: t, root, quality: m[3], bass }
+}
+
+/** 和弦移调 n 个半音（根音、低音都移；label 用升号重新拼） */
+export function transposeChord<C extends Pick<ChordSegment, 'label' | 'root' | 'quality' | 'bass'>>(c: C, n: number): C {
+  if (c.root === null || !n) return c
+  const root = (c.root + n + 120) % 12
+  const bass = c.bass === null ? null : (c.bass + n + 120) % 12
+  const label = noteName(root, false) + (c.quality ?? '') + (bass === null ? '' : `/${noteName(bass, false)}`)
+  return { ...c, root, bass, label }
 }

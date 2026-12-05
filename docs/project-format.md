@@ -47,6 +47,7 @@
 | `tracks[].regions` | 片段：`{ id, sourceId, start, srcStart, srcEnd }`。start 是时间线上的拍；srcStart / srcEnd 是用到的原始音频范围（秒，原始时间） |
 | `chords` | 和弦：`{ start, end, label, root, quality, bass }`，start / end 是时间线上的秒；root、bass 是音级 0–11（C=0），label 是 `N` 表示无和弦 |
 | `key` | 调：`{ root, mode: "major" \| "minor", name }` |
+| `transpose` | 移调（半音，-12 ~ 12，可选，旧工程没有就是 0）：播放和导出的音高都变，节拍器不变。`chords`、`key` 存的是原调 |
 | `lyrics` | 歌词（可选，旧工程没有就是空的）：`[{ id, start, text }]`，按歌里的顺序；start 是时间线上的秒，`null` 表示还没对时间；text 为空表示上一句到这里结束 |
 | `click` | 节拍器通道 `{ volume, mute }` |
 | `master` | 主通道 `{ volume }` |
