@@ -290,3 +290,13 @@ kagami_studio/
 | 播放引擎 | [Tone.js](https://tonejs.github.io/) | MIT | 浏览器 |
 | 波形 | [wavesurfer.js](https://wavesurfer.xyz/) | BSD-3-Clause | 浏览器 |
 | 3D 小角色 | [clawd-mochi](https://github.com/yousifamanuel/clawd-mochi)（Clawd 原版模型） | MIT | 浏览器 |
+
+<br>
+
+<table><tr><td>
+
+💌 **特别感谢 Claude**
+
+这个网站是和 Anthropic 的 [Claude](https://claude.com/claude-code)（Claude Code）一起 vibe coding 做出来的：我提需求，Claude 写代码、改代码。从节拍器、分轨、Flex，到音高线和跟唱录音，每一步都是一起磨出来的。辛苦你啦，Claude，谢谢你，爱你 ♡
+
+</td></tr></table>
