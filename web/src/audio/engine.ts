@@ -120,6 +120,8 @@ class ProjectEngine {
   private startedAt = 0
   private startedFrom = 0
   private cycle: { start: number; end: number } | null = null
+  /** 移调（半音）：只作用在实时变速节点上（移调时所有片段都走实时变速，见 Session 的 playTracks） */
+  private semitones = 0
   private pump = () => this.pumpVoices()
 
   get playing(): boolean {
@@ -212,6 +214,23 @@ class ProjectEngine {
   setMasterVolume(db: number): void {
     this.ensureMaster()
     this.master!.volume.value = db
+  }
+
+  /** 移调（半音，节拍器不变）。正在播放就从现在的位置用新的音高接着播 */
+  setTranspose(semitones: number): void {
+    if (semitones === this.semitones) return
+    this.semitones = semitones
+    if (!this.isPlaying) {
+      this.forEachVoice((v) => void v.node?.schedule(silence(v, semitones)))
+      return
+    }
+    const when = Tone.now() + STRETCH_LEAD
+    const from = Tone.getTransport().getSecondsAtTime(when)
+    this.forEachVoice((v) => this.syncVoice(v, from, when))
+  }
+
+  get transpose(): number {
+    return this.semitones
   }
 
   /** 循环播放的范围（秒）；null 关掉循环 */
@@ -335,7 +354,7 @@ class ProjectEngine {
         return out
       }),
     )
-    void node.schedule(silence(v))
+    void node.schedule(silence(v, this.semitones))
     if (v.disposed) {
       void node.dropBuffers()
       node.disconnect()
@@ -356,7 +375,7 @@ class ProjectEngine {
   private syncVoice(v: Voice, from: number, when: number): void {
     if (!v.node) return
     const e = stateAt(v.events, from)
-    void v.node.schedule(e ? sound(when, e.input, e.rate, rawNow()) : { ...silence(v), output: when, outputTime: rawNow() })
+    void v.node.schedule(e ? sound(when, e.input, e.rate, rawNow(), this.semitones) : { ...silence(v, this.semitones), output: when, outputTime: rawNow() })
     v.pendingAt = when
     v.cursor = v.events.findIndex((x) => x.t > from + 1e-6)
     if (v.cursor < 0) v.cursor = v.events.length
@@ -380,7 +399,7 @@ class ProjectEngine {
         if (e.t >= end) return
         const when = now + (e.t - pos)
         if (when - now > STRETCH_LOOKAHEAD) return
-        void v.node.schedule(e.active ? sound(when, e.input, e.rate, now) : { ...silence(v), output: when, outputTime: now })
+        void v.node.schedule(e.active ? sound(when, e.input, e.rate, now, this.semitones) : { ...silence(v, this.semitones), output: when, outputTime: now })
         v.pendingAt = when
         v.cursor++
       }
@@ -448,7 +467,7 @@ class ProjectEngine {
     Tone.getTransport().pause()
     Tone.getContext().off('tick', this.pump)
     this.forEachVoice((v) => {
-      void v.node?.schedule(silence(v))
+      void v.node?.schedule(silence(v, this.semitones))
       v.pendingAt = 0
     })
     this.clearSchedule()
@@ -637,9 +656,18 @@ function nativeInput(n: unknown): AudioNode {
  * 从音频时钟 output 起播原始音频的 input 秒起、rate 倍速（关掉循环）。
  * outputTime 是"现在"：Signalsmith 会删掉它之后排好的变化，保留它之前已经开始的那个
  */
-const sound = (output: number, input: number, rate: number, outputTime: number) => ({ output, outputTime, active: true, input: input + PRE_PAD, rate, loopStart: 0, loopEnd: 0 })
-/** "停"：在补的静音里循环 */
-const silence = (v: Voice) => ({ active: true, input: v.silentAt, rate: 1, loopStart: v.silentAt - 0.1, loopEnd: v.silentAt + 0.6 })
+const sound = (output: number, input: number, rate: number, outputTime: number, semitones: number) => ({
+  output,
+  outputTime,
+  active: true,
+  input: input + PRE_PAD,
+  rate,
+  semitones,
+  loopStart: 0,
+  loopEnd: 0,
+})
+/** "停"：在补的静音里循环（音高也带上，接着播时不会先用旧的音高响一下） */
+const silence = (v: Voice, semitones: number) => ({ active: true, input: v.silentAt, rate: 1, semitones, loopStart: v.silentAt - 0.1, loopEnd: v.silentAt + 0.6 })
 
 const rawNow = () => Tone.getContext().rawContext.currentTime
 

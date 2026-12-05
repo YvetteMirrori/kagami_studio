@@ -29,6 +29,7 @@ export function emptyDoc(): Doc {
     tracks: [],
     chords: [],
     key: null,
+    transpose: 0,
     lyrics: [],
     click: { volume: -6, mute: false },
     master: { volume: 0 },

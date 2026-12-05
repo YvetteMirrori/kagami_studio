@@ -42,7 +42,7 @@ import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
 import { alpha, useCanvas, useSize } from './canvas'
 import ContextMenu, { type MenuItem } from './ContextMenu'
-import { chordName, parseChord } from './music'
+import { chordName, parseChord, transposeChord } from './music'
 import TrackHeader from './TrackHeader'
 
 export const HEAD_W = 210
@@ -364,7 +364,7 @@ function ChordLane({ view }: { view: View }) {
           g.rect(x0, 0, x1 - x0 - 2, h)
           g.clip()
           g.fillStyle = '#e8e2ff'
-          g.fillText(chordName(c, doc.key), Math.max(x0, 0) + 6, h / 2)
+          g.fillText(chordName(c, doc.key, doc.transpose), Math.max(x0, 0) + 6, h / 2)
           g.restore()
         }
       })
@@ -374,7 +374,7 @@ function ChordLane({ view }: { view: View }) {
         g.fillText('分析 → 识别和弦', 8, h / 2)
       }
     },
-    [view, doc.chords, doc.key, doc.tempo, doc.meters],
+    [view, doc.chords, doc.key, doc.transpose, doc.tempo, doc.meters],
   )
   const hit = (e: React.MouseEvent) => {
     const t = view.t(e.clientX - e.currentTarget.getBoundingClientRect().left)
@@ -388,7 +388,9 @@ function ChordLane({ view }: { view: View }) {
       s.setStatus({ text: `看不懂「${edit.text}」，和弦写成 C、F#m7、Bb/D，或 N 表示无和弦`, error: true })
       return
     }
-    s.dispatch({ type: 'patch', patch: { chords: doc.chords.map((c, i) => (i === edit.index ? { ...c, ...parsed } : c)) } })
+    // 输入的是移调后听到的和弦，存成原调的
+    const chord = transposeChord(parsed, -doc.transpose)
+    s.dispatch({ type: 'patch', patch: { chords: doc.chords.map((c, i) => (i === edit.index ? { ...c, ...chord } : c)) } })
   }
   return (
     <div
@@ -402,7 +404,7 @@ function ChordLane({ view }: { view: View }) {
         const i = hit(e)
         if (i < 0) return
         const c = doc.chords[i]
-        setEdit({ index: i, x: Math.max(0, view.x(c.start)), text: c.label === 'N' ? 'N' : chordName(c, doc.key) })
+        setEdit({ index: i, x: Math.max(0, view.x(c.start)), text: c.label === 'N' ? 'N' : chordName(c, doc.key, doc.transpose) })
       }}
     >
       <canvas ref={ref} />

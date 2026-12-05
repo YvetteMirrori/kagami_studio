@@ -103,6 +103,8 @@ export interface Doc {
   tracks: Track[]
   chords: ChordSegment[]
   key: KeyInfo | null
+  /** 移调（半音，-12 ~ 12）：播放和导出的音高都变，节拍器不变；和弦、调按移调后显示 */
+  transpose: number
   /** 歌词（按歌里的顺序；手动导入、手动对时间） */
   lyrics: LyricLine[]
   /** 节拍器轨的推子 */

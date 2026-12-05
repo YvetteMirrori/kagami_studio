@@ -206,7 +206,7 @@ export function settle(markers: FlexMarker[]): FlexMarker[] {
  * Stretch 节点本来是给实时播放用的，一次只记得一个"下一次变速"。所以在离线渲染里，
  * 每到一段的开头前先暂停，告诉它这一段从原始音频的哪里开始、用什么速度，再继续渲染。
  */
-export async function renderFlex(buffer: AudioBuffer, points: MapPoint[]): Promise<AudioBuffer> {
+export async function renderFlex(buffer: AudioBuffer, points: MapPoint[], semitones = 0): Promise<AudioBuffer> {
   const sampleRate = buffer.sampleRate
   const channels = buffer.numberOfChannels
   const duration = points[points.length - 1].dst
@@ -228,7 +228,7 @@ export async function renderFlex(buffer: AudioBuffer, points: MapPoint[]): Promi
     segments.push({ output: a.dst, input: a.src, rate })
   }
 
-  await node.schedule({ active: true, output: 0, input: 0, rate: segments[0]?.rate ?? 1 })
+  await node.schedule({ active: true, output: 0, input: 0, rate: segments[0]?.rate ?? 1, semitones })
   // 节点算的是"现在 + 输出延迟"那一刻的音频，所以要提前这么多告诉它下一段。
   // 输出延迟约为总延迟的一半（用 440/880Hz 测试音测过：这样切换误差在 2 毫秒以内）
   const lead = (await node.latency()) / 2
@@ -241,12 +241,18 @@ export async function renderFlex(buffer: AudioBuffer, points: MapPoint[]): Promi
   }
   for (const [stop, segs] of byStop) {
     void ctx.suspend(stop).then(async () => {
-      for (const seg of segs) await node.schedule({ active: true, ...seg })
+      for (const seg of segs) await node.schedule({ active: true, ...seg, semitones })
       await ctx.resume()
     })
   }
   return ctx.startRendering()
 }
+
+/** 不变速的映射（只移调时用：整段音频原样走变速节点） */
+export const identityPoints = (duration: number): MapPoint[] => [
+  { src: 0, dst: 0 },
+  { src: duration, dst: duration },
+]
 
 /** 把分析出来的拍点按 Flex 的时间映射挪到 Flex 之后的位置（显示、应用速度时用） */
 export function mapTimes(times: number[], points: MapPoint[]): number[] {
