@@ -708,3 +708,13 @@ export const beatOfBar = (doc: Doc, bar1: number) => barStart(doc.meters, bar1 -
 
 /** 当前播放位置：编辑用 */
 export const playheadBeat = (doc: Doc) => beatOf(doc, Tone.getTransport().seconds)
+
+/** 移调范围（半音） */
+export const TRANSPOSE_RANGE = 12
+
+/** 设移调（半音）：播放和导出的音高都变，节拍器不变。连续点 +/− 合成一步撤销 */
+export function setTranspose(s: Session, semitones: number): void {
+  const v = Math.max(-TRANSPOSE_RANGE, Math.min(TRANSPOSE_RANGE, Math.round(semitones)))
+  if (v === s.doc.transpose) return
+  s.dispatch({ type: 'patch', patch: { transpose: v }, coalesce: 'transpose' })
+}

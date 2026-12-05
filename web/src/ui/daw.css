@@ -142,7 +142,7 @@
 .control-bar {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px;
   height: 52px;
   padding: 0 10px;
   background: linear-gradient(#2a2b30, #232428);
@@ -169,6 +169,7 @@
   align-items: center;
   gap: 4px;
   color: var(--muted);
+  white-space: nowrap;
   margin-left: 6px;
 }
 
@@ -200,6 +201,7 @@ button.on.flex {
 
 .lcd {
   display: flex;
+  flex: none;
   align-items: stretch;
   height: 40px;
   border-radius: 6px;
@@ -1380,4 +1382,77 @@ button.primary:hover:not(:disabled) {
 .lyric-row:hover button,
 .lyric-row.tap-target button {
   opacity: 1;
+}
+
+/* —— 升降调 —— */
+.transpose {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.transpose button {
+  min-width: 26px;
+  padding: 2px 6px;
+}
+.transpose .transpose-value {
+  min-width: 34px;
+  text-align: center;
+}
+.transpose .transpose-value:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.transpose.shifted .transpose-value {
+  color: #ffd27a;
+  border-color: #a8803a;
+}
+.lcd-key-row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.lcd-btn,
+.lcd-reset {
+  padding: 0 3px;
+  border: none;
+  background: none;
+  color: rgb(142 240 196 / 0.55);
+  font-size: 13px;
+  line-height: 1.1;
+  min-width: 0;
+  height: auto;
+}
+.lcd-btn:hover:not(:disabled),
+.lcd-reset:hover:not(:disabled) {
+  background: rgb(142 240 196 / 0.12);
+  color: var(--lcd-text);
+}
+.lcd-reset {
+  font-size: inherit;
+}
+.lcd-cell.key-cell {
+  padding: 0 6px;
+}
+.lcd-cell.shifted .lcd-value,
+.lcd-cell.shifted .lcd-label {
+  color: #ffd27a;
+}
+
+/* 窄一点的屏幕：控制条放不下时先藏缩放滑块（还有 − / + 和 ⌘ 滚轮） */
+@media (max-width: 1440px) {
+  .cb-group.right input[type='range'] {
+    display: none;
+  }
+}
+@media (max-width: 1380px) {
+  .control-bar {
+    gap: 6px;
+  }
+  .lcd-cell {
+    padding: 0 7px;
+    min-width: 56px;
+  }
+  .cb-label {
+    margin-left: 2px;
+  }
 }

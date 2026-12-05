@@ -5,16 +5,17 @@ import { analyzeChords, currentGroup } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
 import type { ChordSegment, KeyInfo } from '../../daw/types'
 import { run } from '../tasks'
-import { chordDegree, chordName, keyName, noteName } from '../music'
+import { chordDegree, chordName, keyName, noteName, transposeText } from '../music'
+import TransposeControl from '../TransposeControl'
 
-/** 和弦谱：按小节排列，跟着播放高亮；可以切换级数、移调、改调、对齐到拍 */
+/** 和弦谱：按小节排列，跟着播放高亮；可以切换级数、移调（整首歌的音高跟着变）、改调、对齐到拍 */
 export default function ChordEditor() {
   const s = useSession()
   const { doc } = s
   const g = currentGroup(s)
   const t = usePlayhead()
   const [mode, setMode] = useState<'name' | 'degree'>('name')
-  const [transpose, setTranspose] = useState(0)
+  const transpose = doc.transpose
 
   const bars = useMemo(() => {
     const chords = doc.chords.filter((c) => c.label !== 'N')
@@ -66,17 +67,13 @@ export default function ChordEditor() {
             级数
           </button>
         </span>
-        <span className="label">移调</span>
-        <button onClick={() => setTranspose((x) => x - 1)} disabled={mode === 'degree'} aria-label="降半音">
-          −
-        </button>
-        <span className="mono">{transpose > 0 ? `+${transpose}` : transpose}</span>
-        <button onClick={() => setTranspose((x) => x + 1)} disabled={mode === 'degree'} aria-label="升半音">
-          +
-        </button>
-        <span className="label">调</span>
+        <span className="label" title="整首歌升降调：播放和导出的音高都会变，和弦名跟着变">
+          移调
+        </span>
+        <TransposeControl />
+        <span className="label">原调</span>
         <KeySelect value={doc.key} onChange={(key) => s.dispatch({ type: 'patch', patch: { key } })} />
-        {doc.key && transpose !== 0 && mode === 'name' && <span className="muted">显示为 {keyName(doc.key, transpose)}</span>}
+        {doc.key && transpose !== 0 && <span className="muted">现在是 {keyName(doc.key, transpose)}（{transposeText(transpose)}）</span>}
         <button disabled={!doc.chords.length} onClick={snapToBeats} title="和弦变化对齐到最近的拍">
           对齐到拍
         </button>

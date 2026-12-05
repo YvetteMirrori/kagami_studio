@@ -3,6 +3,7 @@
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
 import { engine, type PlayTrack } from '../audio/engine'
+import { identityPoints } from '../audio/flex'
 import { faderToDb } from '../audio/mixer'
 import { timeOf } from './grid'
 import { placement, type Ctx } from './regions'
@@ -87,10 +88,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
         const buffer = buffers.get(r.sourceId)
         if (!buffer) return []
         const p = placement(ctx, r)
-        return [{ id: r.id, buffer, time: p.t0, offset: p.o0, duration: p.o1 - p.o0, points: pointsOf(src.groupId) }]
+        // 移调时没开 Flex 的片段也走实时变速（不变速，只变音高）
+        const points = pointsOf(src.groupId) ?? (doc.transpose ? identityPoints(buffer.duration) : null)
+        return [{ id: r.id, buffer, time: p.t0, offset: p.o0, duration: p.o1 - p.o0, points }]
       }),
     }))
-  }, [doc.tracks, doc.sources, buffers, pointsOf, ctx])
+  }, [doc.tracks, doc.sources, doc.transpose, buffers, pointsOf, ctx])
+
+  useEffect(() => {
+    engine.setTranspose(doc.transpose)
+  }, [doc.transpose])
 
   useEffect(() => {
     engine.setTracks(playTracks)

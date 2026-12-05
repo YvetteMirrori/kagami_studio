@@ -2,10 +2,10 @@ import { useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { clampBpm } from '../audio/metronome'
 import { barAtBeat, beatOf, formatPosition, formatTime, tempoAtTime } from '../daw/grid'
-import { averageBpm, currentGroup, setBpm } from '../daw/ops'
+import { averageBpm, currentGroup, setBpm, setTranspose, TRANSPOSE_RANGE } from '../daw/ops'
 import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
-import { keyName } from './music'
+import { keyName, transposeText } from './music'
 import { runOneClick } from './tasks'
 import { TOOLS } from './tools'
 
@@ -122,9 +122,29 @@ export default function ControlBar() {
           </span>
           <span className="lcd-label">拍号</span>
         </div>
-        <div className="lcd-cell" title="调性（和弦识别得出）">
-          <span className="lcd-value">{doc.key ? keyName(doc.key) : '—'}</span>
-          <span className="lcd-label">调</span>
+        <div
+          className={`lcd-cell key-cell ${doc.transpose ? 'shifted' : ''}`}
+          title={`调性（和弦识别得出）。♭ / ♯ 升降调：整首歌的音高变、速度不变，节拍器不变，导出也会移调${
+            doc.transpose && doc.key ? `。原调 ${keyName(doc.key)}，现在${transposeText(doc.transpose)}` : ''
+          }`}
+        >
+          <span className="lcd-key-row">
+            <button className="lcd-btn" disabled={doc.transpose <= -TRANSPOSE_RANGE} onClick={() => setTranspose(s, doc.transpose - 1)} aria-label="降半音" title="降半音">
+              ♭
+            </button>
+            <span className="lcd-value">{doc.key ? keyName(doc.key, doc.transpose) : '—'}</span>
+            <button className="lcd-btn" disabled={doc.transpose >= TRANSPOSE_RANGE} onClick={() => setTranspose(s, doc.transpose + 1)} aria-label="升半音" title="升半音">
+              ♯
+            </button>
+          </span>
+          {doc.transpose ? (
+            <button className="lcd-label lcd-reset" onClick={() => setTranspose(s, 0)} title="回到原调">
+              移调 {doc.transpose > 0 ? '+' : ''}
+              {doc.transpose} · 还原
+            </button>
+          ) : (
+            <span className="lcd-label">调</span>
+          )}
         </div>
       </div>
 
@@ -170,7 +190,7 @@ export default function ControlBar() {
           title="显示 Flex（⌘F）：轨道头上出现 Flex 开关，片段上显示瞬变标记"
           onClick={() => setUi((u) => ({ flexView: !u.flexView }))}
         >
-          Flex ⌘F
+          Flex
         </button>
       </div>
 
