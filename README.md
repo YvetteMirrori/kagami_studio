@@ -228,6 +228,8 @@ Windows 上 ⌘ 换成 Ctrl，⌥ 换成 Alt。
 - 自动保存的工程、模型和日志放在 `%LOCALAPPDATA%\KagamiStudio`
 - 自动更新：打开时检查 GitHub Releases 上的新版本，状态栏问要不要更新，下载完点「现在重启」就换上；新版本打不开会自动换回旧版
 
+> 目前只有 Windows 版。在线许愿好心人把源码拉下来，编译 Mac / Linux 等其他系统的版本 🙏（等不及的话，按下面「开发环境」也能直接跑起来）
+
 自己打包：装好 Node.js 和 Python 3.12 后，在仓库根目录运行下面的命令，会生成 `desktop\dist\KagamiStudio` 文件夹和 zip。改了代码后加 `--skip-deps` 只更新程序文件，几十秒就好。
 
 ```powershell
@@ -302,8 +304,9 @@ npm run dev
 
 ```
 kagami_studio/
-├── web/      前端：Vite + React + TypeScript，音频用 Tone.js，Flex 和移调在浏览器里实时运行
+├── web/      前端：Vite + React + TypeScript，音频用 Tone.js，Flex 和移调在前端实时运行
 ├── server/   后端：FastAPI + PyTorch，识别速度、和弦、人声音高，以及分轨
+├── desktop/  Windows 软件版的打包脚本、启动器和自动更新
 └── docs/     工程文件格式等文档
 ```
 
@@ -314,10 +317,10 @@ kagami_studio/
 | 和弦识别 | [BTC](https://github.com/jayg996/BTC-ISMIR19)（代码在 `server/app/btc/`） | MIT | 后端 |
 | 人声音高识别 | [torchcrepe](https://github.com/maxrmorrison/torchcrepe) | MIT | 后端 |
 | 瞬变检测 | [librosa](https://github.com/librosa/librosa) | ISC | 后端 |
-| 变速不变调、移调 | [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT | 浏览器 |
-| 播放引擎 | [Tone.js](https://tonejs.github.io/) | MIT | 浏览器 |
-| 波形 | [wavesurfer.js](https://wavesurfer.xyz/) | BSD-3-Clause | 浏览器 |
-| 3D 小角色 | [clawd-mochi](https://github.com/yousifamanuel/clawd-mochi)（Clawd 原版模型） | MIT | 浏览器 |
+| 变速不变调、移调 | [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT | 前端 |
+| 播放引擎 | [Tone.js](https://tonejs.github.io/) | MIT | 前端 |
+| 波形 | [wavesurfer.js](https://wavesurfer.xyz/) | BSD-3-Clause | 前端 |
+| 3D 小角色 | [clawd-mochi](https://github.com/yousifamanuel/clawd-mochi)（Clawd 原版模型） | MIT | 前端 |
 | Logo | [clawd-3d](https://github.com/Gonghysin/clawd-3d)（kagami 角色模型，正面渲染） | MIT | 图标 |
 
 <br>
