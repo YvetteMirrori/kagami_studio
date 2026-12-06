@@ -332,3 +332,7 @@ kagami_studio/
 这个网站是和 Anthropic 的 [Claude](https://claude.com/claude-code)（Claude Code）一起 vibe coding 做出来的：我提需求，Claude 写代码、改代码。从节拍器、分轨、Flex，到音高线和跟唱录音，每一步都是一起磨出来的。辛苦你啦，Claude，谢谢你，爱你 ♡
 
 </td></tr></table>
+
+## 许可证
+
+本项目以 [MIT 许可证](LICENSE) 开源：可以免费使用、修改、再发布（包括商用），保留版权和许可声明就行。上面表格里用到的开源项目各自遵守它们自己的许可证。
