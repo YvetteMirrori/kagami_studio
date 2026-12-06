@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/logo.png" width="140" alt="kagami_studio logo">
+
 <img src="docs/readme/hero.svg" width="100%" alt="kagami_studio：给主唱 / 唱见的扒歌工作台">
 
 导入一首歌，自动识别速度、分出人声和伴奏、画出人声音高线；<br>
@@ -43,7 +45,7 @@
 | **编⁠辑⁠器** | 七个页签：调音台、Flex 编辑、速度与拍子、和弦、歌词、音高线、节拍器 |
 | **状⁠态⁠栏** | 操作提示和进度（分轨、识别都能取消）；输入「第 N – M 小节」选区；当前选区信息 |
 
-音轨下面的空白处站着 3D 小角色，播放时跟着拍子跳，不想要可以在「视图」里关掉。
+音轨下面的空白处站着 3D 小角色，播放时跟着拍子跳；点一下会「喵」一声，从左到右依次是 do re mi fa sol la si do…不想要可以在「视图」里关掉。
 
 <br>
 
@@ -309,6 +311,7 @@ kagami_studio/
 | 播放引擎 | [Tone.js](https://tonejs.github.io/) | MIT | 浏览器 |
 | 波形 | [wavesurfer.js](https://wavesurfer.xyz/) | BSD-3-Clause | 浏览器 |
 | 3D 小角色 | [clawd-mochi](https://github.com/yousifamanuel/clawd-mochi)（Clawd 原版模型） | MIT | 浏览器 |
+| Logo | [clawd-3d](https://github.com/Gonghysin/clawd-3d)（kagami 角色模型，正面渲染） | MIT | 图标 |
 
 <br>
 

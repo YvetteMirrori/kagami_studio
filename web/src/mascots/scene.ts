@@ -1,10 +1,12 @@
 /**
  * 小剧场：Clawd 和 13 个方块小角色（模型数据来自本机 clawd-3d 项目，Clawd 原版来自
  * github.com/yousifamanuel/clawd-mochi，MIT）站在编排区音轨下面的空白里，眨眼、看鼠标；
- * 播放时跟着项目的拍子一起跳（小节首拍跳得高一点），点它们会跳一下转一圈。
+ * 播放时跟着项目的拍子一起跳（小节首拍跳得高一点），点它们会跳一下转一圈，
+ * 还会「喵」一声：从左到右依次是 do re mi fa sol la si do …（见 audio/meow.ts）。
  */
 import * as THREE from 'three'
 import { engine } from '../audio/engine'
+import { meow, scaleFreq, SOLFEGE } from '../audio/meow'
 import clawdModel from './clawd.json'
 import { CHARACTERS, resolve } from './parts.js'
 
@@ -237,7 +239,41 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     )[0]
     if (!hit) return
     const m = mascots.find((x) => x.outer === hit.object.parent?.parent)
-    if (m && m.hopT < 0) m.hopT = 0
+    if (!m) return
+    if (m.hopT < 0) m.hopT = 0
+    const i = mascots.indexOf(m)
+    meow(scaleFreq(i))
+    if (!opts.reducedMotion) singLabel(m, SOLFEGE[i % 7])
+  }
+
+  // 点角色时头上冒出唱名（do re mi…），往上飘着消失
+  const labels: { sprite: THREE.Sprite; tex: THREE.CanvasTexture; t: number }[] = []
+  const singLabel = (m: Mascot, text: string) => {
+    const c = document.createElement('canvas')
+    c.width = 128
+    c.height = 64
+    const g = c.getContext('2d')!
+    g.font = 'bold 40px system-ui, sans-serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.lineWidth = 6
+    g.strokeStyle = 'rgba(0,0,0,0.45)'
+    g.strokeText(text, 64, 34)
+    g.fillStyle = NOTE_COLORS[mascots.indexOf(m) % NOTE_COLORS.length]
+    g.fillText(text, 64, 34)
+    const tex = new THREE.CanvasTexture(c)
+    tex.colorSpace = THREE.SRGBColorSpace
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }))
+    const s = m.outer.scale.x
+    sprite.scale.set(36 * s, 18 * s, 1)
+    sprite.position.set(m.outer.position.x, m.outer.position.y + (MASCOT_HEIGHT + 8) * s, 20)
+    scene.add(sprite)
+    labels.push({ sprite, tex, t: 0 })
+  }
+  const dropLabel = (l: (typeof labels)[number]) => {
+    scene.remove(l.sprite)
+    l.sprite.material.dispose()
+    l.tex.dispose()
   }
   addEventListener('pointermove', onMove)
   canvas.addEventListener('pointerdown', onDown)
@@ -332,6 +368,16 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       n.sprite.material.opacity = 0.55 * edge
       n.sprite.material.rotation = Math.sin(t + n.phase) * 0.3
     }
+    for (let k = labels.length - 1; k >= 0; k--) {
+      const l = labels[k]
+      l.t += dt
+      l.sprite.position.y += dt * 30 * (1 - l.t)
+      l.sprite.material.opacity = Math.min(1, 3 * (1 - l.t))
+      if (l.t >= 1) {
+        dropLabel(l)
+        labels.splice(k, 1)
+      }
+    }
     renderer.render(scene, camera)
   }
 
@@ -353,6 +399,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
       materials.forEach((m) => m.dispose())
       textures.forEach((t) => t.dispose())
       notes.forEach((n) => n.sprite.material.dispose())
+      labels.forEach(dropLabel)
       renderer.dispose()
     },
   }
