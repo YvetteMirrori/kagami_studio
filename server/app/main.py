@@ -7,8 +7,10 @@
 
 from __future__ import annotations
 
+import os
 import threading
 import time
+from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -35,6 +37,12 @@ def _get_beat_model():
         _device = "cuda" if torch.cuda.is_available() else "cpu"
         _beat_model = Audio2Beats(checkpoint_path="final0", device=_device, dbn=False)
     return _beat_model
+
+
+@app.get("/api/ping")
+def ping():
+    """很轻的存活检查（不加载 torch）：桌面版启动器用它判断是不是已经开着了"""
+    return {"app": "kagami_studio"}
 
 
 @app.get("/api/health")
@@ -174,3 +182,11 @@ async def analyze_pitch_endpoint(request: Request, sr: int = Query(..., ge=8000,
     from starlette.concurrency import run_in_threadpool
 
     return await run_in_threadpool(run)
+
+
+# 桌面版（desktop/）：前端打包好的文件由后端直接提供，网页和接口同一个地址，不需要 Vite
+_web_dir = os.environ.get("KAGAMI_WEB_DIR")
+if _web_dir and Path(_web_dir).is_dir():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/", StaticFiles(directory=_web_dir, html=True), name="web")
