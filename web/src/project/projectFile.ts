@@ -18,7 +18,7 @@ import type { TempoModel } from '../audio/tempoModel'
 import { beatOf } from '../daw/grid'
 import type { Session, UiState } from '../daw/sessionContext'
 import { emptyDoc, STEM_COLORS, TRACK_COLORS } from '../daw/store'
-import type { Doc, Track } from '../daw/types'
+import type { Doc, Source, Track } from '../daw/types'
 
 export const PROJECT_EXT = '.kagami'
 export const PROJECT_FORMAT = 'kagami-project'
@@ -65,6 +65,34 @@ export function projectFileName(s: Session): string {
   return `${g ? safeName(g.name) : 'Kagami 工程'}${PROJECT_EXT}`
 }
 
+/** 一份音频在工程文件里的路径：原始文件原样保存，分轨存 16 位 WAV */
+export function sourcePath(src: Source): string {
+  return src.stem ? `stems/${src.id}-${src.stem}.wav` : `audio/${src.id}-${safeName(src.name)}`
+}
+
+/** 一份音频的内容；还没有数据（比如分轨还没算完）时是 null */
+export function sourceBlob(s: Pick<Session, 'buffers' | 'files'>, src: Source): Blob | null {
+  if (src.stem) {
+    const buffer = s.buffers.get(src.id)
+    return buffer ? bufferToWav(buffer) : null
+  }
+  return s.files.get(src.id) ?? null
+}
+
+export function projectManifest(s: Pick<Session, 'ui'>, doc: Doc, audio: Record<string, string>): ProjectManifestV2 {
+  return {
+    format: PROJECT_FORMAT,
+    version: 2,
+    app: 'Kagami Studio',
+    savedAt: new Date().toISOString(),
+    doc,
+    audio,
+    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, snap: s.ui.snap, zoom: s.ui.zoom },
+  }
+}
+
+export const stringifyManifest = (m: ProjectManifestV2) => JSON.stringify(m, replacer)
+
 /** 保存：withStems = false 时去掉分轨（文件小很多，打开后可以重新分轨） */
 export async function saveProject(s: Session, withStems = true): Promise<Blob> {
   let doc = s.doc
@@ -83,38 +111,21 @@ export async function saveProject(s: Session, withStems = true): Promise<Blob> {
   const files: AsyncZippable = {}
   const audio: Record<string, string> = {}
   for (const src of Object.values(doc.sources)) {
-    if (src.stem) {
-      const buffer = s.buffers.get(src.id)
-      if (!buffer) continue
-      const path = `stems/${src.id}-${src.stem}.wav`
-      files[path] = [new Uint8Array(await bufferToWav(buffer).arrayBuffer()), { level: 0 }]
-      audio[src.id] = path
-    } else {
-      const file = s.files.get(src.id)
-      if (!file) continue
-      const path = `audio/${src.id}-${safeName(src.name)}`
-      files[path] = [new Uint8Array(await file.arrayBuffer()), { level: 0 }]
-      audio[src.id] = path
-    }
+    const blob = sourceBlob(s, src)
+    if (!blob) continue
+    const path = sourcePath(src)
+    files[path] = [new Uint8Array(await blob.arrayBuffer()), { level: 0 }]
+    audio[src.id] = path
   }
-  const manifest: ProjectManifestV2 = {
-    format: PROJECT_FORMAT,
-    version: 2,
-    app: 'Kagami Studio',
-    savedAt: new Date().toISOString(),
-    doc,
-    audio,
-    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, snap: s.ui.snap, zoom: s.ui.zoom },
-  }
-  files['project.json'] = [strToU8(JSON.stringify(manifest, replacer)), { level: 6 }]
+  files['project.json'] = [strToU8(stringifyManifest(projectManifest(s, doc, audio))), { level: 6 }]
   const data = await zipAsync(files)
   return new Blob([data as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
 
-/** 打开工程：整个替换当前工程（可以从版本 1 转换） */
-export async function openProjectFile(s: Session, file: Blob & { name?: string }): Promise<void> {
+/** 打开工程：整个替换当前工程（可以从版本 1 转换）。返回打开后的工程 */
+export async function openProjectFile(s: Session, file: Blob & { name?: string }): Promise<Doc> {
   s.setStatus({ text: `正在打开${file.name ? `「${file.name}」` : '工程'}…`, busy: true })
   let files: Unzipped
   try {
@@ -124,9 +135,16 @@ export async function openProjectFile(s: Session, file: Blob & { name?: string }
   }
   const raw = files['project.json']
   if (!raw) throw new Error('这不是 Kagami 工程文件：里面没有 project.json')
+  const { doc, converted } = await applyProject(s, strFromU8(raw), files)
+  s.setStatus({ text: `已打开${file.name ? `「${file.name}」` : '工程'}${converted ? '（旧版工程，已转换）' : ''}` })
+  return doc
+}
+
+/** 把工程描述（project.json 的文字）和音频（按路径）装进会话，整个替换当前工程。全部解码成功才替换 */
+export async function applyProject(s: Session, json: string, files: Unzipped): Promise<{ doc: Doc; converted: boolean }> {
   let m: unknown
   try {
-    m = JSON.parse(strFromU8(raw), reviver)
+    m = JSON.parse(json, reviver)
   } catch {
     throw new Error('工程文件损坏：project.json 不是有效的 JSON')
   }
@@ -135,12 +153,11 @@ export async function openProjectFile(s: Session, file: Blob & { name?: string }
     throw new Error(`这个工程文件是更新版本的 Kagami Studio 保存的（格式版本 ${String(m.version)}），请先更新`)
 
   const loaded = m.version === 1 ? await fromV1(m, files) : await fromV2(m as unknown as ProjectManifestV2, files)
-  // 全部解码成功才替换当前工程
   s.addBuffers([...loaded.buffers])
   for (const [id, f] of loaded.files) s.addFile(id, f)
   s.dispatch({ type: 'load', doc: loaded.doc })
   s.setUi({ ...loaded.ui, selected: [], range: null, currentTrack: loaded.doc.tracks[0]?.id ?? null })
-  s.setStatus({ text: `已打开${file.name ? `「${file.name}」` : '工程'}${m.version === 1 ? '（旧版工程，已转换）' : ''}` })
+  return { doc: loaded.doc, converted: m.version === 1 }
 }
 
 interface Loaded {

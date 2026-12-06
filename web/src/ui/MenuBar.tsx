@@ -21,7 +21,8 @@ import {
 } from '../daw/ops'
 import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
-import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from '../project/projectFile'
+import { documentName, isDirty, newProject, openProject, save, saveAs, useDocFile } from '../project/document'
+import { PROJECT_EXT } from '../project/projectFile'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runOneClick, runSeparation } from './tasks'
@@ -31,19 +32,23 @@ export default function MenuBar() {
   const s = useSession()
   const [open, setOpen] = useState<{ name: string; x: number; y: number } | null>(null)
   const [audioInput, setAudioInput] = useState<HTMLInputElement | null>(null)
-  const [projectInput, setProjectInput] = useState<HTMLInputElement | null>(null)
   const [lyricsInput, setLyricsInput] = useState<HTMLInputElement | null>(null)
   const group = currentGroup(s)
+  const file = useDocFile()
+  const dirty = isDirty(s.doc, file)
 
   const menus: Record<string, MenuItem[]> = {
     文件: [
+      { label: '新建工程', action: () => void run(s, () => newProject(s)) },
+      { label: `打开工程（${PROJECT_EXT}）…`, shortcut: '⌘O', action: () => void run(s, () => openProject(s)) },
+      { separator: true },
+      { label: '保存', shortcut: '⌘S', action: () => void save(s) },
+      { label: '另存为…', shortcut: '⇧⌘S', action: () => void saveAs(s, true) },
+      { label: '另存为（不含分轨，文件小）…', action: () => void saveAs(s, false) },
+      { separator: true },
       { label: '导入音频…', shortcut: '拖入窗口', action: () => audioInput?.click() },
-      { label: `打开工程（${PROJECT_EXT}）…`, action: () => projectInput?.click() },
       { label: '导入歌词（LRC / TXT）…', action: () => lyricsInput?.click() },
       { label: '导出歌词（LRC）', disabled: !s.doc.lyrics.some((l) => l.start !== null), action: () => exportLyrics(s) },
-      { separator: true },
-      { label: '保存工程', action: () => void runSave(s, true) },
-      { label: '保存工程（不含分轨，文件小）', action: () => void runSave(s, false) },
       { separator: true },
       { label: '导出混音（WAV）', disabled: !s.doc.tracks.length, action: () => void run(s, () => exportMix(s, false)) },
       { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => void run(s, () => exportMix(s, true)) },
@@ -131,7 +136,10 @@ export default function MenuBar() {
           {name}
         </button>
       ))}
-      <span className="menubar-title">{projectTitle(s)}</span>
+      <span className="menubar-title" title={file.name ? `工程文件：${file.name}` : '还没保存成文件'}>
+        {documentName(s, file)}
+        {dirty && <span className="unsaved">● 未保存</span>}
+      </span>
       {open && <ContextMenu key={open.name} x={open.x} y={open.y} items={menus[open.name]} onClose={() => setOpen(null)} />}
       <input
         ref={setAudioInput}
@@ -145,17 +153,6 @@ export default function MenuBar() {
           void (async () => {
             for (const f of files) await run(s, () => importAudio(s, f))
           })()
-        }}
-      />
-      <input
-        ref={setProjectInput}
-        type="file"
-        accept={PROJECT_EXT}
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          e.target.value = ''
-          if (f) void run(s, () => openProjectFile(s, f))
         }}
       />
       <input
@@ -178,16 +175,6 @@ const playheadSnapped = (s: Session) => snapBeat(s.doc.meters, beatOf(s.doc, eng
 function projectTitle(s: Session): string {
   const g = Object.values(s.doc.groups)[0]
   return g ? g.name : '未命名工程'
-}
-
-async function runSave(s: Session, withStems: boolean): Promise<void> {
-  s.setStatus({ text: '正在打包工程…', busy: true })
-  await run(s, async () => {
-    const blob = await saveProject(s, withStems)
-    const name = projectFileName(s)
-    downloadBlob(blob, name)
-    s.setStatus({ text: `已保存「${name}」（${(blob.size / 1024 / 1024).toFixed(1)} MB）` })
-  })
 }
 
 async function exportMix(s: Session, cycleOnly: boolean): Promise<void> {
