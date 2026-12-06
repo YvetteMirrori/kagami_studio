@@ -19,7 +19,10 @@ import {
 import type { Tool } from './daw/types'
 import { SessionProvider } from './daw/Session'
 import { useSession } from './daw/sessionContext'
-import { isProjectFile, openProjectFile } from './project/projectFile'
+import { flushAutosave, restoreAutosave, scheduleAutosave } from './project/autosave'
+import { confirmSaveChanges, documentName, isDirty, openFrom, openProject, save, saveAs, useDocFile } from './project/document'
+import { isProjectFile } from './project/projectFile'
+import AskDialog from './ui/AskDialog'
 import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
 import ContextMenu from './ui/ContextMenu'
@@ -28,6 +31,7 @@ import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
 import Inspector from './ui/Inspector'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
+import { run } from './ui/tasks'
 import { TOOLS } from './ui/tools'
 import './ui/daw.css'
 
@@ -56,14 +60,52 @@ function Shell() {
     return () => window.removeEventListener('pointermove', onMove)
   }, [])
 
-  // 全局快捷键（输入框里打字时不算）
+  // —— 实时自动保存：打开网页先恢复上次的工程，之后一有改动就存进浏览器 ——
+  const file = useDocFile()
+  const [restored, setRestored] = useState(false)
+  useEffect(() => {
+    void restoreAutosave(sRef.current).finally(() => setRestored(true))
+  }, [])
+  useEffect(() => {
+    if (restored) scheduleAutosave(() => sRef.current)
+  }, [restored, s.doc, s.buffers, s.ui.cycle, s.ui.cycleOn, s.ui.snap, s.ui.zoom, file])
+  const dirty = isDirty(s.doc, file)
+  useEffect(() => {
+    document.title = `${dirty ? '● ' : ''}${documentName(s, file)} - Kagami Studio`
+  })
+  useEffect(() => {
+    // 关网页 / 刷新：马上存一次；有没保存到文件的更改时让浏览器问一下（浏览器只允许它自己的提示框）
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      flushAutosave()
+      if (isDirty(sRef.current.doc)) {
+        e.preventDefault()
+        e.returnValue = ''
+      }
+    }
+    const onHide = () => document.visibilityState === 'hidden' && flushAutosave()
+    window.addEventListener('beforeunload', onBeforeUnload)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('beforeunload', onBeforeUnload)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [])
+
+  // 全局快捷键（输入框里打字时不算；保存、打开在输入框里也算）
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const s = sRef.current
-      const target = e.target as HTMLElement
-      if (target.closest('input, select, textarea, [contenteditable]')) return
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()
+      if (mod && !e.altKey && (key === 's' || key === 'o')) {
+        e.preventDefault()
+        if (key === 'o') void run(s, () => openProject(s))
+        else if (e.shiftKey) void saveAs(s)
+        else void save(s)
+        return
+      }
+      const target = e.target as HTMLElement
+      if (target.closest('input, select, textarea, [contenteditable]')) return
       const at = () => snapBeat(s.doc.meters, beatOf(s.doc, engine.seconds), s.ui.snap)
       const handled = () => e.preventDefault()
       if (key === ' ') {
@@ -156,7 +198,9 @@ function Shell() {
     setDragOver(false)
     for (const file of Array.from(e.dataTransfer.files)) {
       try {
-        if (isProjectFile(file)) await openProjectFile(s, file)
+        if (isProjectFile(file)) {
+          if (await confirmSaveChanges(s, '打开别的工程')) await openFrom(s, file)
+        }
         else if (isLyricsFile(file)) await importLyricsFile(s, file)
         else await importAudio(s, file)
       } catch (err) {
@@ -200,6 +244,7 @@ function Shell() {
       )}
       {s.ui.editorOpen && <EditorPane />}
       <StatusBar />
+      <AskDialog />
     </div>
   )
 }

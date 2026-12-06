@@ -1609,3 +1609,71 @@ button.primary:hover:not(:disabled) {
   color: #ff8a8d;
   font-weight: 600;
 }
+
+/* ============================== 对话框（保存更改？） ============================== */
+.ask-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.ask-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px 20px 16px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--bg2);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.5);
+}
+
+.ask-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.ask-message {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+  margin-bottom: 16px;
+}
+
+.ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.ask-buttons button {
+  min-width: 72px;
+  padding: 5px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.ask-buttons button:hover {
+  background: var(--bg4);
+}
+
+.ask-buttons button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+
+.ask-buttons button.primary:hover {
+  filter: brightness(1.1);
+}
+
+.menubar-title .unsaved {
+  color: var(--cycle);
+  margin-left: 6px;
+}
