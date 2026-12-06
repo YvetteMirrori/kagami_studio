@@ -6,3 +6,6 @@ __pycache__/
 # 桌面版打包（desktop/build.py）
 desktop/build-cache/
 desktop/dist/
+
+# 待做清单只放本地
+to_do_list.md
