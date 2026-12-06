@@ -228,7 +228,7 @@ Windows 上 ⌘ 换成 Ctrl，⌥ 换成 Alt。
 - 自动保存的工程、模型和日志放在 `%LOCALAPPDATA%\KagamiStudio`
 - 自动更新：打开时检查 GitHub Releases 上的新版本，状态栏问要不要更新，下载完点「现在重启」就换上；新版本打不开会自动换回旧版
 
-> 目前只有 Windows 版。在线许愿好心人把源码拉下来，编译 Mac / Linux 等其他系统的版本 🙏（等不及的话，按下面「开发环境」也能直接跑起来）
+> 目前只有 Windows 版。在线许愿好心人把源码拉下来，编译 Mac / Linux 等其他系统的版本 🙏
 
 自己打包：装好 Node.js 和 Python 3.12 后，在仓库根目录运行下面的命令，会生成 `desktop\dist\KagamiStudio` 文件夹和 zip。改了代码后加 `--skip-deps` 只更新程序文件，几十秒就好。
 
@@ -329,7 +329,7 @@ kagami_studio/
 
 💌 **特别感谢 Claude**
 
-这个网站是和 Anthropic 的 [Claude](https://claude.com/claude-code)（Claude Code）一起 vibe coding 做出来的：我提需求，Claude 写代码、改代码。从节拍器、分轨、Flex，到音高线和跟唱录音，每一步都是一起磨出来的。辛苦你啦，Claude，谢谢你，爱你 ♡
+这个网站是和 Anthropic 的 [Claude](https://claude.com/claude-code)（Claude Code）一起 vibe coding 做出来的：我提需求，Claude 写代码、改代码。从节拍器、分轨、Flex，到音高线和跟唱录音，每一步都是一起磨出来的。Claude，谢谢你，爱你 ♡
 
 </td></tr></table>
 
