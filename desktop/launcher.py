@@ -5,6 +5,7 @@
 3. 窗口全部关掉后，后端跟着退出
 
 已经开着时再双击：只再开一个窗口。
+自动更新见 updater.py。
 日志：%LOCALAPPDATA%\\KagamiStudio\\logs\\server.log
 """
 
@@ -25,11 +26,12 @@ from pathlib import Path
 
 APP_NAME = "Kagami Studio"
 # 端口固定：网页的地址不变，浏览器里自动保存的工程（IndexedDB 按地址存）才找得到
-PORT = 18765
+# KAGAMI_PORT / KAGAMI_DATA_DIR 只给测试用（和正在用的那一份同时开）
+PORT = int(os.environ.get("KAGAMI_PORT") or 18765)
 URL = f"http://127.0.0.1:{PORT}/"
 
 HERE = Path(__file__).resolve().parent
-DATA = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "KagamiStudio"
+DATA = Path(os.environ.get("KAGAMI_DATA_DIR") or Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "KagamiStudio")
 LOG_DIR = DATA / "logs"
 
 
@@ -50,8 +52,8 @@ def setup_env() -> None:
     os.environ.setdefault("TORCH_HOME", str(models / "torch"))
     os.environ.setdefault("HF_HOME", str(models / "huggingface"))
     os.environ.setdefault("KAGAMI_CACHE", str(models / "kagami"))
-    os.environ.setdefault("KAGAMI_WEB_DIR", str(HERE / "web"))
     sys.path.insert(0, str(HERE / "server"))
+    sys.path.insert(0, str(HERE))
 
 
 def port_in_use() -> bool:
@@ -97,6 +99,21 @@ def open_window() -> subprocess.Popen | None:
     return subprocess.Popen(args, creationflags=subprocess.CREATE_NO_WINDOW)
 
 
+def close_windows(pid: int) -> None:
+    """给浏览器进程的窗口发「关闭」（和点右上角 × 一样：工程有没保存的更改时浏览器会先问）"""
+    user32 = ctypes.windll.user32
+    proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)
+
+    def each(hwnd, _):
+        owner = ctypes.c_ulong()
+        user32.GetWindowThreadProcessId(ctypes.c_void_p(hwnd), ctypes.byref(owner))
+        if owner.value == pid and user32.IsWindowVisible(ctypes.c_void_p(hwnd)):
+            user32.PostMessageW(ctypes.c_void_p(hwnd), 0x0010, 0, 0)  # WM_CLOSE
+        return True
+
+    user32.EnumWindows(proc(each), 0)
+
+
 def main() -> None:
     setup_env()
 
@@ -109,7 +126,20 @@ def main() -> None:
 
     import uvicorn
 
-    from app.main import app
+    from app.main import app, mount_web
+    from updater import Updater, confirm_started, make_router
+
+    browser: subprocess.Popen | None = None
+    restart = threading.Event()
+
+    def request_restart() -> None:
+        restart.set()
+        if browser is not None:
+            close_windows(browser.pid)
+
+    updater = Updater(request_restart)
+    app.include_router(make_router(updater))
+    mount_web(str(HERE / "web"))
 
     server = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=PORT, log_level="info"))
     thread = threading.Thread(target=server.run, daemon=True)
@@ -122,6 +152,9 @@ def main() -> None:
         message(f"后端没能启动。\n日志：{LOG_DIR / 'server.log'}", error=True)
         return
 
+    confirm_started()
+    updater.check_async()
+
     browser = open_window()
     if browser is None:
         message(f"{APP_NAME} 已在浏览器里打开：{URL}\n\n用完后点「确定」退出（会关掉后端）。")
@@ -130,6 +163,11 @@ def main() -> None:
     print("窗口已关闭，退出", flush=True)
     server.should_exit = True
     thread.join(timeout=10)
+    if restart.is_set():
+        # 由 exe 在启动 Python 之前把 app.new 换上（这时这个进程已经退出，app\ 没人用）
+        exe = HERE.parent / "Kagami Studio.exe"
+        print("重启以完成更新", flush=True)
+        subprocess.Popen([str(exe)], cwd=str(HERE.parent), creationflags=subprocess.DETACHED_PROCESS)
 
 
 if __name__ == "__main__":

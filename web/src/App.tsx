@@ -19,6 +19,7 @@ import {
 import type { Tool } from './daw/types'
 import { SessionProvider } from './daw/Session'
 import { useSession } from './daw/sessionContext'
+import { restartingForUpdate, watchUpdates } from './app/update'
 import { flushAutosave, restoreAutosave, scheduleAutosave } from './project/autosave'
 import { confirmSaveChanges, documentName, isDirty, openFrom, openProject, save, saveAs, useDocFile } from './project/document'
 import { isProjectFile } from './project/projectFile'
@@ -64,7 +65,10 @@ function Shell() {
   const file = useDocFile()
   const [restored, setRestored] = useState(false)
   useEffect(() => {
-    void restoreAutosave(sRef.current).finally(() => setRestored(true))
+    void restoreAutosave(sRef.current).finally(() => {
+      setRestored(true)
+      void watchUpdates(() => sRef.current.latest())
+    })
   }, [])
   useEffect(() => {
     if (restored) scheduleAutosave(() => sRef.current)
@@ -77,7 +81,7 @@ function Shell() {
     // 关网页 / 刷新：马上存一次；有没保存到文件的更改时让浏览器问一下（浏览器只允许它自己的提示框）
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       flushAutosave()
-      if (isDirty(sRef.current.doc)) {
+      if (!restartingForUpdate && isDirty(sRef.current.doc)) {
         e.preventDefault()
         e.returnValue = ''
       }

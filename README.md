@@ -226,11 +226,18 @@ Windows 上 ⌘ 换成 Ctrl，⌥ 换成 Alt。
 - 默认用 CPU，没有显卡的电脑也能用；有 NVIDIA 显卡的话，运行一次文件夹里的「启用显卡加速.bat」，分轨会快很多
 - AI 模型第一次用到时自动下载（需要联网）
 - 自动保存的工程、模型和日志放在 `%LOCALAPPDATA%\KagamiStudio`
+- 自动更新：打开时检查 GitHub Releases 上的新版本，状态栏问要不要更新，下载完点「现在重启」就换上；新版本打不开会自动换回旧版
 
 自己打包：装好 Node.js 和 Python 3.12 后，在仓库根目录运行下面的命令，会生成 `desktop\dist\KagamiStudio` 文件夹和 zip。改了代码后加 `--skip-deps` 只更新程序文件，几十秒就好。
 
 ```powershell
 python desktop\build.py --zip
+```
+
+发新版：先改 `desktop\VERSION` 里的版本号，再运行下面的命令，会把完整包、小更新包和 `latest.json` 发到 GitHub Releases。Python / PyTorch 等依赖没变的话，老用户只下载几 MB 的小包。
+
+```powershell
+python desktop\build.py --skip-deps --release --notes "这一版更新了什么"
 ```
 
 ### 开发环境

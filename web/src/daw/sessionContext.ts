@@ -58,6 +58,8 @@ export interface Session {
     progress?: number
     cancel?: () => void
     actions?: { label: string; title?: string; run: () => void }[]
+    /** 关掉提示的按钮文字，默认「知道了」 */
+    dismiss?: string
   } | null
   setStatus: (s: Session['status']) => void
   /** 最新的会话。耗时操作（分轨等）await 之后要用它，不然会拿等待前的旧工程覆盖掉中间的改动 */

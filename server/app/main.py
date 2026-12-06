@@ -7,10 +7,8 @@
 
 from __future__ import annotations
 
-import os
 import threading
 import time
-from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -184,9 +182,9 @@ async def analyze_pitch_endpoint(request: Request, sr: int = Query(..., ge=8000,
     return await run_in_threadpool(run)
 
 
-# 桌面版（desktop/）：前端打包好的文件由后端直接提供，网页和接口同一个地址，不需要 Vite
-_web_dir = os.environ.get("KAGAMI_WEB_DIR")
-if _web_dir and Path(_web_dir).is_dir():
+# 桌面版（desktop/）：前端打包好的文件由后端直接提供，网页和接口同一个地址，不需要 Vite。
+# 由启动器在加完自己的接口（检查更新等）之后调用：挂在 "/" 上的网页要放在所有接口后面
+def mount_web(web_dir: str) -> None:
     from fastapi.staticfiles import StaticFiles
 
-    app.mount("/", StaticFiles(directory=_web_dir, html=True), name="web")
+    app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
