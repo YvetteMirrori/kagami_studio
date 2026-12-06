@@ -267,6 +267,15 @@ npm run dev
 
 然后打开 **http://localhost:5173** 。前端会把 `/api` 请求转给 8000 端口的后端。
 
+### 桌面图标（Windows）
+
+按上面装好一次之后，右键 `launcher/create-shortcut.ps1` →「使用 PowerShell 运行」，桌面上会出现两个图标：
+
+- **kagami_studio**：点一下，在后台启动后端和前端（不弹黑窗口），然后自动用浏览器打开网页；已经开着的不会重复开
+- **关闭 kagami_studio**：用完点一下，关掉后台程序
+
+启动不了时会弹窗说明原因，日志在 `launcher/logs/`。项目文件夹挪了位置，重新运行一次 `create-shortcut.ps1` 就行。
+
 <br>
 
 <a name="credits"></a>
