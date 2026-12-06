@@ -2,3 +2,7 @@
 server/.venv/
 __pycache__/
 *.pyc
+
+# 桌面版打包（desktop/build.py）
+desktop/build-cache/
+desktop/dist/

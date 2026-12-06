@@ -217,6 +217,22 @@ Windows 上 ⌘ 换成 Ctrl，⌥ 换成 Alt。
 <a name="run"></a>
 <img src="docs/readme/05-run.svg" width="100%" alt="05 本地运行">
 
+### Windows 软件版（不用装任何东西）
+
+解压 `KagamiStudio-win64.zip`，双击里面的 **Kagami Studio.exe** 就会打开一个独立窗口，关掉窗口程序就退出。
+
+- 默认用 CPU，没有显卡的电脑也能用；有 NVIDIA 显卡的话，运行一次文件夹里的「启用显卡加速.bat」，分轨会快很多
+- AI 模型第一次用到时自动下载（需要联网）
+- 自动保存的工程、模型和日志放在 `%LOCALAPPDATA%\KagamiStudio`
+
+自己打包：装好 Node.js 和 Python 3.12 后，在仓库根目录运行下面的命令，会生成 `desktop\dist\KagamiStudio` 文件夹和 zip。改了代码后加 `--skip-deps` 只更新程序文件，几十秒就好。
+
+```powershell
+python desktop\build.py --zip
+```
+
+### 开发环境
+
 需要 **Node.js LTS** 和 **Python 3.12**。前端、后端各开一个 PowerShell 窗口。
 
 ### 后端
