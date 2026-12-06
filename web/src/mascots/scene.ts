@@ -2,11 +2,11 @@
  * 小剧场：Clawd 和 13 个方块小角色（模型数据来自本机 clawd-3d 项目，Clawd 原版来自
  * github.com/yousifamanuel/clawd-mochi，MIT）站在编排区音轨下面的空白里，眨眼、看鼠标；
  * 播放时跟着项目的拍子一起跳（小节首拍跳得高一点），点它们会跳一下转一圈，
- * 还会「喵」一声：从左到右依次是 do re mi fa sol la si do …（见 audio/meow.ts）。
+ * 还会「咪」一声：从左到右依次是 do re mi fa sol la si do …（见 audio/mimi.ts）。
  */
 import * as THREE from 'three'
 import { engine } from '../audio/engine'
-import { meow, scaleFreq, SOLFEGE } from '../audio/meow'
+import { mi, scaleFreq, SOLFEGE } from '../audio/mimi'
 import clawdModel from './clawd.json'
 import { CHARACTERS, resolve } from './parts.js'
 
@@ -242,7 +242,7 @@ export function createMascotScene(canvas: HTMLCanvasElement, opts: { reducedMoti
     if (!m) return
     if (m.hopT < 0) m.hopT = 0
     const i = mascots.indexOf(m)
-    meow(scaleFreq(i))
+    mi(scaleFreq(i))
     if (!opts.reducedMotion) singLabel(m, SOLFEGE[i % 7])
   }
 
