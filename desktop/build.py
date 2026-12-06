@@ -4,6 +4,11 @@
     python desktop\\build.py            打包到 desktop\\dist\\KagamiStudio
     python desktop\\build.py --zip      顺便压成 desktop\\dist\\KagamiStudio-win64.zip
     python desktop\\build.py --skip-deps  Python 依赖已经装过了，只更新程序文件（改了代码后用，快）
+    python desktop\\build.py --skip-deps --release --notes "这一版更新了什么"
+                                        打包、压缩并发布到 GitHub Releases（版本号在 desktop\\VERSION，发版前先改大）
+
+自动更新（见 updater.py）：压缩时还会生成只含 app\\ 的小更新包和 latest.json。
+依赖指纹（Python 版本 + requirements.txt + PyTorch 版本）没变的话，老用户只下几 MB 的小包就能更新。
 
 打出来的文件夹：
     Kagami Studio.exe   双击启动
@@ -16,6 +21,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import platform
 import shutil
 import subprocess
@@ -36,6 +43,8 @@ APP = OUT / "app"
 PY_VERSION = platform.python_version()
 TORCH_CPU = "https://download.pytorch.org/whl/cpu"
 TORCH_GPU = "https://download.pytorch.org/whl/cu128"
+REPO = "YvetteMirrori/kagami_studio"
+VERSION = (DESKTOP / "VERSION").read_text(encoding="utf-8").strip()
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 
 
@@ -105,11 +114,30 @@ def torch_version() -> str:
     return ""
 
 
+def deps_fingerprint() -> str:
+    """runtime 文件夹里装的东西的指纹：变了的话老用户必须下完整包"""
+    h = hashlib.sha256()
+    h.update(PY_VERSION.encode())
+    h.update((ROOT / "server" / "requirements.txt").read_bytes().replace(b"\r\n", b"\n"))
+    h.update(torch_version().encode())
+    return h.hexdigest()[:16]
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        while chunk := f.read(1 << 20):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def copy_app() -> None:
     print("\n== 4. 复制程序文件 ==")
     shutil.rmtree(APP, ignore_errors=True)
     APP.mkdir(parents=True)
-    shutil.copy2(DESKTOP / "launcher.py", APP / "launcher.py")
+    for name in ("launcher.py", "updater.py"):
+        shutil.copy2(DESKTOP / name, APP / name)
+    (APP / "version.json").write_text(json.dumps({"version": VERSION, "deps": deps_fingerprint()}), encoding="utf-8")
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(ROOT / "server" / "app", APP / "server" / "app", ignore=ignore)
     shutil.copytree(ROOT / "web" / "dist", APP / "web")
@@ -167,6 +195,10 @@ README = """Kagami Studio（给主唱 / 唱见的扒歌工作台）
 【保存】
 工程随时自动保存，关掉再打开会恢复。要存成文件用 Ctrl+S（保存）/ Ctrl+Shift+S（另存为），得到 .kagami 工程文件。
 
+【更新】
+打开软件时会自动检查新版本，有的话底部状态栏会问「要更新吗」：点「更新」在后台下载，下完点「现在重启」就换上了。
+新版本万一打不开，会自动换回旧版本。偶尔需要重新下载完整包时，会给你下载页的链接。
+
 【数据放在哪】
 自动保存的工程、下载的模型、日志都在 %LOCALAPPDATA%\\KagamiStudio（删掉它就是清空）。
 出问题时把 %LOCALAPPDATA%\\KagamiStudio\\logs\\server.log 发给作者。
@@ -181,23 +213,51 @@ def write_extras() -> None:
     (OUT / "使用说明.txt").write_bytes(("\ufeff" + README).replace("\n", "\r\n").encode("utf-8"))
 
 
-def make_zip() -> None:
-    print("\n== 7. 压缩 ==")
-    target = DIST / "KagamiStudio-win64.zip"
+def zip_dir(src: Path, target: Path, prefix: Path) -> None:
     target.unlink(missing_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=6) as z:
-        for p in sorted(OUT.rglob("*")):
+        for p in sorted(src.rglob("*")):
             if p.is_file():
-                z.write(p, Path("KagamiStudio") / p.relative_to(OUT))
-    print(f"{target}（{target.stat().st_size / 1024 / 1024:.0f} MB）")
+                z.write(p, prefix / p.relative_to(src))
+    print(f"{target}（{target.stat().st_size / 1024 / 1024:.1f} MB）")
+
+
+def make_zip(notes: str = "") -> list[Path]:
+    print("\n== 7. 压缩 ==")
+    full = DIST / "KagamiStudio-win64.zip"
+    zip_dir(OUT, full, Path("KagamiStudio"))
+    # 自动更新用的小包：只有 app 文件夹（解压后直接就是 launcher.py 等）
+    for old in DIST.glob("kagami-app-*.zip"):
+        old.unlink()
+    app = DIST / f"kagami-app-{VERSION}.zip"
+    zip_dir(APP, app, Path("."))
+    base = f"https://github.com/{REPO}/releases/download/v{VERSION}"
+    latest = {
+        "version": VERSION,
+        "deps": deps_fingerprint(),
+        "notes": notes,
+        "app": {"url": f"{base}/{app.name}", "size": app.stat().st_size, "sha256": sha256(app)},
+        "full": {"url": f"{base}/{full.name}", "size": full.stat().st_size, "sha256": sha256(full)},
+    }
+    (DIST / "latest.json").write_text(json.dumps(latest, ensure_ascii=False, indent=2), encoding="utf-8")
+    return [DIST / "latest.json", app, full]
+
+
+def release(files: list[Path], notes: str) -> None:
+    print(f"\n== 8. 发布 v{VERSION} 到 GitHub Releases ==")
+    run(["gh", "release", "create", f"v{VERSION}", *map(str, files), "--repo", REPO,
+         "--title", f"Kagami Studio {VERSION}", "--notes", notes or f"Kagami Studio {VERSION}"])
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description="打包 Kagami Studio Windows 版")
     ap.add_argument("--skip-web", action="store_true", help="不重新打包网页（用现有的 web/dist）")
     ap.add_argument("--skip-deps", action="store_true", help="不重装 Python 和依赖（用现有的 runtime）")
-    ap.add_argument("--zip", action="store_true", help="打完压成 zip")
+    ap.add_argument("--zip", action="store_true", help="打完压成 zip（完整包 + 自动更新用的小包 + latest.json）")
+    ap.add_argument("--release", action="store_true", help="压缩后发布到 GitHub Releases（tag 是 v + desktop\\VERSION）")
+    ap.add_argument("--notes", default="", help="这一版更新了什么（显示在更新提示和发布页上）")
     a = ap.parse_args()
+    print(f"Kagami Studio {VERSION}")
 
     if not a.skip_web:
         build_web()
@@ -207,8 +267,10 @@ def main() -> None:
     copy_app()
     build_exe()
     write_extras()
-    if a.zip:
-        make_zip()
+    if a.zip or a.release:
+        files = make_zip(a.notes)
+        if a.release:
+            release(files, a.notes)
     print(f"\n完成：{OUT}")
 
 

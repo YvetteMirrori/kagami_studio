@@ -36,7 +36,7 @@ export default function StatusBar() {
           </button>
         ))}
         {status?.cancel && <button onClick={status.cancel}>取消</button>}
-        {(status?.error || !!status?.actions?.length) && <button onClick={() => s.setStatus(null)}>知道了</button>}
+        {(status?.error || !!status?.actions?.length) && <button onClick={() => s.setStatus(null)}>{status?.dismiss ?? '知道了'}</button>}
       </div>
       <div className="status-right">
         <form
