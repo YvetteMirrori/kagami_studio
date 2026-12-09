@@ -135,7 +135,7 @@ def copy_app() -> None:
     print("\n== 4. 复制程序文件 ==")
     shutil.rmtree(APP, ignore_errors=True)
     APP.mkdir(parents=True)
-    for name in ("launcher.py", "updater.py"):
+    for name in ("launcher.py", "launch_io.py", "updater.py"):
         shutil.copy2(DESKTOP / name, APP / name)
     (APP / "version.json").write_text(json.dumps({"version": VERSION, "deps": deps_fingerprint(), "channel": CHANNEL}), encoding="utf-8")
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
