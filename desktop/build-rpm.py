@@ -42,7 +42,10 @@ RPM_VERSION = lc.UPSTREAM_VERSION.split("-")[0]
 RPM_RELEASE = "1"
 
 RPM_DEPENDS = ["glibc >= 2.28", "libgcc", "libstdc++", "zlib", "libgomp"]
-RPM_RECOMMENDS = ["libtbb", "chromium"]
+
+# Fedora 上 TBB 的包名是 tbb（Debian 才是 libtbb12 / libtbb）。
+# 它 Provides: libtbb.so.12()(64bit)，numba 的 TBB 线程层能直接用。
+RPM_RECOMMENDS = ["tbb", "chromium"]
 
 
 SPEC_HEADER = """# 由 desktop/build-rpm.py 生成，不要手改
@@ -271,3 +274,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

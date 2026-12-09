@@ -123,15 +123,37 @@ def install_deps(appdir: Path, python: Path) -> Path:
     site = appdir / "runtime" / "site-packages"
     site.mkdir(parents=True, exist_ok=True)
     start = time.time()
+    # 用**打进去的**那个 Python 跑 pip —— 它 import 标准库时会往
+    # runtime/python/ 里写 __pycache__，所以必须关掉字节码写入。
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     run([
         str(python / "bin" / "python3"), "-m", "pip", "install",
         "--target", str(site),
         "--no-warn-script-location",
-        "--no-compile",              # 不生成 pyc，减小体积；运行时首次导入会慢一点点
+        "--no-compile",              # 不生成 pyc，减小体积
         "-r", str(ROOT / "server" / "requirements.txt"),
-    ])
+    ], env=env)
     print(f"  用时 {time.time() - start:.0f}s，体积 {du(site):.0f} MB")
     return site
+
+
+def strip_bytecode(appdir: Path) -> None:
+    """把 AppDir 里的 __pycache__ / *.pyc 全清掉。
+
+    为什么要在最后统一清一次：pip 运行期间会往 runtime/python/ 里写字节码，
+    只在 copy_python 之后清一次不够 —— 实测那样打出来的包会多背几百个 .pyc。
+    （.deb / .rpm 那边是同一个问题，见 linux_common.strip_bytecode。）
+    """
+    before = du(appdir)
+    n = 0
+    for d in list(appdir.rglob("__pycache__")):
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+            n += 1
+    for f in list(appdir.rglob("*.pyc")):
+        f.unlink(missing_ok=True)
+        n += 1
+    print(f"  清掉 {n} 项字节码，{before:.0f} MB -> {du(appdir):.0f} MB")
 
 
 # ───────────────────────── 3.5 精简依赖 ─────────────────────────
@@ -375,6 +397,10 @@ def main() -> None:
         copy_models(appdir)
     else:
         step(5, "复制模型（跳过）")
+
+    step("5b", "清理字节码")
+    strip_bytecode(appdir)
+
     write_meta(appdir)
 
     native_out = args.out or (WORK / f"KagamiStudio-{VERSION}-x86_64.AppImage")

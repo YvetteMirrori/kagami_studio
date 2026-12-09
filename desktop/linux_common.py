@@ -100,13 +100,16 @@ def install_deps(stage: Path, python: Path) -> Path:
     site = stage / PREFIX.lstrip("/") / "runtime" / "site-packages"
     site.mkdir(parents=True, exist_ok=True)
     start = time.time()
+    # 用**暂存的** Python 跑 pip —— 它 import 标准库时会往 runtime/python/ 里
+    # 写 __pycache__。所以这个 env 必须传，否则打出来的包裹带上几百个 .pyc。
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
     run([
         str(python / "bin" / "python3"), "-m", "pip", "install",
         "--target", str(site),
         "--no-warn-script-location",
         "--no-compile",
         "-r", str(ROOT / "server" / "requirements.txt"),
-    ])
+    ], env=env)
     print(f"  用时 {time.time() - start:.0f}s，{du(site):.0f} MB")
     return site
 
@@ -298,6 +301,26 @@ def build_web() -> None:
     run("npm run build", cwd=ROOT / "web", shell=True)
 
 
+def strip_bytecode(stage: Path) -> None:
+    """把整个 stage 里的 __pycache__ / *.pyc 清掉。
+
+    为什么需要兜底：`install_deps` 用**暂存的** Python 跑 pip，pip 自己
+    import 标准库就会往 runtime/python/ 里写字节码。只在 copy_python 之后
+    清一次是不够的 —— 实测那样打出来的 rpm 里带着 495 个 .pyc、多了 7.9 MB，
+    而且卸载后还会剩下一堆运行期生成的，`rmdir` 清不掉那个目录。
+    """
+    before = du(stage)
+    n = 0
+    for d in list(stage.rglob("__pycache__")):
+        if d.is_dir():
+            shutil.rmtree(d, ignore_errors=True)
+            n += 1
+    for f in list(stage.rglob("*.pyc")):
+        f.unlink(missing_ok=True)
+        n += 1
+    print(f"  清掉 {n} 项字节码，{before:.0f} MB -> {du(stage):.0f} MB")
+
+
 def prepare_payload(stage: Path, *, skip_deps: bool, deps_tag: str) -> None:
     """填好 <stage>/usr/... 下的所有内容（不含模型）。"""
     step(2, "自带 Python")
@@ -315,3 +338,7 @@ def prepare_payload(stage: Path, *, skip_deps: bool, deps_tag: str) -> None:
 
     step(5, "程序文件")
     copy_app(stage, deps_tag)
+
+    # 最后统一清一次：pip 运行期间会在 runtime/python/ 里写字节码
+    step("5b", "清理字节码")
+    strip_bytecode(stage)
