@@ -7,15 +7,59 @@
 
 from __future__ import annotations
 
+import contextlib
+import os
 import threading
 import time
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+# 这两个要在 huggingface_hub / demucs 被导入之前设好。
+# 模型已经缓存在本地时，HuggingFace 的检查纯属白等（连不上会重试到 socket 超时）。
+os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
+from fastapi.middleware.cors import CORSMiddleware
 
+from . import warmup
 from .separate import router as separate_router
 
-app = FastAPI(title="kagami_studio server")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # 后台把模型和 numba 都跑热：用户第一次点「一键扒歌」时就不用再等下载和 JIT 编译
+    warmup.start_background()
+    yield
+
+
+app = FastAPI(title="kagami_studio server", lifespan=lifespan)
+
+# 平板端（tablet/，Capacitor）里的页面来源是 https://localhost，而接口在 http://<PC 的局域网 IP>:18765，
+# 属于跨域；分析和分轨又都用 application/octet-stream 提交，会先发 OPTIONS 预检。
+# 这是本机工具、不带 Cookie，所以放开任意来源最省事。
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["*"],
+    max_age=86400,
+)
+
+
+@app.middleware("http")
+async def _cross_origin_isolation_headers(request, call_next):
+    """给所有响应补 CORP。
+
+    App 内的页面现在带 COEP: require-corp（为了拿到 SharedArrayBuffer 跑多线程 WASM），
+    而 COEP 要求跨域子资源显式声明可以嵌入，否则会被拦截。后端是本机工具，
+    直接允许跨源嵌入即可。
+    """
+    response = await call_next(request)
+    response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
+    return response
+
 app.include_router(separate_router)
 
 # 模型只加载一次；GPU 同一时间只跑一个任务
@@ -23,18 +67,117 @@ _model_lock = threading.Lock()
 _beat_model = None
 _device = None
 
+# Beat This! 的权重（final0）校验值。
+# 它由 beat_this 从 CPJKU 的 CDN 下载，走 torch.hub.load_state_dict_from_url，
+# **本身不做完整性校验**。网络上任何一个坏包都会变成一个能加载但输出错乱的模型，
+# 而且不会有任何报错 —— 用户只会觉得「拍点怎么全歪了」。
+# 所以下载完自己算一遍 sha256。
+#
+# 换 beat-this 版本时这个值会变，要同步更新（先正常跑一次，看日志里报的实际值）。
+BEAT_WEIGHTS = "beat_this-final0.ckpt"
+BEAT_WEIGHTS_SHA256 = "8c328b45f59d8dd3dff219253ff6a8d6482be57d0133a29140e2febbf8eb8331"
 
-def _get_beat_model():
-    """懒加载 Beat This!（https://github.com/CPJKU/beat_this，MIT）。第一次会自动下载模型文件。"""
+
+def _beat_weights_path():
+    """torch.hub 把下载的权重放在 TORCH_HOME/hub/checkpoints 下"""
+    import os
+
+    root = os.environ.get("TORCH_HOME") or os.environ.get("XDG_CACHE_HOME")
+    base = Path(root) if root else Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".cache")
+    # torch 在不同平台用的路径不完全一样，两个都试
+    primary = base / ("" if root else "torch") / "hub" / "checkpoints" / BEAT_WEIGHTS
+    fallback = Path.home() / ".cache" / "torch" / "hub" / "checkpoints" / BEAT_WEIGHTS
+    return primary if primary.exists() else fallback
+
+
+def verify_beat_weights() -> None:
+    """权重下载好之后校验一次。不匹配就删掉并报错，让下次启动重新下。"""
+    import hashlib
+    import logging
+
+    path = _beat_weights_path()
+    if not path.exists():
+        # 还没下载，跳过（Audio2Beats 会去下，下完下次启动再校验）
+        return
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    if digest == BEAT_WEIGHTS_SHA256:
+        return
+    logging.error(
+        "Beat This! 权重校验失败：%s\n  期望 %s\n  实际 %s\n  已删除，下次会重新下载。",
+        path,
+        BEAT_WEIGHTS_SHA256,
+        digest,
+    )
+    with contextlib.suppress(OSError):
+        path.unlink()
+    raise RuntimeError("Beat This! 权重文件损坏，已删除，请重启后端重新下载")
+
+
+def get_beat_model():
+    """懒加载节拍模型。
+
+    优先用打包进来的 ONNX（`beat_final0.onnx`）：不需要 torch，启动快、内存小，
+    而且结果和 torch 版**逐帧完全一致**（实测 0.0 ms 差异）。
+    找不到 ONNX 文件才退回 beat_this 包。
+    """
     global _beat_model, _device
     if _beat_model is None:
+        from .beat_onnx import load_session
+        from .model_paths import model_path
+
+        onnx_path = model_path("beat_final0.onnx")
+        if onnx_path.is_file():
+            _device = "onnx-cpu"
+            _beat_model = ("onnx", load_session(onnx_path))
+            return _beat_model
+
         import torch
         from beat_this.inference import Audio2Beats
 
+        # 已经下载过的话，先校验再加载
+        verify_beat_weights()
+
         # Beat This! 模型小，在 Apple 芯片上 MPS 反而比 CPU 慢（30 秒片段约 2.7 秒对 0.5 秒），所以只用 CUDA 或 CPU
         _device = "cuda" if torch.cuda.is_available() else "cpu"
-        _beat_model = Audio2Beats(checkpoint_path="final0", device=_device, dbn=False)
+        _beat_model = ("torch", Audio2Beats(checkpoint_path="final0", device=_device, dbn=False))
+
+        # 第一次下载的话，这里才刚落地，再校验一遍
+        verify_beat_weights()
     return _beat_model
+
+
+def _run_beat(model, signal, sr):
+    """统一两种后端的调用方式，都返回 (beats, downbeats)。"""
+    kind, impl = model
+    if kind == "onnx":
+        from .beat_onnx import analyze
+
+        return analyze(signal, sr, impl)
+    return impl(signal, sr)
+
+
+def _analyze_pitch(signal, sr, model: str | None):
+    """音高识别：有 ONNX 模型就走 ONNX，没有退回 torchcrepe。
+
+    ONNX 版和 torch 版的差距，和 torch 自己跑两次的差距是同一个量级
+    （音分差中位 8、90% 分位 18~20）—— 那个噪声来自 torchcrepe 的 dither，
+    不是移植引入的。
+    """
+    from .pitch_onnx import analyze_pitch_onnx, has_onnx_model
+
+    # auto：ONNX 的 CPU 推理已经比 torch 的 CUDA 还快，所以直接用 full，不用为了
+    # 速度降级到 tiny（torch 版在纯 CPU 上选 tiny 是因为它实在慢）。
+    picked = model if model in ("tiny", "full") else "full"
+    if has_onnx_model(picked):
+        return analyze_pitch_onnx(signal, sr, picked)
+
+    from .pitch import analyze_pitch
+
+    return analyze_pitch(signal, sr, model)
+
+
+# 兼容原来的私有名字
+_get_beat_model = get_beat_model
 
 
 @app.get("/api/ping")
@@ -43,17 +186,51 @@ def ping():
     return {"app": "kagami_studio"}
 
 
+@app.post("/api/probe/echo")
+async def probe_echo(request: Request):
+    """只用来量上传吞吐：收下请求体，回报字节数。不做任何分析，也不会加载模型。"""
+    started = time.perf_counter()
+    body = await request.body()
+    return {"bytes": len(body), "seconds": round(time.perf_counter() - started, 4)}
+
+
+@app.get("/api/model/trunk.onnx")
+def model_trunk():
+    """把导出的 ONNX 模型给端侧基准测试下载（平板/手机上跑同一份权重做对比）。
+
+    模型由 server/export_onnx.py 生成，不在版本库里（109 MB）。
+    """
+
+    from fastapi.responses import FileResponse
+
+    from .model_paths import model_path
+
+    path = model_path("htdemucs6s_trunk.onnx")
+    if not path.exists():
+        raise HTTPException(404, "模型还没导出：在 server 目录运行 .venv\\Scripts\\python.exe export_onnx.py")
+    return FileResponse(path, media_type="application/octet-stream", filename="htdemucs6s_trunk.onnx")
+
+
 @app.get("/api/health")
 def health():
-    import torch
-
-    return {
+    """后端自检。torch 现在是可选的（纯 ONNX 包里根本没装），不能无条件 import。"""
+    info: dict = {
         "ok": True,
-        "cuda": torch.cuda.is_available(),
-        "mps": torch.backends.mps.is_available(),
-        "gpu": torch.cuda.get_device_name(0) if torch.cuda.is_available() else None,
+        "cuda": False,
+        "mps": False,
+        "gpu": None,
         "beat_model_loaded": _beat_model is not None,
+        "backend": "onnx",
     }
+    try:
+        import torch
+    except ImportError:
+        return info
+    info["backend"] = "torch+onnx"
+    info["cuda"] = torch.cuda.is_available()
+    info["mps"] = torch.backends.mps.is_available()
+    info["gpu"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
+    return info
 
 
 MAX_SECONDS = 20 * 60
@@ -83,9 +260,9 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
 
     def run():
         with _model_lock:
-            model = _get_beat_model()
+            model = get_beat_model()
             started = time.perf_counter()
-            beats, downbeats = model(signal, sr)
+            beats, downbeats = _run_beat(model, signal, sr)
             return beats, downbeats, time.perf_counter() - started
 
     # 推理是同步的，放到线程里，避免卡住事件循环
@@ -103,7 +280,7 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
 
 @app.post("/api/analyze/chords")
 async def analyze_chords_endpoint(request: Request, sr: int = Query(..., ge=8000, le=192000)):
-    """和弦识别（librosa 色度 + 模板 + Viterbi，见 chords.py）。返回每段和弦的起止时间、名称和全曲的调。"""
+    """和弦识别（BTC 模型，见 chords.py）。返回每段和弦的起止时间、名称和全曲的调。"""
     signal = await _read_pcm(request, sr)
 
     def run():
@@ -152,7 +329,7 @@ async def analyze_onsets(request: Request, sr: int = Query(..., ge=8000, le=1920
     times, strengths, elapsed = await run_in_threadpool(run)
     # 回退后可能有两个瞬变落到同一位置，只保留强的那个
     onsets: dict[float, float] = {}
-    for t, s in zip(times, strengths):
+    for t, s in zip(times, strengths, strict=False):
         key = round(float(t), 4)
         onsets[key] = max(onsets.get(key, 0.0), round(float(s), 3))
     return {
@@ -163,16 +340,24 @@ async def analyze_onsets(request: Request, sr: int = Query(..., ge=8000, le=1920
 
 
 @app.post("/api/analyze/pitch")
-async def analyze_pitch_endpoint(request: Request, sr: int = Query(..., ge=8000, le=192000)):
-    """人声音高线（torchcrepe，见 pitch.py）。返回每 hop 秒一个 MIDI 音分（0 = 不是人声）。"""
+async def analyze_pitch_endpoint(
+    request: Request,
+    sr: int = Query(..., ge=8000, le=192000),
+    model: str = Query("auto"),
+):
+    """人声音高线（torchcrepe，见 pitch.py）。返回每 hop 秒一个 MIDI 音分（0 = 不是人声）。
+
+    model=auto（默认）按有没有显卡自动选：有显卡 full，只有 CPU 用 tiny。
+    也可以强制 tiny / full —— 两者参数量差 45 倍，精度和速度都不一样，
+    用户可以在「个性化」里指定。
+    """
     signal = await _read_pcm(request, sr)
+    want = model if model in ("tiny", "full") else None
 
     def run():
-        from .pitch import analyze_pitch
-
         started = time.perf_counter()
         with _model_lock:
-            result = analyze_pitch(signal, sr)
+            result = _analyze_pitch(signal, sr, want)
         result["elapsed"] = round(time.perf_counter() - started, 3)
         result["duration"] = len(signal) / sr
         return result

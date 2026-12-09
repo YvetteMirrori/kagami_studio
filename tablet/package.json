@@ -1,0 +1,20 @@
+{
+  "name": "kagami-tablet",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "kagami_studio 平板端壳（Capacitor）：装载 web/ 构建产物，算力走 PC 上的 server/",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android",
+    "apk": "cd android && gradlew.bat assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0",
+    "@capacitor/filesystem": "^7.1.9"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

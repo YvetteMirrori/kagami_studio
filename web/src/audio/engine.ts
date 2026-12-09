@@ -500,6 +500,28 @@ class ProjectEngine {
     else await this.play()
   }
 
+  /**
+   * 预备拍：不启动走带，只单独响 N 小节的节拍器，响完 resolve。
+   *
+   * 录音前必须有这个 —— 否则按下录音键的瞬间就开始录，
+   * 第一句必然被吞掉（人还没准备好，手指还压在按键上）。
+   *
+   * 音高 / 力度 / 速度都用和走带里同一套，听起来才是同一件事。
+   */
+  async countIn(bars: number, beatsPerBar: number, bpm: number): Promise<void> {
+    if (bars <= 0 || !this.clickOn || !this.synth) return
+    const perBar = Math.max(1, Math.round(beatsPerBar))
+    const spb = 60 / Math.max(20, bpm)
+    const beats = Math.round(bars) * perBar
+    const now = Tone.now() + 0.12
+    for (let i = 0; i < beats; i++) {
+      const level = i % perBar === 0 ? 3 : 2
+      this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, now + i * spb, CLICK_VELOCITY[level as 1 | 2 | 3])
+    }
+    // 最后一拍要响完再交还，所以多等一点
+    await new Promise((r) => setTimeout(r, ((beats - 1) * spb + 0.3) * 1000))
+  }
+
   seek(seconds: number): void {
     const wasPlaying = this.playing
     if (wasPlaying) this.pause()

@@ -3,6 +3,7 @@ import { engine, usePlayhead } from '../../audio/engine'
 import { deleteLyrics, insertLyric, lrcTime, lyricBlocks, setLyric, shiftLyrics } from '../../daw/lyrics'
 import { useSession, type Session } from '../../daw/sessionContext'
 import { importLyricsText } from '../lyricsImport'
+import { closestFrom, isTypingTarget } from '../dom'
 
 /** 一路打点的快捷键：把播放头的时间给选中的那句，然后选到下一句 */
 export const TAP_KEY = 'l'
@@ -62,7 +63,7 @@ export default function LyricsEditor() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key.toLowerCase() !== TAP_KEY || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
-      if ((e.target as HTMLElement).closest('input, textarea, select, [contenteditable]')) return
+      if (isTypingTarget(e.target)) return
       const { s: cur, selected: picked, lines: ls } = latest.current
       if (!ls.length) return
       e.preventDefault()
@@ -83,7 +84,7 @@ export default function LyricsEditor() {
 
   // 列表里（不在输入框里）的键盘：Ctrl+A 全选、Delete 删除选中的句子、Esc 取消选择
   const onListKey = (e: React.KeyboardEvent) => {
-    if ((e.target as HTMLElement).closest('input, textarea')) return
+    if (closestFrom(e.target, 'input, textarea')) return
     const key = e.key.toLowerCase()
     if ((e.ctrlKey || e.metaKey) && key === 'a') select(lines.map((l) => l.id), lines[0]?.id ?? null)
     else if ((key === 'delete' || key === 'backspace') && selected.size) deleteLyrics(s, selected)
@@ -172,7 +173,7 @@ export default function LyricsEditor() {
               line={l}
               playing={l.id === currentId}
               selected={selected.has(l.id)}
-              onPick={(e) => !(e.target as HTMLElement).closest('button') && clickRow(e, i)}
+              onPick={(e) => !closestFrom(e.target, 'button') && clickRow(e, i)}
               onStamp={() => select([l.id], l.id)}
             />
           ))}

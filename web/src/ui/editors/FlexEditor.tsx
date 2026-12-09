@@ -3,7 +3,9 @@ import { activeMarkers, isMoved, resetFlex } from '../../audio/flex'
 import { isFollowing } from '../../daw/follow'
 import { currentGroup, detectFlex, quantizeFlex, setFlexOn, setFollow } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
+import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
+import { SectionHeading } from './SectionHeading'
 
 const MAX_THRESHOLD = 0.6
 const MIN_THRESHOLD = 0.02
@@ -20,6 +22,8 @@ const AMOUNTS = [100, 75, 50, 25]
 
 /** Flex 编辑：瞬变检测、灵敏度、量化、复原、跟随项目速度。标记在编排区的片段上拖 */
 export default function FlexEditor() {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const g = currentGroup(s)
   const [grid, setGrid] = useState(1)
@@ -33,10 +37,8 @@ export default function FlexEditor() {
   return (
     <div className="editor-form">
       <section className="ed-section">
-        <h3>
-          Flex：<span className="accent-text">{g.name}</span>
-          {isFollowing(g) && <span className="tag ok">跟随速度</span>}
-        </h3>
+        <SectionHeading helpId="flex.intro">Flex：<span className="accent-text">{g.name}</span>
+          {isFollowing(g) && <span className="tag ok">跟随速度</span>}</SectionHeading>
         <div className="ed-row">
           <button className={g.flexOn ? 'on flex' : ''} onClick={() => setFlexOn(s, g, !g.flexOn)} aria-pressed={g.flexOn}>
             Flex {g.flexOn ? '开' : '关'}
@@ -51,11 +53,6 @@ export default function FlexEditor() {
             </span>
           )}
         </div>
-        <p className="hint">
-          和 Logic 一样：打开 Flex，这首歌（连同分轨）就跟随速度轨，在速度轨上拖动或改 BPM，它就变快变慢，音高不变。
-          瞬变标记用来手动微调：打开「在片段上显示标记」（⌘F）后，在编排区拖动橙色竖线移动瞬变，两边的音频会变速不变调地拉伸或压缩；双击片段加标记，按住 Option / Alt 点标记删除。
-          主音轨和分轨一起变。
-        </p>
       </section>
 
       {flex && (
@@ -97,15 +94,11 @@ export default function FlexEditor() {
 
       {g.flexOn && (
         <section className="ed-section">
-          <h3>跟随项目速度（变速）</h3>
+          <SectionHeading helpId="flex.follow">跟随项目速度（变速）</SectionHeading>
           <div className="ed-row">
             <button className={isFollowing(g) ? 'on' : ''} aria-pressed={isFollowing(g)} onClick={() => setFollow(s, g, !isFollowing(g))}>
               {isFollowing(g) ? '跟随速度：开' : '跟随速度：关'}
             </button>
-            <span className="hint">
-              开（默认）：音频按拍绑定在网格上，改速度就跟着变。关：只保留手动拖的瞬变标记，不跟随速度（Logic 片段检查器里的「Flex 和跟随」）。
-              想把忽快忽慢的歌拉成稳定的速度，用「速度与拍子 → 用平均速度对齐」。
-            </span>
           </div>
         </section>
       )}

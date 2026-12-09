@@ -41,9 +41,12 @@ import { isLinked, type TrackTempo } from '../daw/tempoNodes'
 import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
 import { alpha, useCanvas, useSize } from './canvas'
+import { cssVar } from './theme'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { sc, useKeyPlatform } from './keys'
 import { chordName, parseChord, transposeChord } from './music'
 import TrackHeader from './TrackHeader'
+import { InlineHelp } from './editors/SectionHeading'
 
 export const HEAD_W = 210
 const ROW_H = 66
@@ -65,6 +68,8 @@ type Drag =
   | { kind: 'flex'; groupId: string; markerId: number; t0: number; o0: number; key: string }
 
 export default function Arrange() {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const { doc, ui, setUi } = s
   const lanesRef = useRef<HTMLDivElement>(null)
@@ -108,7 +113,7 @@ export default function Arrange() {
     return () => cancelAnimationFrame(raf)
   }, [playing])
 
-  // —— 滚轮：⌘/Ctrl 缩放（以鼠标为中心）；横向滚动；竖向交给音轨区 ——
+  // —— 滚轮：Ctrl 缩放（以鼠标为中心）；横向滚动；竖向交给音轨区 ——
   useEffect(() => {
     const el = lanesRef.current
     if (!el) return
@@ -142,29 +147,141 @@ export default function Arrange() {
     el.scrollLeft = Math.max(0, (scrollT + 2) * zoom)
   }, [scrollT, zoom])
 
-  const openMenu = (e: React.MouseEvent, extra: MenuItem[] = []) => {
-    e.preventDefault()
+  const openMenuAt = (x: number, y: number, extra: MenuItem[] = []) => {
     const at = snapBeat(doc.meters, beatOf(doc, engine.seconds), ui.snap)
     const hasSel = ui.selected.length > 0 || (!!ui.range && ui.range.end > ui.range.start)
     setMenu({
-      x: e.clientX,
-      y: e.clientY,
+      x,
+      y,
       items: [
         ...extra,
-        { label: '剪切', shortcut: '⌘X', disabled: !hasSel, action: () => cutSelection(s) },
-        { label: '拷贝', shortcut: '⌘C', disabled: !hasSel, action: () => void copySelection(s) },
-        { label: '粘贴到播放头', shortcut: '⌘V', disabled: !s.clipboard, action: () => pasteAt(s, at) },
-        { label: '插入粘贴（后面的内容后移）', shortcut: '⇧⌘V', disabled: !s.clipboard, action: () => pasteAt(s, at, true) },
-        { label: '删除', shortcut: '⌫', disabled: !hasSel, action: () => deleteSelection(s) },
-        { label: '删除并前移（波纹删除）', shortcut: '⇧⌫', disabled: !ui.range, action: () => deleteSelection(s, true) },
-        { label: '重复', shortcut: '⌘D', disabled: !hasSel, action: () => duplicateSelection(s) },
+        { label: '剪切', shortcut: sc('mod+x'), disabled: !hasSel, action: () => cutSelection(s) },
+        { label: '拷贝', shortcut: sc('mod+c'), disabled: !hasSel, action: () => void copySelection(s) },
+        { label: '粘贴到播放头', shortcut: sc('mod+v'), disabled: !s.clipboard, action: () => pasteAt(s, at) },
+        { label: '插入粘贴（后面的内容后移）', shortcut: sc('mod+shift+v'), disabled: !s.clipboard, action: () => pasteAt(s, at, true) },
+        { label: '删除', shortcut: sc('backspace'), disabled: !hasSel, action: () => deleteSelection(s) },
+        { label: '删除并前移（波纹删除）', shortcut: sc('shift+backspace'), disabled: !ui.range, action: () => deleteSelection(s, true) },
+        { label: '重复', shortcut: sc('mod+d'), disabled: !hasSel, action: () => duplicateSelection(s) },
         { separator: true },
-        { label: '在播放头处切开', shortcut: '⌘T', action: () => splitAt(s, at) },
+        { label: '在播放头处切开', shortcut: sc('mod+t'), action: () => splitAt(s, at) },
         { label: '按选区两端切开', disabled: !ui.range, action: () => splitRange(s) },
         { label: '把选区设为循环', disabled: !ui.range, action: () => ui.range && setUi({ cycle: { start: ui.range.start, end: ui.range.end }, cycleOn: true }) },
       ],
     })
   }
+
+  /*
+   * 触摸手势的 useEffect 是「挂载时绑一次」的，但 openMenuAt 会读 doc / ui / s。
+   * 直接把它写进依赖数组会导致每次渲染都重新绑事件（很贵）。
+   * 用 ref 存最新版本，effect 里通过 ref 调用 —— 既能拿到最新状态，又不用重绑。
+   */
+  const openMenuAtRef = useRef(openMenuAt)
+  // 在 effect 里更新，而不是渲染期间直接赋值：渲染期写 ref 在并发渲染 / 严格模式下
+  // 会被重复执行，可能读到半成品（oxlint 的 react(refs) 就是在说这个）。
+  // 不写依赖数组 = 每次渲染后同步一次，正好是「最新版本」语义。
+  useEffect(() => {
+    openMenuAtRef.current = openMenuAt
+  })
+
+  const openMenu = (e: React.MouseEvent, extra: MenuItem[] = []) => {
+    e.preventDefault()
+    openMenuAt(e.clientX, e.clientY, extra)
+  }
+
+  /*
+   * 触摸手势。鼠标能做的三件事，在平板上得用手势补齐：
+   *
+   *   · 双指捏合   → 缩放（以双指中点为锚点）
+   *   · 双指平移   → 横向滚动
+   *   · 单指长按   → 弹上下文菜单（原来只有右键能弹）
+   *
+   * 单指拖动保持原样（拖片段、拖播放头），所以这里只接双指和长按，
+   * 一旦检测到移动就取消长按计时器。
+   */
+  useEffect(() => {
+    const el = lanesRef.current
+    if (!el) return
+
+    let pinch: { d0: number; z0: number; at: number } | null = null
+    let pressTimer: number | null = null
+    let pressPt: { x: number; y: number } | null = null
+
+    const cancelPress = () => {
+      if (pressTimer !== null) {
+        clearTimeout(pressTimer)
+        pressTimer = null
+      }
+      pressPt = null
+    }
+
+    const dist = (t: TouchList) =>
+      Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+
+    const onStart = (e: TouchEvent) => {
+      const rect = el.getBoundingClientRect()
+      if (e.touches.length >= 2) {
+        cancelPress()
+        const v = viewRef.current
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2
+        const px = midX - rect.left - HEAD_W
+        // 记住「双指中点下面那个音乐位置」，之后每帧把它重新钉在中点下：
+        // 手指分开 = 放大，手指整体移动 = 平移，一个公式同时满足
+        pinch = { d0: Math.max(1, dist(e.touches)), z0: v.zoom, at: v.t(px) }
+        return
+      }
+      if (e.touches.length !== 1) return
+      const t = e.touches[0]
+      // 左侧表头区域不弹菜单（那里是轨道名/按钮）
+      if (t.clientX - rect.left <= HEAD_W) return
+      pressPt = { x: t.clientX, y: t.clientY }
+      pressTimer = window.setTimeout(() => {
+        pressTimer = null
+        if (pressPt) {
+          openMenuAtRef.current(pressPt.x, pressPt.y)
+          pressPt = null
+        }
+      }, 550)
+    }
+
+    const onMove = (e: TouchEvent) => {
+      if (e.touches.length >= 2 && pinch) {
+        e.preventDefault()
+        const rect = el.getBoundingClientRect()
+        const ratio = dist(e.touches) / pinch.d0
+        const z = Math.min(800, Math.max(2, pinch.z0 * ratio))
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2
+        const px = midX - rect.left - HEAD_W
+        setUi({ zoom: z })
+        setScrollT(pinch.at - px / z)
+        return
+      }
+      if (e.touches.length === 1 && pressPt) {
+        const t = e.touches[0]
+        if (Math.abs(t.clientX - pressPt.x) > 10 || Math.abs(t.clientY - pressPt.y) > 10) {
+          cancelPress()
+        }
+      }
+    }
+
+    const onEnd = (e: TouchEvent) => {
+      if (e.touches.length === 0) {
+        cancelPress()
+        pinch = null
+      }
+    }
+
+    el.addEventListener('touchstart', onStart, { passive: true })
+    el.addEventListener('touchmove', onMove, { passive: false })
+    el.addEventListener('touchend', onEnd, { passive: true })
+    el.addEventListener('touchcancel', onEnd, { passive: true })
+    return () => {
+      cancelPress()
+      el.removeEventListener('touchstart', onStart)
+      el.removeEventListener('touchmove', onMove)
+      el.removeEventListener('touchend', onEnd)
+      el.removeEventListener('touchcancel', onEnd)
+    }
+  }, [setUi])
 
   return (
     <div className="arrange" ref={lanesRef}>
@@ -206,9 +323,8 @@ export default function Arrange() {
         ))}
         {doc.tracks.length === 0 && (
           <div className="empty-hint">
-            把音频文件（WAV / MP3 / M4A / FLAC / OGG）或 .kagami 工程拖进窗口，或者用「文件 → 导入音频」。
-            <br />
-            导入后点上面的「一键扒歌」：自动识别速度、对好网格，分成六轨，再识别人声音高线。
+            把音频拖进窗口，或用「文件 → 导入音频」
+            <InlineHelp helpId="arrange.empty" />
           </div>
         )}
         <div className="stage">
@@ -238,7 +354,38 @@ export default function Arrange() {
 
 /* ============================== 标尺 ============================== */
 
-function drawGrid(g: CanvasRenderingContext2D, s: Session, v: View, h: number, strong = 'rgba(255,255,255,0.10)', weak = 'rgba(255,255,255,0.04)') {
+/**
+ * canvas 的配色。
+ *
+ * 绘制发生在 <canvas> 上，CSS 变量管不到，所以每次绘制时主动从 CSS 变量读一遍。
+ * 主题切换时 useCanvas 会把 theme 当依赖重画，于是这里读到的自然就是新的一套颜色。
+ */
+function cv() {
+  return {
+    lane: cssVar('--cv-lane', '#202125'),
+    laneAlt: cssVar('--cv-lane-alt', '#1d1e22'),
+    ruler: cssVar('--cv-ruler', '#26272c'),
+    grid: cssVar('--cv-grid', 'rgba(255,255,255,0.10)'),
+    gridWeak: cssVar('--cv-grid-weak', 'rgba(255,255,255,0.04)'),
+    text: cssVar('--cv-text', '#c9cad0'),
+    textDim: cssVar('--cv-text-dim', '#6f7178'),
+    line: cssVar('--cv-line', 'rgba(255,255,255,0.08)'),
+    ink: cssVar('--cv-ink', '#ffffff'),
+    // 和弦 / 歌词文字在两种主题下要用不同的深浅，否则浅底上看不清
+    chordText: cssVar('--cv-chord-text', '#e8e2ff'),
+    lyricsText: cssVar('--cv-lyrics-text', '#f6e3e8'),
+  }
+}
+
+/** 只取「墨色」：波形、选中描边这些需要和背景反差的线条用 */
+function cvInk() {
+  return cssVar('--cv-ink', '#ffffff')
+}
+
+function drawGrid(g: CanvasRenderingContext2D, s: Session, v: View, h: number, strong?: string, weak?: string) {
+  const c = cv()
+  const strongLine = strong ?? c.grid
+  const weakLine = weak ?? c.gridWeak
   const { doc } = s
   const bars = barsInRange(doc, v.t(0), v.t(v.width))
   const barPx = bars.length > 1 ? v.x(bars[1].time) - v.x(bars[0].time) : 999
@@ -246,13 +393,13 @@ function drawGrid(g: CanvasRenderingContext2D, s: Session, v: View, h: number, s
   for (const b of bars) {
     const x = Math.round(v.x(b.time)) + 0.5
     if (b.bar % every === 0) {
-      g.fillStyle = strong
+      g.fillStyle = strongLine
       g.fillRect(x, 0, 1, h)
     }
     if (barPx > 60) {
       const per = barAtBeat(doc.meters, b.beat).beatsPerBar
       for (let k = 1; k < per; k++) {
-        g.fillStyle = weak
+        g.fillStyle = weakLine
         g.fillRect(Math.round(v.x(timeOf(doc, b.beat + k))) + 0.5, 0, 1, h)
       }
     }
@@ -264,48 +411,83 @@ function Ruler({ view }: { view: View }) {
   const s = useSession()
   const { doc, ui, setUi } = s
   const drag = useRef<{ kind: 'cycle' | 'seek'; start: number } | null>(null)
+  /** 顶部的标记带高度；下面的循环 / 小节数字整体往下让出这一条 */
+  const MARK_H = 14
   const ref = useCanvas(
     (g, w, h) => {
-      g.fillStyle = '#26272c'
+      const c = cv()
+      g.fillStyle = c.ruler
       g.fillRect(0, 0, w, h)
-      // 循环范围
+      // 循环范围（让出顶部标记带）
       if (ui.cycle) {
         const x0 = view.x(timeOf(doc, ui.cycle.start))
         const x1 = view.x(timeOf(doc, ui.cycle.end))
-        g.fillStyle = ui.cycleOn ? 'rgba(226,185,59,0.85)' : 'rgba(226,185,59,0.25)'
-        g.fillRect(x0, 1, x1 - x0, 11)
+        g.fillStyle = ui.cycleOn ? cssVar('--cv-cycle', '#e2b93b') : cssVar('--cv-cycle-weak', 'rgba(226,185,59,0.25)')
+        g.fillRect(x0, MARK_H + 1, x1 - x0, 11)
       }
-      const { bars, every } = drawGrid(g, s, view, h, 'rgba(255,255,255,0)', 'rgba(255,255,255,0)')
+      const { bars, every } = drawGrid(g, s, view, h, 'rgba(0,0,0,0)', 'rgba(0,0,0,0)')
       g.font = '10px -apple-system, sans-serif'
       g.textBaseline = 'middle'
       for (const b of bars) {
         const x = Math.round(view.x(b.time)) + 0.5
         if (b.bar % every !== 0) {
-          g.fillStyle = 'rgba(255,255,255,0.18)'
+          g.fillStyle = c.grid
           g.fillRect(x, h - 5, 1, 5)
           continue
         }
-        g.fillStyle = 'rgba(255,255,255,0.45)'
+        g.fillStyle = c.textDim
         g.fillRect(x, h - 11, 1, 11)
-        g.fillStyle = b.bar < 0 ? '#6c6e76' : '#c9cad0'
+        g.fillStyle = b.bar < 0 ? c.textDim : c.text
         g.fillText(String(b.bar + 1), x + 3, h - 7)
       }
-      g.fillStyle = 'rgba(255,255,255,0.08)'
+      /*
+       * 顶部标记带：每个标记一条竖线 + 一个名字。
+       * 标尺是小节数字（"在哪"），标记带是段落（"这是哪一段"），
+       * 两件事分开画，扫一眼就知道自己在歌的什么位置。
+       */
+      if (doc.markers.length) {
+        const marker = cssVar('--cv-marker', '#38bdf8')
+        g.font = '600 9px -apple-system, sans-serif'
+        for (const m of doc.markers) {
+          const x = Math.round(view.x(timeOf(doc, m.beat)))
+          if (x < -80 || x > w + 80) continue
+          g.fillStyle = marker
+          g.fillRect(x, 0, 2, MARK_H)
+          const tw = g.measureText(m.name).width
+          if (tw > 8) {
+            g.fillStyle = marker
+            g.globalAlpha = 0.18
+            g.fillRect(x + 2, 1, tw + 6, MARK_H - 2)
+            g.globalAlpha = 1
+            g.fillText(m.name, x + 5, MARK_H / 2)
+          }
+        }
+      }
+      g.fillStyle = c.line
       g.fillRect(0, h - 1, w, 1)
     },
-    [view, doc.tempo, doc.meters, doc.beatUnit, ui.cycle, ui.cycleOn],
+    [view, doc.tempo, doc.meters, doc.beatUnit, ui.cycle, ui.cycleOn, doc.markers],
   )
   const beatAtPx = (e: React.PointerEvent) => beatOf(doc, view.t(e.clientX - e.currentTarget.getBoundingClientRect().left))
   const snap = ui.snap === 'off' ? 'beat' : ui.snap
   return (
     <div
       className="lane ruler"
-      title="上半部分拖动：设循环范围；下半部分点击 / 拖动：移动播放头"
+      title="顶部：点标记跳到那一段（拖可以移动它）；中间：拖动设循环；下面：点击 / 拖动移动播放头"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top
         const b = beatAtPx(e)
-        if (y < 13) {
+        if (y < MARK_H) {
+          // 点到哪个标记就跳到哪；顺带把它设为「当前」
+          const hit = doc.markers.find((m) => Math.abs(view.x(timeOf(doc, m.beat)) - (e.clientX - e.currentTarget.getBoundingClientRect().left)) < 40)
+          if (hit) {
+            setUi({ currentMarker: hit.id })
+            engine.seek(Math.max(0, timeOf(doc, hit.beat)))
+          }
+          return
+        }
+        if (y < MARK_H + 13) {
           const start = snapFloor(doc.meters, b, snap === 'bar' ? 'bar' : snap)
           drag.current = { kind: 'cycle', start }
         } else {
@@ -345,31 +527,32 @@ function ChordLane({ view }: { view: View }) {
   const [edit, setEdit] = useState<{ index: number; x: number; text: string } | null>(null)
   const ref = useCanvas(
     (g, w, h) => {
-      g.fillStyle = '#202125'
+      const c = cv()
+      g.fillStyle = c.lane
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
       g.font = '600 11px -apple-system, sans-serif'
       g.textBaseline = 'middle'
-      doc.chords.forEach((c) => {
-        const x0 = view.x(c.start)
-        const x1 = view.x(c.end)
-        if (x1 < 0 || x0 > w || c.label === 'N') return
-        g.fillStyle = 'rgba(143,116,255,0.22)'
+      doc.chords.forEach((chord) => {
+        const x0 = view.x(chord.start)
+        const x1 = view.x(chord.end)
+        if (x1 < 0 || x0 > w || chord.label === 'N') return
+        g.fillStyle = cssVar('--cv-chord-weak', 'rgba(143,116,255,0.22)')
         g.fillRect(x0 + 0.5, 3, Math.max(1, x1 - x0 - 1), h - 6)
-        g.fillStyle = 'rgba(143,116,255,0.9)'
+        g.fillStyle = cssVar('--cv-chord', 'rgba(143,116,255,0.9)')
         g.fillRect(x0 + 0.5, 3, 2, h - 6)
         if (x1 - x0 > 16) {
           g.save()
           g.beginPath()
           g.rect(x0, 0, x1 - x0 - 2, h)
           g.clip()
-          g.fillStyle = '#e8e2ff'
-          g.fillText(chordName(c, doc.key, doc.transpose), Math.max(x0, 0) + 6, h / 2)
+          g.fillStyle = c.chordText
+          g.fillText(chordName(chord, doc.key, doc.transpose), Math.max(x0, 0) + 6, h / 2)
           g.restore()
         }
       })
       if (!doc.chords.length) {
-        g.fillStyle = '#5f616a'
+        g.fillStyle = c.textDim
         g.font = '11px -apple-system, sans-serif'
         g.fillText('分析 → 识别和弦', 8, h / 2)
       }
@@ -439,7 +622,8 @@ function LyricsLane({ view }: { view: View }) {
   const blocks = useMemo(() => lyricBlocks(doc), [doc])
   const ref = useCanvas(
     (g, w, h) => {
-      g.fillStyle = '#202125'
+      const c = cv()
+      g.fillStyle = c.lane
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
       g.font = '12px -apple-system, "Microsoft YaHei", sans-serif'
@@ -448,22 +632,22 @@ function LyricsLane({ view }: { view: View }) {
         const x0 = view.x(b.start)
         const x1 = view.x(b.end)
         if (x1 < 0 || x0 > w) continue
-        g.fillStyle = 'rgba(224,112,138,0.18)'
+        g.fillStyle = cssVar('--cv-lyric-weak', 'rgba(224,112,138,0.18)')
         g.fillRect(x0 + 0.5, 3, Math.max(1, x1 - x0 - 1), h - 6)
-        g.fillStyle = 'rgba(224,112,138,0.95)'
+        g.fillStyle = cssVar('--cv-lyric', 'rgba(224,112,138,0.95)')
         g.fillRect(x0 + 0.5, 3, 2, h - 6)
         if (x1 - x0 > 14) {
           g.save()
           g.beginPath()
           g.rect(x0, 0, x1 - x0 - 2, h)
           g.clip()
-          g.fillStyle = '#f6e3e8'
+          g.fillStyle = c.lyricsText
           g.fillText(b.line.text, Math.max(x0, 0) + 6, h / 2)
           g.restore()
         }
       }
       if (!blocks.length) {
-        g.fillStyle = '#5f616a'
+        g.fillStyle = c.textDim
         g.font = '11px -apple-system, sans-serif'
         g.fillText(doc.lyrics.length ? '歌词还没对时间：在下方「歌词」里打点' : '文件 → 导入歌词，或在下方「歌词」里粘贴', 8, h / 2)
       }
@@ -569,19 +753,20 @@ function TempoLane({ view }: { view: View }) {
   const sel = ui.range && ui.range.end > ui.range.start ? ui.range : null
   const ref = useCanvas(
     (g, w, h) => {
-      g.fillStyle = '#1d1e22'
+      const c = cv()
+      g.fillStyle = c.laneAlt
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
       if (sel) {
         const x0 = Math.max(0, view.x(timeOf(doc, sel.start)))
         const x1 = Math.min(w, view.x(timeOf(doc, sel.end)))
-        g.fillStyle = 'rgba(120,160,255,0.16)'
+        g.fillStyle = cssVar('--cv-sel-weak', 'rgba(120,160,255,0.16)')
         g.fillRect(x0, 0, x1 - x0, h)
       }
       if (seg) {
         const x0 = Math.max(0, view.x(timeOf(doc, seg.a)))
         const x1 = Math.min(w, view.x(timeOf(doc, seg.b)))
-        g.fillStyle = 'rgba(105,210,155,0.12)'
+        g.fillStyle = cssVar('--cv-tempo-weak', 'rgba(105,210,155,0.12)')
         g.fillRect(x0, 0, x1 - x0, h)
       }
       const y = (bpm: number) => yOf(bpm, h)
@@ -591,9 +776,9 @@ function TempoLane({ view }: { view: View }) {
       for (let px = 0; px <= w; px += 2) g.lineTo(px, y(tempoAtTime(doc, view.t(px))))
       g.lineTo(w, h - BEAT_ZONE)
       g.closePath()
-      g.fillStyle = 'rgba(105,210,155,0.10)'
+      g.fillStyle = cssVar('--cv-tempo-fill', 'rgba(105,210,155,0.1)')
       g.fill()
-      g.strokeStyle = '#69d29b'
+      g.strokeStyle = cssVar('--cv-tempo', '#69d29b')
       g.lineWidth = 1.5
       g.beginPath()
       for (let px = 0; px <= w; px += 2) {
@@ -606,7 +791,7 @@ function TempoLane({ view }: { view: View }) {
         const beats = doc.tempo.beats
         // 速度点：点之间连直线，点上标速度
         if (nodes.length) {
-          g.strokeStyle = 'rgba(255,255,255,0.85)'
+          g.strokeStyle = c.ink
           g.lineWidth = 1
           g.beginPath()
           nodes.forEach((n, j) => {
@@ -622,7 +807,7 @@ function TempoLane({ view }: { view: View }) {
           nodes.forEach((n, j) => {
             const x = view.x(beats[n.i])
             if (x < -8 || x > w + 8) return
-            g.fillStyle = '#ffffff'
+            g.fillStyle = c.ink
             g.beginPath()
             g.arc(x, y(n.bpm), 3.5, 0, Math.PI * 2)
             g.fill()
@@ -632,9 +817,9 @@ function TempoLane({ view }: { view: View }) {
             lastLabel = x
             const label = n.bpm.toFixed(1)
             const ly = Math.min(h - BEAT_ZONE - 8, Math.max(8, y(n.bpm) + (y(n.bpm) < 18 ? 10 : -9)))
-            g.fillStyle = 'rgba(0,0,0,0.55)'
+            g.fillStyle = cssVar('--cv-tip-bg', 'rgba(0,0,0,0.55)')
             g.fillRect(x + 4, ly - 6, g.measureText(label).width + 6, 12)
-            g.fillStyle = '#f2f3f5'
+            g.fillStyle = cssVar('--cv-tip-text', '#f2f3f5')
             g.fillText(label, x + 7, ly)
           })
         }
@@ -646,13 +831,13 @@ function TempoLane({ view }: { view: View }) {
             if (x < -2 || x > w + 2) return
             const n = i - (doc.tempo.kind === 'track' ? doc.tempo.anchor : 0)
             const down = barAtBeat(doc.meters, n).inBar < 1e-6
-            g.fillStyle = down ? '#f2f3f5' : 'rgba(242,243,245,0.45)'
+            g.fillStyle = down ? c.ink : alpha(c.ink, 0.45)
             g.fillRect(Math.round(x) - 1, down ? h - BEAT_ZONE : h - 6, 2, down ? BEAT_ZONE : 6)
           })
         }
       }
       g.font = '10px -apple-system, sans-serif'
-      g.fillStyle = '#8d8f97'
+      g.fillStyle = c.textDim
       g.textBaseline = 'top'
       g.fillText(`${Math.round(range[1])}`, 3, 2)
       g.textBaseline = 'bottom'
@@ -903,16 +1088,18 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
 
   const ref = useCanvas(
     (g, w, h) => {
-      g.fillStyle = row % 2 ? '#1c1d21' : '#1e1f23'
+      const c = cv()
+      // 相邻行交替深浅，方便看一条轨延伸到哪
+      g.fillStyle = row % 2 ? c.laneAlt : c.lane
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
       // 选区
       if (ui.range && ui.range.trackIds.includes(track.id)) {
         const x0 = view.x(timeOf(doc, ui.range.start))
         const x1 = view.x(timeOf(doc, ui.range.end))
-        g.fillStyle = 'rgba(143,116,255,0.18)'
+        g.fillStyle = cssVar('--cv-sel-weak', 'rgba(143,116,255,0.18)')
         g.fillRect(x0, 0, x1 - x0, h)
-        g.fillStyle = 'rgba(143,116,255,0.8)'
+        g.fillStyle = cssVar('--cv-sel', 'rgba(143,116,255,0.8)')
         g.fillRect(x0, 0, 1, h)
         g.fillRect(x1, 0, 1, h)
       }
@@ -929,7 +1116,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         g.fillStyle = alpha(color, sel ? 0.55 : 0.32)
         roundRect(g, x0 + 0.5, top, Math.max(2, x1 - x0 - 1), hh, 4)
         g.fill()
-        g.strokeStyle = sel ? '#ffffff' : alpha(color, 0.9)
+        g.strokeStyle = sel ? cvInk() : alpha(color, 0.9)
         g.lineWidth = sel ? 1.5 : 1
         g.stroke()
         // 名字条
@@ -938,7 +1125,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         roundRect(g, x0 + 0.5, top, Math.max(2, x1 - x0 - 1), hh, 4)
         g.clip()
         g.fillRect(x0, top, x1 - x0, 13)
-        g.fillStyle = '#101114'
+        g.fillStyle = cssVar('--cv-clip-text', '#101114')
         g.font = '600 10px -apple-system, sans-serif'
         g.textBaseline = 'middle'
         const src = doc.sources[r.sourceId]
@@ -955,7 +1142,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         const wpts = s.pointsOf(src?.groupId ?? '')
         const mid = top + 13 + (hh - 13) / 2
         const amp = (hh - 15) / 2
-        g.fillStyle = alpha('#ffffff', 0.62)
+        g.fillStyle = alpha(cvInk(), 0.62)
         const pairs = env.peaks.length / 2
         const perSec = pairs / Math.max(1e-6, env.duration)
         const a = Math.max(0, Math.floor(x0))
@@ -985,7 +1172,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
             if (m.src < r.srcStart || m.src > r.srcEnd) continue
             const x = view.x(p.t0 + (pts ? finalOf(doc, group, m.dst) : m.src) - p.o0)
             const moved = Math.abs(m.dst - m.src) > 1e-4
-            g.fillStyle = moved ? '#f39a3c' : 'rgba(243,154,60,0.55)'
+            g.fillStyle = moved ? cssVar('--cv-flex', '#f39a3c') : cssVar('--cv-flex-weak', 'rgba(243,154,60,0.55)')
             g.fillRect(Math.round(x), top + 13, moved ? 2 : 1, hh - 13)
           }
         }
@@ -1000,9 +1187,9 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
       if (band && row >= band.r0 && row <= band.r1) {
         const xa = view.x(timeOf(doc, band.a))
         const xb = view.x(timeOf(doc, band.b))
-        g.fillStyle = 'rgba(255,255,255,0.08)'
+        g.fillStyle = alpha(cvInk(), 0.08)
         g.fillRect(xa, 0, xb - xa, h)
-        g.strokeStyle = 'rgba(255,255,255,0.6)'
+        g.strokeStyle = alpha(cvInk(), 0.6)
         g.setLineDash([3, 3])
         g.strokeRect(xa + 0.5, 0.5, xb - xa - 1, h - 1)
         g.setLineDash([])
@@ -1087,7 +1274,7 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
           if (h) joinRegions(s, [...new Set([...ui.selected, h.r.id, ...neighbours(h.r)])])
           return
         }
-        // 选取框工具，或按住 ⌘ 拖：按小节 / 拍选范围（Logic 的 Marquee）
+        // 选取框工具，或按住 Ctrl 拖：按小节 / 拍选范围（Logic 的 Marquee）
         if (ui.tool === 'marquee' || e.metaKey) {
           setUi({ selected: [], range: null })
           drag.current = { kind: 'range', startBeat: beat, startRow: row }

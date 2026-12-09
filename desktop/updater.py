@@ -74,6 +74,25 @@ class Updater:
             self.state = "latest"
             return
         self.latest = latest
+
+        # 发布通道必须一致才考虑更新。
+        #
+        # 历史原因：早前发过一个标着 v1.0.0 的 release，后来版本方案改回 0.x。
+        # 那个 release 的 latest.json 里没有 channel 字段，读出来是 ""，
+        # 和本地的 "alpha" 不一致 —— 于是 0.2.x 的用户不会被提示「更新到 1.0.0」，
+        # 也就不会发生一次实质上的降级。等旧版本下架后，这个字段继续用来
+        # 隔离以后可能出现的 beta / stable 两条线。
+        remote_channel = latest.get("channel") or ""
+        local_channel = self.local.get("channel") or ""
+        if remote_channel != local_channel:
+            print(
+                "检查更新：发布通道不一致，忽略。",
+                f"本地 {local_channel or '(无)'} vs 远端 {remote_channel or '(无)'}",
+                flush=True,
+            )
+            self.state = "latest"
+            return
+
         if _ver(latest.get("version", "0")) <= _ver(self.local.get("version", "0")):
             self.state = "latest"
         elif latest.get("deps") != self.local.get("deps"):

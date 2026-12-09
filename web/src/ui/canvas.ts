@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 
+import { useTheme } from './theme'
+
 /** 元素的大小（ResizeObserver） */
 export function useSize(ref: RefObject<HTMLElement | null>): { width: number; height: number } {
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -22,6 +24,9 @@ export function useSize(ref: RefObject<HTMLElement | null>): { width: number; he
 export function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: number) => void, deps: unknown[]) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drawRef = useRef(draw)
+  // canvas 的颜色是从 CSS 变量读的，切主题时 CSS 变了但 deps 没变，
+  // 所以把主题本身也当成依赖，逼一次重画
+  const { theme } = useTheme()
   useLayoutEffect(() => {
     drawRef.current = draw
   })
@@ -54,7 +59,7 @@ export function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: numb
     g.clearRect(0, 0, size.w, size.h)
     drawRef.current(g, size.w, size.h)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [size, ...deps])
+  }, [size, theme, ...deps])
 
   return ref
 }

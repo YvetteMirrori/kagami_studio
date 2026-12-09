@@ -44,7 +44,13 @@ export async function importLyricsFile(s: Session, file: File): Promise<void> {
 }
 
 /** 导出 LRC（时间按当前这首歌的原始音频算） */
-export function exportLyrics(s: Session): void {
+export async function exportLyrics(s: Session): Promise<void> {
   const g = currentGroup(s)
-  downloadBlob(new Blob([toLrc(s)], { type: 'text/plain;charset=utf-8' }), `${g?.name ?? '歌词'}.lrc`)
+  const name = `${g?.name ?? '歌词'}.lrc`
+  try {
+    const where = await downloadBlob(new Blob([toLrc(s)], { type: 'text/plain;charset=utf-8' }), name)
+    if (where) s.setStatus({ text: `已保存「${name}」到${where}` })
+  } catch (e) {
+    s.setStatus({ text: `导出「${name}」失败：${(e as Error).message}`, error: true })
+  }
 }

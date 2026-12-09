@@ -20,11 +20,14 @@ const initialUi: UiState = {
   zoom: 40,
   cycle: null,
   cycleOn: false,
-  editor: 'mixer',
-  editorOpen: true,
+    countIn: 1,
+    cycleId: null,
+    currentMarker: null,
+  editor: 'flex',
+  editorOpen: false,
   flexView: false,
   mascots: loadMascots(),
-  inspector: true,
+  inspector: false,
   globalTracks: true,
 }
 

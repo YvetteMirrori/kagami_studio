@@ -1,13 +1,60 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+
+// 开发时 /api 请求转发到 Python 后端。
+//
+// 后端默认跑在 18765（server/ 用 uvicorn --port 18765 启动，
+// 桌面版 desktop/launcher.py 也是这个端口）。以前的 8000 是过时的，
+// 会让 npm run dev 里所有分析/分轨请求都 502。
+//
+// 换后端端口时：
+//     $env:VITE_API_PROXY='http://192.168.1.104:18765'; npm run dev
+const apiTarget = process.env.VITE_API_PROXY || 'http://127.0.0.1:18765'
+
+/** 读仓库里的文本文件，去掉 BOM；读不到返回空串 */
+function readText(rel: string): string {
+  try {
+    return readFileSync(resolve(__dirname, rel), 'utf8').replace(/^\uFEFF/, '')
+  } catch {
+    return ''
+  }
+}
+
+/**
+ * 版本号的唯一来源是 desktop/VERSION（桌面打包脚本也读它）。
+ *
+ * 在这里注入成 __APP_VERSION__，好处是**不用维护两份**：改一次 VERSION，
+ * 网页、桌面包、安卓包里「关于」显示的都是同一个号。
+ */
+const version = readText('../desktop/VERSION').trim() || '0.0.0-dev'
+
+/**
+ * 许可证和第三方声明也一并注入。
+ *
+ * 打包后是离线程序，没有网络也没有本地文件访问权限，所以许可证全文必须在构建期
+ * 内联进 JS —— 用户点「许可证」就能看到，不需要去安装目录里找 LICENSE 文件。
+ */
+const licenseText = readText('../LICENSE').trim()
+const noticesText = readText('../docs/THIRD-PARTY-NOTICES.md').trim()
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  define: {
+    __APP_VERSION__: JSON.stringify(version),
+    __LICENSE_TEXT__: JSON.stringify(licenseText),
+    __NOTICES_TEXT__: JSON.stringify(noticesText),
+  },
   server: {
-    // /api 请求转给 Python 后端（server/，默认 8000 端口）
+    host: true, // 监听 0.0.0.0，同一局域网的平板也能直接开这个地址
     proxy: {
-      '/api': 'http://127.0.0.1:8000',
+      '/api': {
+        target: apiTarget,
+        changeOrigin: true,
+      },
     },
   },
 })

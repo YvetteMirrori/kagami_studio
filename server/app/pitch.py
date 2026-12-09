@@ -21,7 +21,17 @@ OCTAVE_DB = 15.0
 JOIN_CENTS = 150  # 相邻两帧差不到这么多算同一段（颤音、滑音都是连着的；八度跳会断开）
 
 
-def analyze_pitch(signal: np.ndarray, sr: int) -> dict:
+def analyze_pitch(signal: np.ndarray, sr: int, model: str | None = None) -> dict:
+    """识别人声音高。
+
+    model:
+        None / "auto" —— 有显卡用 full，只有 CPU 用 tiny（原来的行为）
+        "tiny"        —— 强制小模型（0.49 M 参数，快十几倍）
+        "full"        —— 强制完整模型（22.2 M 参数，明显更准）
+
+    原来这里是硬编码按 device 选的，用户在界面上看不到「同一台电脑上，
+    有没有显卡会让识别精度差 45 倍参数量」。现在改成可以手动指定。
+    """
     import torch
     import torchcrepe
 
@@ -30,8 +40,8 @@ def analyze_pitch(signal: np.ndarray, sr: int) -> dict:
 
         signal = librosa.resample(signal, orig_sr=sr, target_sr=CREPE_SR)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    # 显卡上用完整模型；只有 CPU 时用小模型（快十几倍，准确度差一点）
-    model = "full" if device == "cuda" else "tiny"
+    # auto：有显卡跑 full（准），没显卡跑 tiny（快）
+    model = model if model in ("tiny", "full") else ("full" if device == "cuda" else "tiny")
     audio = torch.from_numpy(np.ascontiguousarray(signal, dtype=np.float32))[None]
     with torch.no_grad():
         f0, periodicity = torchcrepe.predict(
@@ -83,7 +93,7 @@ def _fix_octave_low(signal: np.ndarray, cents: np.ndarray) -> np.ndarray:
         frames = padded[(chunk * HOP)[:, None] + np.arange(n_fft)] * window
         mag = 20 * np.log10(np.abs(np.fft.rfft(frames, axis=1)) + 1e-9)
         f0s = 440.0 * 2 ** ((cents[chunk] / 100 - 69) / 12)
-        for row, (i, f0) in enumerate(zip(chunk, f0s)):
+        for row, (i, f0) in enumerate(zip(chunk, f0s, strict=False)):
             levels = {}
             for k in range(1, 9):
                 f = k * f0

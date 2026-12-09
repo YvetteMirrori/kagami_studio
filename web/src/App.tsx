@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SignalsmithStretch from 'signalsmith-stretch'
 import { engine } from './audio/engine'
-import { beatOf, snapBeat, timeOf } from './daw/grid'
+import { beatOf, snapBeat, snapStep, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
 import { barAtBeat, barStart } from './daw/grid'
 import {
@@ -19,6 +19,7 @@ import {
 import type { Tool } from './daw/types'
 import { SessionProvider } from './daw/Session'
 import { useSession } from './daw/sessionContext'
+import { isTypingTarget } from './ui/dom'
 import { restartingForUpdate, watchUpdates } from './app/update'
 import { flushAutosave, restoreAutosave, scheduleAutosave } from './project/autosave'
 import { confirmSaveChanges, documentName, isDirty, openFrom, openProject, save, saveAs, useDocFile } from './project/document'
@@ -28,8 +29,12 @@ import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
 import ContextMenu from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
+import { TABS } from './ui/editorTabs'
 import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
 import Inspector from './ui/Inspector'
+import { SideTab } from './ui/SideTab'
+import { ResizeGrip } from './ui/ResizeGrip'
+import { usePanelSize } from './ui/panelSize'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
 import { run } from './ui/tasks'
@@ -53,6 +58,7 @@ function Shell() {
     if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine, SignalsmithStretch } })
   })
   const [dragOver, setDragOver] = useState(false)
+  const panelSize = usePanelSize()
   const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)
   const mouse = useRef({ x: 300, y: 200 })
   useEffect(() => {
@@ -108,8 +114,8 @@ function Shell() {
         else void save(s)
         return
       }
-      const target = e.target as HTMLElement
-      if (target.closest('input, select, textarea, [contenteditable]')) return
+        const target = e.target
+        if (isTypingTarget(target)) return
       const at = () => snapBeat(s.doc.meters, beatOf(s.doc, engine.seconds), s.ui.snap)
       const handled = () => e.preventDefault()
       if (key === ' ') {
@@ -156,7 +162,7 @@ function Shell() {
         handled()
         joinRegions(s, s.ui.selected)
       } else if (mod && key === 'f') {
-        // Logic：⌘F 显示 / 隐藏 Flex
+        // Logic：Ctrl+F 显示 / 隐藏 Flex
         handled()
         s.setUi((u) => ({ flexView: !u.flexView }))
       } else if (key === 'x' && !mod) {
@@ -181,7 +187,7 @@ function Shell() {
       } else if ((key === 'arrowleft' || key === 'arrowright') && e.altKey) {
         // Logic：⌥←/→ 微移片段（按吸附单位）
         handled()
-        const step = { bar: s.doc.meters[0].beatsPerBar, beat: 1, half: 0.5, quarter: 0.25, off: 0.0625 }[s.ui.snap]
+        const step = snapStep(s.ui.snap, s.doc.meters)
         nudgeRegions(s, key === 'arrowleft' ? -step : step)
       } else if ((key === '=' || key === '+') && !mod) {
         s.setUi((u) => ({ zoom: Math.min(800, u.zoom * 1.25) }))
@@ -216,6 +222,10 @@ function Shell() {
   return (
     <div
       className={`shell ${dragOver ? 'drag-over' : ''}`}
+      style={{
+        ['--insp-w' as string]: `${panelSize.inspW}px`,
+        ['--bottom-h' as string]: `${panelSize.bottomH}px`,
+      }}
       onDragOver={(e) => {
         e.preventDefault()
         setDragOver(true)
@@ -230,8 +240,68 @@ function Shell() {
       <ControlBar />
       <div className="main-row">
         {s.ui.inspector && <Inspector />}
+        {/*
+          检查器一栏：竖页签 + 下面的拖动手柄。
+          页签点一下开关面板，手柄按住左右拖动改宽度（面板挤占编排区，不浮在上面）。
+        */}
+        <div className="side-rail side-rail-left">
+          <SideTab
+            side="left"
+            label="检查器"
+            open={s.ui.inspector}
+            onToggle={() => s.setUi((u) => ({ inspector: !u.inspector }))}
+          />
+          {s.ui.inspector && (
+            <ResizeGrip
+              axis="x"
+              title="左右拖动调节检查器宽度"
+              value={panelSize.inspW}
+              onChange={panelSize.resizeInsp}
+            />
+          )}
+        </div>
         <Arrange />
+
+        {/*
+          下方区域的页签：所有下方面板都在这一排切换，外观和原来的「调音台」页签一致。
+          点当前页签 = 收起；点别的 = 切换过去。右边那个竖点是拖动改高度的。
+        */}
+        <div className="bottom-tabs">
+          {/* 页签列表单独一层：放不下时只横滑这一层，右边的拖动手柄固定不动 */}
+          <div className="bottom-tab-list" role="tablist" aria-label="下方面板">
+          {TABS.map((t) => {
+            const on = s.ui.editorOpen && s.ui.editor === t.id
+            return (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={on}
+                className={`side-tab side-bottom ${on ? 'on' : ''}`}
+                title={on ? `收起${t.label}` : `打开${t.label}`}
+                onClick={() =>
+                  s.setUi((u) =>
+                    u.editorOpen && u.editor === t.id
+                      ? { editorOpen: false }
+                      : { editorOpen: true, editor: t.id },
+                  )
+                }
+              >
+                <span>{t.label}</span>
+              </button>
+            )
+          })}
+          </div>
+          {s.ui.editorOpen && (
+            <ResizeGrip
+              axis="y"
+              title="上下拖动调节下方面板高度"
+              value={panelSize.bottomH}
+              onChange={panelSize.resizeBottom}
+            />
+          )}
+        </div>
       </div>
+
       {toolMenu && (
         <ContextMenu
           x={toolMenu.x}

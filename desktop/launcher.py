@@ -52,6 +52,12 @@ def setup_env() -> None:
     os.environ.setdefault("TORCH_HOME", str(models / "torch"))
     os.environ.setdefault("HF_HOME", str(models / "huggingface"))
     os.environ.setdefault("KAGAMI_CACHE", str(models / "kagami"))
+    # ONNX 模型：打包时放在 runtime\models\（和依赖一起，不参与增量更新）。
+    # HERE 是 <安装根>\app，所以这里要往上跳一级。
+    # 从源码直接跑后端时不设这个变量，_onnx_dir() 会回退到 server\。
+    models_dir = HERE.parent / "runtime" / "models"
+    if models_dir.is_dir():
+        os.environ.setdefault("KAGAMI_MODELS", str(models_dir))
     sys.path.insert(0, str(HERE / "server"))
     sys.path.insert(0, str(HERE))
 

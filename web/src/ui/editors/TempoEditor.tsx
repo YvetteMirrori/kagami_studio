@@ -21,7 +21,9 @@ import {
   toTempoTrack,
 } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
+import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
+import { SectionHeading } from './SectionHeading'
 
 const FACTORS = [
   { value: 0.5, label: '÷2' },
@@ -31,6 +33,8 @@ const FACTORS = [
 
 /** 速度与拍子：自动识别 + 手动调整（BPM、×2 / ÷2、挪网格、设小节首拍、拍号和拍号变化） */
 export default function TempoEditor() {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const { doc } = s
   const g = currentGroup(s)
@@ -57,7 +61,7 @@ export default function TempoEditor() {
   return (
     <div className="editor-form columns">
       <section className="ed-section">
-        <h3>速度识别{g && <span className="accent-text">：{g.name}</span>}</h3>
+        <SectionHeading helpId="tempo.detect">速度识别{g && <span className="accent-text">：{g.name}</span>}</SectionHeading>
         <div className="ed-row">
           <button disabled={!g} onClick={() => g && void run(s, () => analyzeTempo(s, g))}>
             {a ? '重新识别' : '识别速度（Beat This!）'}
@@ -89,7 +93,6 @@ export default function TempoEditor() {
                   </button>
                 ))}
               </span>
-              <span className="hint">模型偶尔把速度听成一半或两倍，用这个修正</span>
             </div>
             <div className="ed-row">
               <button className="primary" onClick={() => g && applyDetectedTempo(s, g, factor)}>
@@ -105,13 +108,12 @@ export default function TempoEditor() {
                 取整
               </label>
             </div>
-            <p className="hint">「对齐」会把歌的每一拍用 Flex 拉到固定网格上，并跟随项目速度：之后改 BPM，整首歌跟着变速。</p>
           </>
         )}
       </section>
 
       <section className="ed-section">
-        <h3>项目速度（手动）</h3>
+        <SectionHeading helpId="tempo.manual">项目速度（手动）</SectionHeading>
         <div className="ed-row">
           <span className="label">{isTrack ? '速度轨道（可变）' : '固定速度'}</span>
           {bpmDraft !== null ? (
@@ -160,16 +162,10 @@ export default function TempoEditor() {
             </button>
           )}
         </div>
-        <p className="hint">
-          {isTrack
-            ? '速度轨上上下拖动改速度（和 Logic 一样）：默认改鼠标所在的小节，有选区时改选区，按住 Option / Alt 改整首。最下面的白色竖线是拍点：拖动修正网格，双击加一拍，Option / Alt 点删掉。'
-            : '速度轨上上下拖动改整首的速度；双击速度轨转成速度轨道，就能一小节一小节地改。'}
-          打开了 Flex 的轨会跟着速度变快变慢；×2 / ÷2、挪网格、设小节首拍只是修正网格，音频不动。都能 ⌘Z 撤销。
-        </p>
       </section>
 
       <section className="ed-section">
-        <h3>拍号</h3>
+        <SectionHeading helpId="tempo.meter">拍号</SectionHeading>
         <div className="ed-row">
           <span className="label">基本拍号</span>
           <select
@@ -235,7 +231,6 @@ export default function TempoEditor() {
           <span>/{doc.beatUnit}</span>
           <button type="submit">添加拍号变化</button>
         </form>
-        <p className="hint">也可以在编排区的拍号轨上双击某个小节来改。拍号只改变小节线，不移动音频。</p>
       </section>
     </div>
   )

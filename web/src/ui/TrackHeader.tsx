@@ -5,9 +5,12 @@ import { isFollowing } from '../daw/follow'
 import { setFlexOn } from '../daw/ops'
 import type { Track } from '../daw/types'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { sc, useKeyPlatform } from './keys'
 
 /** 轨道头：颜色、名字（双击改名）、静音 / 独奏、音量；右键删除轨道 */
 export default function TrackHeader({ track, index }: { track: Track; index: number }) {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const { doc, ui, setUi } = s
   const [name, setName] = useState<string | null>(null)
@@ -114,7 +117,7 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
               Flex
             </button>
           ) : (
-            flexing && <span className="flex-badge" title="Flex 开（⌘F 显示 Flex 按钮）">F</span>
+            flexing && <span className="flex-badge" title={`Flex 开（${sc('mod+f')} 显示 Flex 按钮）`}>F</span>
           )}
         </div>
       </div>

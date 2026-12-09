@@ -4,6 +4,7 @@
  */
 import * as Tone from 'tone'
 import { analyzeOnBackend } from '../audio/api'
+import { getPitchModel } from '../ui/analysisPrefs'
 import { decodeAudioFile, encodeWav } from '../audio/clip'
 import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
@@ -515,12 +516,24 @@ export async function analyzePitch(start: Session, g: Group, signal?: AbortSigna
   const buffer = src && start.buffers.get(src.id)
   if (!src || !buffer) throw new Error('找不到这一组的音频')
   const which = src.stem === 'vocals' ? '人声分轨' : '原始音频（没分轨，伴奏会干扰，先分轨会准很多）'
+  const wanted = getPitchModel()
   say(start, `正在识别人声音高（用${which}）…`, { busy: true })
-  const result = await analyzeOnBackend<{ hop: number; cents: number[]; elapsed: number; model: string }>('/api/analyze/pitch', buffer, signal, 16000)
+  const result = await analyzeOnBackend<{ hop: number; cents: number[]; elapsed: number; model: string }>(
+    '/api/analyze/pitch',
+    buffer,
+    signal,
+    16000,
+    // auto / tiny / full —— full 和 tiny 参数量差 45 倍，让用户自己选
+    wanted === 'auto' ? undefined : { model: wanted },
+  )
   const s = start.latest()
   s.dispatch({ type: 'patch', patch: { pitch: { sourceId: src.id, hop: result.hop, cents: result.cents } } })
   const voiced = result.cents.filter((c) => c > 0).length
-  say(s, `音高线识别完成（用${which.replace(/（.*/, '')}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`)
+  const modelName = result.model === 'full' ? '完整模型' : '小模型'
+  say(
+    s,
+    `音高线识别完成（用${which.replace(/（.*/, '')}，${modelName}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`,
+  )
 }
 
 /* ============================== 录音 ============================== */
@@ -640,7 +653,7 @@ export function splitRegionAt(s: Session, regionId: string, beat: number): void 
   )
 }
 
-/** 合并（⌘J / 胶水）：同一条轨上首尾相接、用的是同一段音频的相邻片段合成一个 */
+/** 合并（Ctrl+J / 胶水）：同一条轨上首尾相接、用的是同一段音频的相邻片段合成一个 */
 export function joinRegions(s: Session, ids: string[]): void {
   const sel = new Set(ids)
   let joined = 0
@@ -810,9 +823,42 @@ export function trimRegion(s: Session, id: string, side: 'left' | 'right', beat:
 }
 
 
+/**
+ * 用数值设定片段「用原始音频的哪一段」（源内起止，单位秒）。
+ *
+ * 和拖边缘的 trimRegion 区别：这里**不动时间线位置**（start 不变），
+ * 改的只是片段里播放的是哪一段音频。扒歌时靠它精确切出主歌、副歌。
+ *
+ * 夹紧规则：两段都限制在 [0, 源时长]，并保证至少 MIN_LEN 秒，
+ * 所以把起点拖过终点时会把终点往后推，而不是变成负数长度。
+ */
+const MIN_SRC_LEN = 0.05
+
+export function setRegionSource(
+  s: Session,
+  id: string,
+  next: { srcStart?: number; srcEnd?: number },
+  coalesce?: string,
+): void {
+  const tracks = s.doc.tracks.map((t) => ({
+    ...t,
+    regions: t.regions.map((r) => {
+      if (r.id !== id) return r
+      const dur = s.doc.sources[r.sourceId]?.duration ?? r.srcEnd
+      let a = next.srcStart ?? r.srcStart
+      let b = next.srcEnd ?? r.srcEnd
+      a = Math.max(0, Math.min(dur - MIN_SRC_LEN, a))
+      b = Math.max(a + MIN_SRC_LEN, Math.min(dur, b))
+      if (Math.abs(a - r.srcStart) < 1e-6 && Math.abs(b - r.srcEnd) < 1e-6) return r
+      return { ...r, srcStart: a, srcEnd: b }
+    }),
+  }))
+  s.dispatch({ type: 'patch', patch: { tracks }, coalesce })
+}
+
+
 /** 小节号（从 1 起算）→ 拍 */
 export const beatOfBar = (doc: Doc, bar1: number) => barStart(doc.meters, bar1 - 1)
-
 /** 当前播放位置：编辑用 */
 export const playheadBeat = (doc: Doc) => beatOf(doc, Tone.getTransport().seconds)
 

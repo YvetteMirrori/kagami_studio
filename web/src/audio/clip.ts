@@ -1,5 +1,7 @@
 import * as Tone from 'tone'
 
+import { saveToDevice } from '../platform/saveFile'
+
 /** 导入的音频片段。buffer 是完整采样率的解码结果，后面的速度分析、Flex、分轨都用它 */
 export interface AudioClip {
   name: string
@@ -74,12 +76,17 @@ export function bufferToWav(buffer: AudioBuffer): Blob {
   )
 }
 
-/** 让浏览器下载一个文件 */
-export function downloadBlob(blob: Blob, filename: string): void {
+/** 保存一个文件。返回保存位置描述；桌面走浏览器下载时返回 null */
+export async function downloadBlob(blob: Blob, filename: string): Promise<string | null> {
+  // 平板：WebView 没有 <a download>，必须真的写盘
+  const saved = await saveToDevice(blob, filename)
+  if (saved) return saved.where
+
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return null
 }

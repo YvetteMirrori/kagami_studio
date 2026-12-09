@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { engine } from '../../audio/engine'
 import { defaultPattern, type StepLevel } from '../../audio/metronome'
 import { useSession } from '../../daw/sessionContext'
+import { SectionHeading } from './SectionHeading'
 
 const SUBDIVISIONS = [
   { value: 1, label: '不细分' },
@@ -70,9 +71,7 @@ export default function MetronomeEditor() {
   return (
     <div className="editor-form">
       <section className="ed-section">
-        <h3>
-          步进图案（{perBar}/{doc.beatUnit}）
-        </h3>
+        <SectionHeading helpId="metronome.pattern">步进图案（{perBar}/{doc.beatUnit}）</SectionHeading>
         <div className="ed-row">
           <label>
             细分
@@ -94,7 +93,6 @@ export default function MetronomeEditor() {
           <button onClick={() => s.dispatch({ type: 'patch', patch: { pattern: defaultPattern({ beatsPerBar: perBar, beatUnit: doc.beatUnit, subdivision: sub }) } })}>
             恢复默认
           </button>
-          <span className="hint">点格子切换：静音 → 弱 → 拍 → 重音。换了拍号的小节用默认图案。音量在调音台的「节拍器」通道。</span>
         </div>
         <div className="steps" role="group" aria-label="步进音序器">
           {doc.pattern.map((level, i) => (
@@ -111,7 +109,7 @@ export default function MetronomeEditor() {
         </div>
       </section>
       <section className="ed-section">
-        <h3>声音延迟</h3>
+        <SectionHeading helpId="metronome.latency">声音延迟</SectionHeading>
         <div className="ed-row">
           <input
             type="range"
@@ -139,7 +137,6 @@ export default function MetronomeEditor() {
             </button>
           )}
         </div>
-        <p className="hint">蓝牙耳机延迟大（0.1–0.3 秒）。格子和播放线会晚这么多再动，才能和听到的声音对上。</p>
       </section>
     </div>
   )

@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>性能基准 · Kagami Studio</title>
+<style>
+  /*
+   * 独立页面，拿不到 App 里的 CSS 变量，所以这里自己维护一套明暗配色。
+   * 主题和字号从 localStorage 读（key 和 src/ui/theme.ts 一致），
+   * 否则 App 里是浅色、点进来却是黑的。
+   */
+  :root {
+    --bg: #17181b; --panel: #1f2024; --panel2: #27282d;
+    --line: #34353b; --line2: #46474f;
+    --fg: #dcdde1; --dim: #8d8f97;
+    --ok: #69d29b; --warn: #e2b93b; --bad: #ff6b7d; --accent: #8f74ff;
+    --fs: 15px;
+  }
+  :root[data-theme='light'] {
+    --bg: #eef0f3; --panel: #ffffff; --panel2: #f7f8fa;
+    --line: #d3d7de; --line2: #b6bbc6;
+    --fg: #1b1c20; --dim: #5d616d;
+    --ok: #0f7a52; --warn: #a97400; --bad: #cc2b3d; --accent: #6b4ee6;
+  }
+  * { box-sizing: border-box; }
+  html { font-size: var(--fs); }
+  body {
+    margin: 0; padding: 16px 20px 24px; background: transparent; color: var(--fg);
+    font: 1rem/1.5 -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 640px; margin: 0 auto; }
+
+  .sub { color: var(--dim); font-size: 0.9rem; margin: 0 0 16px; }
+
+  button {
+    font: inherit; font-size: 1rem; border-radius: 8px;
+    border: 1px solid var(--line2); background: var(--panel2); color: var(--fg);
+    padding: 0 20px; height: 2.6rem; cursor: pointer;
+  }
+  button:hover:not(:disabled) { background: var(--panel); }
+  button:disabled { opacity: 0.5; cursor: default; }
+  button.primary {
+    background: var(--accent); border-color: var(--accent); color: #fff;
+    font-weight: 600; width: 100%;
+  }
+
+  .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 14px 0 0; }
+  .bar > i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 0.2s; }
+
+  .verdict {
+    margin: 18px 0 0; padding: 16px 18px; border-radius: 10px;
+    background: var(--panel); border: 1px solid var(--line);
+    font-size: 1.05rem; text-align: center;
+  }
+  .verdict b { font-size: 1.2rem; }
+  .verdict.ok { border-color: var(--ok); }
+  .verdict.warn { border-color: var(--warn); }
+  .verdict.bad { border-color: var(--bad); }
+
+  /* 两栏结果卡：本机 / PC */
+  .cards { display: flex; gap: 12px; margin: 18px 0 0; }
+  .card {
+    flex: 1; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 14px 16px; min-width: 0;
+  }
+  .card.win { border-color: var(--ok); }
+  .card .name { color: var(--dim); font-size: 0.85rem; margin-bottom: 4px; }
+  .card .time { font-size: 1.5rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .card .note { color: var(--dim); font-size: 0.8rem; margin-top: 4px; min-height: 1.2em; }
+
+  details { margin: 18px 0 0; }
+  summary {
+    cursor: pointer; color: var(--dim); font-size: 0.9rem;
+    padding: 8px 0; user-select: none;
+  }
+  .detail-body { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+  .row { display: flex; gap: 10px; padding: 4px 0; font-size: 0.88rem; }
+  .k { flex: 0 0 46%; color: var(--dim); }
+  .v { flex: 1; word-break: break-word; font-variant-numeric: tabular-nums; }
+  .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+  pre {
+    white-space: pre-wrap; word-break: break-all; font-size: 0.75rem;
+    color: var(--dim); margin: 8px 0 0; max-height: 160px; overflow: auto;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="sub">测一下这台设备分一首歌要多久，以及要不要用 PC 帮忙算。</p>
+
+  <button id="go" class="primary">开始测试</button>
+  <div class="bar"><i id="bar"></i></div>
+
+  <div class="cards">
+    <div class="card" id="card-dev">
+      <div class="name">本机</div>
+      <div class="time" id="dev-time">—</div>
+      <div class="note" id="dev-note"></div>
+    </div>
+    <div class="card" id="card-pc">
+      <div class="name">PC 后端</div>
+      <div class="time" id="pc-time">—</div>
+      <div class="note" id="pc-note"></div>
+    </div>
+  </div>
+
+  <div class="verdict" id="verdict">还没测。</div>
+
+  <details>
+    <summary>技术细节</summary>
+    <div class="detail-body">
+      <div id="env"></div>
+      <pre id="log"></pre>
+    </div>
+  </details>
+</div>
+
+<script src="./ort/ort.wasm.min.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const log = (m) => { $('log').textContent += m + '\n'; };
+const setBar = (pct) => { $('bar').style.width = Math.max(0, Math.min(100, pct)) + '%'; };
+
+// ── 主题和字号：跟 App 的设置保持一致 ──
+try {
+  if (localStorage.getItem('kagami.theme') === 'light') document.documentElement.dataset.theme = 'light';
+  const f = localStorage.getItem('kagami.fontSize');
+  document.documentElement.style.setProperty('--fs', f === 's' ? '13px' : f === 'l' ? '18px' : '15px');
+} catch (e) { /* 隐私模式读不到就用默认 */ }
+
+const SEG_LEN = 343980;          // 7.8 秒 @ 44.1k
+const SEG_SEC = SEG_LEN / 44100;
+const F = 2048, T = 336;
+const SONG_SEC = 285;            // 用来换算整曲
+const REF_CLIP = 30;             // PC 后端测 30 秒音频
+
+const apiBase = () => (localStorage.getItem('kagami.api') || 'http://localhost:18765').trim().replace(/\/+$/, '');
+
+// ── 环境（只在「技术细节」里露出来）──
+(function env() {
+  const cores = navigator.hardwareConcurrency || '?';
+  const sab = typeof SharedArrayBuffer !== 'undefined';
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const hasNativeOrt = !!nativeBench();
+  const simd = (() => { try {
+    return WebAssembly.validate(new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,10,1,8,0,65,0,253,15,253,98,11]));
+  } catch { return false; } })();
+  $('env').innerHTML = `
+    <div class="row"><div class="k">运行环境</div><div class="v">${native ? 'App 内' : '浏览器'}</div></div>
+    <div class="row"><div class="k">推理引擎</div><div class="v ${hasNativeOrt ? 'ok' : ''}">${hasNativeOrt ? '原生 ONNX Runtime（模型在 APK 里）' : 'WASM'}</div></div>
+    <div class="row"><div class="k">CPU 核心</div><div class="v">${cores}</div></div>
+    <div class="row"><div class="k">多线程 WASM</div><div class="v ${sab ? 'ok' : 'warn'}">${sab ? '可用' : '不可用'}</div></div>
+    <div class="row"><div class="k">WASM SIMD</div><div class="v">${simd ? '支持' : '不支持'}</div></div>
+    <div class="row"><div class="k">onnxruntime-web</div><div class="v">${ort.env.versions ? ort.env.versions.web : '?'}</div></div>
+    <div class="row"><div class="k">后端地址</div><div class="v">${apiBase()}</div></div>`;
+})();
+
+/**
+ * 把秒数格式化成人话。
+ *
+ * 注意传进来的是**秒**：fullSong 是「整首歌预计耗时」，单位秒。
+ * （之前误当成分钟，本机 931 秒被显示成「931 分钟」。）
+ */
+function fmt(seconds) {
+  if (!isFinite(seconds)) return '—';
+  if (seconds < 90) return `${Math.round(seconds)} 秒`;
+  const m = seconds / 60;
+  if (m < 90) return `${m.toFixed(1)} 分钟`;
+  return `${(m / 60).toFixed(1)} 小时`;
+}
+
+// ───────────── PC 后端 ─────────────
+async function measurePC() {
+  const base = apiBase();
+
+  // 1) 延迟
+  const rtt = [];
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now();
+    try { await fetch(base + '/api/ping', { cache: 'no-store' }); } catch (e) { return { error: '连不上 PC' }; }
+    rtt.push(performance.now() - t0);
+  }
+  const medRtt = rtt.sort((a, b) => a - b)[2];
+  log(`ping 中位 ${medRtt.toFixed(0)} ms`);
+  setBar(15);
+
+  // 2) 上传吞吐
+  let upMbps = 0;
+  try {
+    const bytes = 8 * 1024 * 1024;
+    const t0 = performance.now();
+    const r = await fetch(base + '/api/probe/echo', {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' },
+      body: new Float32Array(bytes / 4),
+    });
+    if (r.ok) {
+      const dt = (performance.now() - t0) / 1000;
+      upMbps = (bytes / 1048576) / dt;
+      log(`上传吞吐 ${upMbps.toFixed(1)} MB/s`);
+    }
+  } catch { log('上传吞吐测不了'); }
+  setBar(25);
+
+  // 3) 分轨真实往返（30 秒音频）
+  const n = 44100 * REF_CLIP;
+  const planar = new Float32Array(n * 2);
+  for (let i = 0; i < planar.length; i++) planar[i] = (Math.random() - 0.5) * 0.1;
+
+  const t0 = performance.now();
+  let job;
+  try {
+    const r = await fetch(`${base}/api/separate?model=htdemucs_6s&channels=2`, {
+      method: 'POST', headers: { 'Content-Type': 'application/octet-stream' },
+      body: planar,
+    });
+    if (!r.ok) return { error: `分轨接口返回 ${r.status}` };
+    job = await r.json();
+  } catch (e) { return { error: '分轨请求失败' }; }
+
+  let polls = 0;
+  while (job.state !== 'done' && job.state !== 'error') {
+    await new Promise(r => setTimeout(r, 300));
+    const r = await fetch(`${base}/api/separate/${job.id}`);
+    job = await r.json();
+    polls++;
+    if (polls > 1200) return { error: '分轨超时' };
+  }
+  const wall = (performance.now() - t0) / 1000;
+  fetch(`${base}/api/separate/${job.id}`, { method: 'DELETE' }).catch(() => {});
+  if (job.state === 'error') return { error: '分轨失败' };
+
+  const scaled = wall * (SONG_SEC / REF_CLIP);
+  log(`30 秒往返 ${wall.toFixed(1)} s（${job.device}）→ 整曲约 ${scaled.toFixed(0)} s`);
+  return { medRtt, upMbps, wall30: wall, device: job.device, fullSong: scaled };
+}
+
+// ───────────── 本机推理 ─────────────
+//
+// 有两条路，优先用原生：
+//
+//   1. 原生 ORT（App 里）：模型就在 APK 的 assets 里，插件自己解，不需要网络。
+//      这也是「本机分轨」真正跑的那条路，测它才有参考价值。
+//   2. WASM ORT（浏览器里）：要从 PC 后端下 109 MB 模型，还得有 SharedArrayBuffer
+//      才多线程。这条只在没有原生插件时才用。
+//
+// 之前不分情况一律走 WASM，所以在 App 里点进来会报「模型下载失败」——
+// 明明 APK 里就带着模型。
+
+/** 拿到原生的 OnnxBench 插件；没有就返回 null。iframe 里要往 parent 找。 */
+function nativeBench() {
+  const tries = [window, (() => { try { return window.parent; } catch { return null; } })()];
+  for (const w of tries) {
+    const p = w && w.Capacitor && w.Capacitor.Plugins && w.Capacitor.Plugins.OnnxBench;
+    if (p) return p;
+  }
+  return null;
+}
+
+async function measureDeviceNative(plugin) {
+  $('dev-note').textContent = '推理中…';
+  log('用原生 ONNX Runtime（模型在 APK 里）');
+
+  let res;
+  try {
+    res = await plugin.benchmark({ modelPath: '', reps: 5, threads: 4 });
+  } catch (e) {
+    return { error: '原生推理失败：' + String((e && e.message) || e).slice(0, 80) };
+  }
+  setBar(100);
+
+  // times 是毫秒
+  const times = (res.times || []).map((x) => x / 1000);
+  if (!times.length) return { error: '原生推理没有返回耗时' };
+  const med = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)];
+  log(`加载 ${(res.loadMs / 1000).toFixed(1)} s，${res.threads} 线程`);
+  times.forEach((t, i) => log(`第 ${i + 1} 轮 ${t.toFixed(2)} s`));
+  return { loadS: res.loadMs / 1000, med, best: Math.min(...times), fullSong: (SONG_SEC / SEG_SEC) * med };
+}
+
+async function measureDeviceWasm() {
+  const base = apiBase();
+
+  // wasmPaths 是相对「脚本」解析的，脚本在 ort/ 里，写 './ort/' 会变成 ort/ort/。
+  // 而且第一次解析失败后 ORT 会缓存结果，所以直接给绝对 URL。
+  ort.env.wasm.wasmPaths = new URL('./ort/', document.baseURI).href;
+  ort.env.logLevel = 'error';
+  ort.env.wasm.numThreads = Math.min(4, navigator.hardwareConcurrency || 1);
+  ort.env.wasm.proxy = true;
+
+  // 1) 下载模型
+  const url = base + '/api/model/trunk.onnx';
+  let buf = null;
+  try {
+    const r = await fetch(url);
+    if (!r.ok) {
+      if (r.status === 404) return { error: 'PC 上还没导出模型' };
+      return { error: `模型下载失败 ${r.status}` };
+    }
+    const total = Number(r.headers.get('content-length')) || 0;
+    const reader = r.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value); got += value.length;
+      if (total) {
+        setBar(25 + got / total * 35);
+        $('dev-note').textContent = `下载模型 ${(got / 1048576).toFixed(0)} / ${(total / 1048576).toFixed(0)} MB`;
+      }
+    }
+    buf = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { buf.set(c, off); off += c.length; }
+    log(`模型下载完成 ${(got / 1048576).toFixed(0)} MB`);
+  } catch (e) { return { error: '模型下载失败' }; }
+
+  // 2) 建会话
+  const t0 = performance.now();
+  let session;
+  try {
+    session = await ort.InferenceSession.create(buf.buffer, {
+      executionProviders: ['wasm'], graphOptimizationLevel: 'basic',
+    });
+  } catch (e) { return { error: '模型加载失败' }; }
+  const loadS = (performance.now() - t0) / 1000;
+  setBar(65);
+  log(`会话创建 ${loadS.toFixed(1)} s`);
+  $('dev-note').textContent = '推理中…';
+
+  // 3) 推理 8 轮
+  const mixSrc = new Float32Array(2 * SEG_LEN);
+  const magSrc = new Float32Array(4 * F * T);
+  for (let i = 0; i < mixSrc.length; i++) mixSrc[i] = (Math.random() - 0.5) * 0.2;
+  for (let i = 0; i < magSrc.length; i++) magSrc[i] = Math.random();
+  const makeFeeds = () => ({
+    mix: new ort.Tensor('float32', mixSrc.slice(), [1, 2, SEG_LEN]),
+    mag: new ort.Tensor('float32', magSrc.slice(), [1, 4, F, T]),
+  });
+
+  const REPS = 8, times = [];
+  for (let i = 0; i < REPS; i++) {
+    const a = performance.now();
+    try { await session.run(makeFeeds()); }
+    catch (e) { return { error: `第 ${i + 1} 轮失败` }; }
+    const dt = (performance.now() - a) / 1000;
+    times.push(dt);
+    setBar(65 + (i + 1) / REPS * 35);
+    $('dev-note').textContent = `第 ${i + 1}/${REPS} 轮`;
+    log(`第 ${i + 1} 轮 ${dt.toFixed(2)} s`);
+    await new Promise(r => setTimeout(r, 50));
+  }
+  const tail = times.slice(-4);
+  const med = [...tail].sort((a, b) => a - b)[Math.floor(tail.length / 2)];
+  return { loadS, med, best: Math.min(...times), fullSong: (SONG_SEC / SEG_SEC) * med };
+}
+
+/** 有原生插件就用原生的（模型在 APK 里，不用联网），否则退回 WASM。 */
+function measureDevice() {
+  const plugin = nativeBench();
+  if (plugin) return measureDeviceNative(plugin);
+  log('没有原生插件，改用 WASM（需要从 PC 下载模型）');
+  return measureDeviceWasm();
+}
+
+// ───────────── 汇总 ─────────────
+function showResult(pc, dev) {
+  const v = $('verdict');
+  const cardDev = $('card-dev'), cardPc = $('card-pc');
+
+  if (!dev.error) {
+    $('dev-time').textContent = fmt(dev.fullSong);
+    $('dev-note').textContent = `单段 ${dev.med.toFixed(1)} 秒`;
+  } else {
+    $('dev-time').textContent = '不可用';
+    $('dev-note').textContent = dev.error;
+  }
+
+  if (!pc.error) {
+    $('pc-time').textContent = fmt(pc.fullSong);
+    $('pc-note').textContent = `30 秒往返 ${pc.wall30.toFixed(1)} 秒`;
+  } else {
+    $('pc-time').textContent = '不可用';
+    $('pc-note').textContent = pc.error;
+  }
+  if (pc.error && dev.error) {
+    v.className = 'verdict bad';
+    v.textContent = '两条路都测不了';
+    return;
+  }
+  if (dev.error) {
+    v.className = 'verdict warn';
+    v.innerHTML = '<b>建议用 PC</b><br>本机推理不可用';
+    cardPc.classList.add('win');
+    return;
+  }
+  if (pc.error) {
+    v.className = 'verdict warn';
+    v.innerHTML = '<b>建议用本机</b><br>没有可用的 PC 后端';
+    cardDev.classList.add('win');
+    return;
+  }
+
+  // ratio = PC 耗时 / 本机耗时。小于 1 表示 PC 更快。
+  const ratio = pc.fullSong / dev.fullSong;
+  if (ratio < 0.67) {
+    v.className = 'verdict ok';
+    v.innerHTML = `<b>建议用 PC</b><br>快约 ${(1 / ratio).toFixed(0)} 倍，但要 PC 开着并在同一网络`;
+    cardPc.classList.add('win');
+  } else if (ratio > 1.5) {
+    v.className = 'verdict ok';
+    v.innerHTML = `<b>建议用本机</b><br>快约 ${ratio.toFixed(1)} 倍，而且不需要 PC`;
+    cardDev.classList.add('win');
+  } else {
+    v.className = 'verdict warn';
+    v.innerHTML = '<b>两者差不多</b><br>想离线就用本机，想省电就用 PC';
+  }
+}
+
+async function run() {
+  $('go').disabled = true;
+  $('go').textContent = '测试中…';
+  $('log').textContent = '';
+  setBar(0);
+  $('dev-time').textContent = '—'; $('pc-time').textContent = '—';
+  $('dev-note').textContent = ''; $('pc-note').textContent = '';
+  $('card-dev').classList.remove('win'); $('card-pc').classList.remove('win');
+  $('verdict').className = 'verdict';
+  $('verdict').textContent = '测试中…';
+
+  try {
+    const pc = await measurePC();
+    setBar(50);
+    const dev = await measureDevice();
+    setBar(100);
+    showResult(pc, dev);
+  } finally {
+    $('go').disabled = false;
+    $('go').textContent = '重新测试';
+  }
+}
+
+$('go').onclick = () => void run();
+void run();
+</script>
+</body>
+</html>

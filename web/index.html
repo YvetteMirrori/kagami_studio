@@ -6,6 +6,19 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Kagami Studio</title>
+    <script>
+      // 首屏渲染前就把主题和字号定下来，否则刷新时会先闪一下默认值。
+      // 这两个 key 必须和 src/ui/theme.ts 里的一致。
+      try {
+        var t = localStorage.getItem('kagami.theme')
+        if (t === 'light') document.documentElement.dataset.theme = 'light'
+        var f = localStorage.getItem('kagami.fontSize')
+        var px = f === 's' ? 13 : f === 'l' ? 18 : 15
+        document.documentElement.style.setProperty('--fs', px + 'px')
+      } catch (e) {
+        /* 隐私模式读不到就用默认值 */
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

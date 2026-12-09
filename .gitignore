@@ -1,11 +1,91 @@
-# Python
+# ==========================================================================
+# 仓库只放源码。以下全部是本地产物 / 大文件，**不要提交**。
+# ==========================================================================
+
+# ---- Python ----
 server/.venv/
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
 
-# 桌面版打包（desktop/build.py）
+# ---- ONNX 模型（约 1.1 GB）----
+# 由 server/export_onnx*.py 生成，不进仓库。
+# 桌面打包时由 desktop/build.py 拷进 dist/KagamiStudio/runtime/models/。
+server/*.onnx
+server/*.onnx.data
+server/*.onnx.int8
+*.onnx
+# 例外：如果有人要提交小体积的测试样本，用 ! 放行
+!server/_testdata/**/*.onnx
+
+# ---- 研究 / 参考数据（本地实验用，合计约 780 MB）----
+# _ref      分轨参考输出（做 ONNX 迁移时逐位比对用的）
+# _dsp      Java DSP 的编译产物与对照脚本
+# _chordmini / _spleeter / _uvr   对比其他模型时的临时下载
+server/_ref/
+server/_dsp/
+server/_chordmini/
+server/_spleeter/
+server/_uvr/
+_probe/
+
+# ---- 桌面版打包 ----
 desktop/build-cache/
 desktop/dist/
+# 补发的第三方许可证原文（从上游下载，见 docs/THIRD-PARTY-NOTICES.md）
+# 这几份**要提交**：它们是分发合规的一部分。所以不在这里忽略。
 
-# 待做清单只放本地
+# ---- 前端 ----
+web/node_modules/
+web/dist/
+web/.vite/
+*.tsbuildinfo
+
+# ---- Android ----
+tablet/node_modules/
+tablet/www/
+tablet/android/build/
+tablet/android/.gradle/
+tablet/android/local.properties
+# 签名材料：绝对不能进仓库
+*.keystore
+*.jks
+*.p12
+keystore.properties
+*.apk
+*.aab
+
+# ---- 编辑器 / 系统 ----
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---- 个人文件 ----
 to_do_list.md
+
+# ---- 实验产物 / 测试输出（本地生成，不入库）----
+# tablet/palette      调试时截的图（几十张）
+# tablet/ort-test     ONNX Runtime WebGPU 性能试验（含一份 300 MB 的副本）
+# tablet/ort-webgpu   同上
+# server/listen*/     分轨对比用的试听音频
+tablet/palette/
+tablet/ort-test/
+tablet/ort-webgpu/
+server/listen/
+server/listen_songs/
+*.f32
+*.npy
+
+# ---- 临时文件（调试时留下的）----
+tablet/shot_*.png
+tablet/test-tone.wav
+
+# 注意：web/public/bench/ort/ 里的 ORT WASM（14 MB）是**要提交**的。
+# 它不是 npm 依赖（onnxruntime-web 没装），是手工放的，性能基准页要用它。
+# 所以这里不能忽略 public/bench/ort/。

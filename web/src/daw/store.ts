@@ -21,6 +21,7 @@ export const STEM_COLORS: Record<string, string> = {
 
 export function emptyDoc(): Doc {
   return {
+    name: null,
     tempo: { kind: 'fixed', bpm: 120 },
     beatUnit: 4,
     meters: [{ bar: 0, beatsPerBar: 4 }],
@@ -35,6 +36,8 @@ export function emptyDoc(): Doc {
     pitch: null,
     recordings: {},
     lyrics: [],
+      markers: [],
+      loops: [],
     click: { volume: -6, mute: false },
     master: { volume: 0 },
     nextId: 1,

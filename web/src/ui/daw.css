@@ -16,7 +16,7 @@
   border: 2px dashed var(--accent);
   border-radius: 10px;
   background: rgb(143 116 255 / 0.08);
-  font-size: 16px;
+  font-size: 1.067rem;
   color: var(--text);
   pointer-events: none;
   z-index: 100;
@@ -33,7 +33,7 @@
 
 .hint {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.733rem;
 }
 
 .accent-text {
@@ -45,16 +45,53 @@
   display: flex;
   align-items: center;
   gap: 0;
-  height: 24px;
-  padding: 0 8px;
+  /* 原来是 24px；翻倍后两行应用名和菜单项都有足够空间，平板触控也更好点 */
+  height: 48px;
+  padding: 0 12px;
   background: var(--bg1);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
 
+/* 左上角现在是 App 图标（原来是竖排两行 «Kagami / Studio»），
+   点击仍然打开「文件」菜单 */
 .app-name {
-  font-weight: 700;
-  margin-right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--ctl-h) + 0.15em);
+  width: calc(var(--ctl-h) + 0.7em);
+  padding: 0;
+  margin-right: 10px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+
+.app-name.open {
+  background: var(--bg3);
+}
+
+@media (hover: hover) {
+
+
+.app-name:hover {
+  background: var(--bg3);
+}
+}
+
+
+.app-logo {
+  width: calc(var(--ctl-h) - 0.35em);
+  height: calc(var(--ctl-h) - 0.35em);
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.app-name-line {
   background: linear-gradient(90deg, #b9a1ff, #ff8fc0 60%, #6fe3d8);
   -webkit-background-clip: text;
   background-clip: text;
@@ -64,23 +101,679 @@
 .menubar-item {
   border: none;
   background: transparent;
-  height: 22px;
-  padding: 0 9px;
-  border-radius: 4px;
+  height: 40px;
+  padding: 0 16px;
+  font-size: 0.867rem;
+  border-radius: 6px;
 }
 
-.menubar-item:hover,
 .menubar-item.open {
   background: var(--bg3);
 }
 
-.menubar-title {
-  margin-left: auto;
+@media (hover: hover) {
+
+
+.menubar-item:hover {
+  background: var(--bg3);
+}
+}
+
+
+/* ---- 性能基准：居中弹窗 + 半透明遮罩 ---- */
+.bench-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5em;
+  /* 半透明遮罩：后面还能看见编辑器，比整页盖住更像「弹窗」 */
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.bench-panel {
+  width: min(60rem, 100%);
+  height: min(44rem, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg1);
+  border: 1px solid var(--line-strong);
+  border-radius: 12px;
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.bench-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7em 1em;
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.bench-x {
+  border: none;
+  background: transparent;
   color: var(--muted);
-  max-width: 40vw;
+  font-size: 1.4rem;
+  line-height: 1;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.bench-x:hover {
+  background: var(--bg3);
+}
+}
+
+
+.bench-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  border: none;
+  background: transparent;
+}
+
+/* 快速功能区右边剩余的这一段，工程名在里面居中 */
+.menubar-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menubar-title {
+  color: var(--muted);
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  padding: 0 12px;
+}
+
+/* ---- 基准菜单 | 快速功能区 的分隔线 ---- */
+.quick-divider {
+  width: 2px;
+  height: 28px;
+  margin: 0 10px;
+  background: var(--dim);
+  border-radius: 1px;
+  flex: none;
+}
+
+.quick-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+  opacity: 0.6;
+  flex: none;
+}
+
+.quick-btn {
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  height: 40px;
+  padding: 0 12px;
+  font-size: 0.867rem;
+  border-radius: 6px;
+  flex: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-btn:hover:not(:disabled) {
+  background: var(--bg3);
+}
+}
+
+
+.quick-btn:active:not(:disabled) {
+  background: var(--bg4, var(--bg3));
+}
+
+.quick-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/*
+ * 模式类按钮（选择 / 框选这类一次只能选一个的工具）激活时的样子。
+ * 普通动作按钮（剪切 / 撤销）不会有这个状态 —— 它们点一下就执行完，不表示「当前模式」。
+ * 用整块强调色填充而不是只改文字色：选项栏里一眼就能看出现在在哪个模式。
+ */
+.quick-btn.on {
+  background: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+  .quick-btn.on:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.08);
+  }
+}
+
+/* 图标按钮：里面放的是 SVG，按钮自己居中，图标 24px */
+.quick-btn.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 12px;
+}
+
+.quick-btn.icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+/* ---- 个性化对话框 ---- */
+.quick-cfg-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.quick-cfg {
+  width: min(520px, 88vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+/*
+ * 中间可滚动区。
+ * 之前所有段（字号 / 主题 / 快捷键 / 音高模型 / 测试 / 快速功能区）都是
+ * .quick-cfg 的直接子元素，而 .quick-cfg 是 overflow:hidden + max-height:82vh，
+ * 只有最下面的列表能滚 —— 上面的内容把面板撑满后，下面的段直接看不见，
+ * 表现就是「划不动、找不到设置」。现在统一放进这个容器里滚。
+ */
+.quick-cfg-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.quick-cfg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px;
+  font-size: 0.933rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-cfg-x {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.333rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-x:hover {
+  background: var(--bg3);
+}
+}
+
+
+.quick-cfg-hint {
+  padding: 10px 16px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- 个性化里的分区标题 ---- */
+.quick-cfg-section {
+  padding: 12px 16px 8px;
+  font-size: 0.733rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+/* ---- 主题选择 ---- */
+.quick-cfg-themes {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-theme {
+  flex: 1;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg3);
+  cursor: pointer;
+  text-align: left;
+}
+@media (hover: hover) {
+
+
+.quick-theme:hover {
+  background: var(--bg4);
+}
+}
+
+
+.quick-theme.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-theme-swatch {
+  height: 36px;
+  border-radius: 5px;
+  border: 1px solid var(--line);
+}
+
+/* 两个小色板直接画出对应主题的底和面板色，一眼能选 */
+.quick-theme-swatch.dark {
+  background: linear-gradient(135deg, #17181b 0 50%, #313238 50% 100%);
+}
+
+.quick-theme-swatch.light {
+  background: linear-gradient(135deg, #ffffff 0 50%, #e6e9ee 50% 100%);
+}
+
+.quick-theme-label {
+  font-size: 0.867rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quick-theme-hint {
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* ---- 字号选择 ---- */
+/* ---- 个性化：快捷键平台 ---- */
+.quick-cfg-keys {
+  display: flex;
+  align-items: stretch;
+  gap: 10px;
+  padding: 0 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 左边：Win / Mac 一对，等分 */
+.quick-cfg-seg {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+}
+
+.quick-key {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: auto;
+  min-height: var(--ctl-h);
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg3);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.quick-key .quick-key-main {
+  font-size: 0.867rem;
+  font-weight: 600;
+  line-height: 1.1;
+  /* 必须显式写颜色：index.css 里有条全局的 button.on { color: #fff }，
+     选中时会把文字染白，而我们的选中底色是很浅的 --accent-soft，白字看不见 */
+  color: var(--text);
+}
+
+/* 按钮里直接用真实写法做样例，一眼看出区别 */
+.quick-key .quick-key-sample {
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.quick-key.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-key.on .quick-key-sample {
+  color: var(--accent);
+}
+
+/* 自动打开时，手动那两个不能点 */
+.quick-key:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* 右边：自动，独立一块 */
+.quick-key.auto {
+  flex: 0 0 auto;
+  min-width: 7.2em;
+  border-style: dashed;
+}
+
+.quick-key.auto.on {
+  border-style: solid;
+}
+.quick-cfg-fonts {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px 14px;
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-font {
+  flex: 1;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--bg3);
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-font:hover {
+  background: var(--bg4);
+}
+}
+
+
+.quick-font.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 用真实字号画出样例，一眼能看出差别 */
+.quick-font-sample {
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.quick-font-label {
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+/* ---- 个性化里的「测试」小节 ---- */
+.quick-cfg-test {
+  padding: 0 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-cfg-btn.log-open {
+  width: 100%;
+  margin-top: 4px;
+}
+
+/* ---- 日志查看器 ---- */
+.log-panel {
+  width: min(1000px, 94vw);
+  height: min(80vh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.log-count {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.log-err-count {
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.log-tab,
+.log-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg3);
+  color: var(--text);
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.log-tab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+
+
+.log-btn:hover,
+.log-tab:hover:not(.on) {
+  background: var(--bg4);
+}
+}
+
+
+.log-btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line-strong));
+}
+
+.log-spacer {
+  flex: 1;
+}
+
+.log-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.733rem;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.log-empty {
+  padding: 40px 16px;
+  text-align: center;
+  color: var(--muted);
+  font-family: -apple-system, sans-serif;
+  font-size: 0.8rem;
+}
+
+.log-row {
+  display: flex;
+  gap: 8px;
+  padding: 2px 6px;
+  border-radius: 3px;
+}
+@media (hover: hover) {
+
+
+.log-row:hover {
+  background: var(--bg3);
+}
+}
+
+
+.log-row.error {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.log-row.warn {
+  background: color-mix(in srgb, var(--cycle) 10%, transparent);
+}
+
+.log-time {
+  color: var(--dim);
+  flex: none;
+}
+
+.log-level {
+  flex: none;
+  width: 38px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.log-row.error .log-level {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.log-row.warn .log-level {
+  color: var(--cycle-ink);
+  font-weight: 700;
+}
+
+.log-msg {
+  flex: 1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.quick-cfg-list {
+  /* 不再自己滚：外层 .quick-cfg-body 统一滚，避免两个滚动条打架 */
+  overflow: visible;
+  padding: 8px 16px;
+}
+
+.quick-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-row:hover {
+  background: var(--bg3);
+}
+}
+
+
+.quick-cfg-row input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent, #8b6cff);
+}
+
+.quick-cfg-label {
+  font-size: 0.867rem;
+  flex: none;
+}
+
+.quick-cfg-title {
+  font-size: 0.733rem;
+  color: var(--muted);
+  margin-left: auto;
+  text-align: right;
+}
+
+.quick-cfg-foot {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--line);
+}
+
+.quick-cfg-btn {
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: var(--fg);
+  height: 34px;
+  padding: 0 16px;
+  border-radius: 6px;
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-btn:hover {
+  background: var(--bg4, var(--bg3));
+}
+}
+
+
+.quick-cfg-btn.primary {
+  background: var(--accent, #8b6cff);
+  border-color: transparent;
+  color: #fff;
 }
 
 .menu {
@@ -88,13 +781,74 @@
   z-index: 1000;
   min-width: 220px;
   padding: 4px;
-  background: rgb(40 41 46 / 0.97);
+  background: var(--menu-bg);
   border: 1px solid var(--line-strong);
   border-radius: 7px;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+  box-shadow: var(--menu-shadow);
   backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
+  /* 从触发按钮那一侧展开（origin 在左上），和系统菜单的手感一致 */
+  transform-origin: top left;
+  animation: menu-in 130ms cubic-bezier(0.18, 0.89, 0.32, 1.06) both;
+}
+
+/* 退场：ContextMenu 会先加 .closing 播完动画再卸载 */
+.menu.closing {
+  animation: menu-out 110ms ease-in both;
+  pointer-events: none;
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92) translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+}
+
+/* ---- 菜单顶部品牌区 ---- */
+.menu-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  padding: 0.6em 0.7em 0.7em;
+}
+
+.menu-logo {
+  width: 2.7em;
+  height: 2.7em;
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.menu-brand-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.01em;
+  background: linear-gradient(90deg, #b9a1ff, #ff8fc0 60%, #6fe3d8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .menu-item {
@@ -104,15 +858,21 @@
   border: none;
   background: transparent;
   text-align: left;
-  height: 24px;
-  padding: 0 10px 0 4px;
-  border-radius: 4px;
+  /* 触摸版：24px → 38px，行距拉开后才好点 */
+  height: 38px;
+  padding: 0 14px 0 10px;
+  border-radius: 6px;
+  font-size: 0.933rem;
 }
+@media (hover: hover) {
+
 
 .menu-item:hover:not(:disabled) {
   background: var(--accent);
   color: #fff;
 }
+}
+
 
 .menu-check {
   width: 14px;
@@ -124,13 +884,21 @@
 }
 
 .menu-shortcut {
-  color: var(--muted);
-  font-size: 11px;
+  /* 比菜单条目本身淡一档：它只是提示，不该抢视线 */
+  color: var(--shortcut);
+  font-size: 0.733rem;
+  /* 快捷键全是拉丁字母，跟中文标签混排时留一点横向余量 */
+  letter-spacing: 0.01em;
 }
+@media (hover: hover) {
+
 
 .menu-item:hover .menu-shortcut {
-  color: #e8e4ff;
+  /* 原来写死的 #e8e4ff 在浅色菜单上几乎看不见，改用主题强调色 */
+  color: var(--accent);
 }
+}
+
 
 .menu-sep {
   height: 1px;
@@ -141,12 +909,44 @@
 /* ============================== 控制条 ============================== */
 .control-bar {
   display: flex;
+  /* 单排：两端常驻（走带 / 吸附+面板），中间一段横向滑动。
+     按钮尺寸是 em，字号调大时整条按比例变高。 */
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 10px;
-  height: 52px;
-  padding: 0 10px;
+  gap: 8px;
+  min-height: calc(var(--ctl-h-lg) + 0.9em);
+  padding: 0.3em 0.8em;
   background: linear-gradient(#2a2b30, #232428);
   border-bottom: 1px solid #111;
+  flex: none;
+}
+
+/*
+ * 次要功能区的横向滑动容器。
+ *
+ * 两端的组是固定的，这一条吃掉剩余宽度并横向滚动——
+ * 这样按钮再多也不会把「调音台/编辑器」挤出屏幕。
+ * 右侧用 mask 做淡出，暗示后面还有内容。
+ */
+.cb-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+}
+
+.cb-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cb-scroll > * {
   flex: none;
 }
 
@@ -157,8 +957,21 @@
 }
 
 .cb-group.right {
+  /*
+   * 吸附单独一块：和左边的内容彻底隔开。
+   * 控制条底色深色是 #2a2b30→#232428、浅色是 #fbfcfd→#f1f3f6，
+   * 而 --bg3 在深色下更亮、浅色下更暗 —— 用它做底块两个主题都能跳出来。
+   * 再加一圈 --line-strong 的边框和一点投影，它就从那条渐变上浮起来了。
+   */
   margin-left: auto;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ctl-radius);
+  background: var(--bg3);
+  /* 一点投影：让它从控制条那条渐变上浮起来，而不只是换个底色 */
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
 }
+
 
 .cb-group.right input[type='range'] {
   width: 90px;
@@ -174,10 +987,11 @@
 }
 
 .transport button {
-  width: 32px;
-  height: 28px;
+  /* 原来写死 32×28，比旁边的按钮矮一截；现在和其他控件同一个高度刻度 */
+  width: 2.6em;
+  height: var(--ctl-h);
   padding: 0;
-  font-size: 13px;
+  font-size: 0.867rem;
 }
 
 .transport button.play.on {
@@ -203,11 +1017,12 @@ button.on.flex {
   display: flex;
   flex: none;
   align-items: stretch;
-  height: 40px;
+  /* 高度跟控件刻度走，字号调大时不会把字挤出去 */
+  height: calc(var(--ctl-h-lg) - 0.2em);
   border-radius: 6px;
   background: var(--lcd-bg);
-  border: 1px solid #0a0f0d;
-  box-shadow: inset 0 1px 4px rgb(0 0 0 / 0.6);
+  border: 1px solid var(--lcd-border);
+  box-shadow: var(--lcd-inset);
   overflow: hidden;
 }
 
@@ -216,9 +1031,25 @@ button.on.flex {
   flex-direction: column;
   justify-content: center;
   align-items: center;
-  padding: 0 12px;
-  min-width: 64px;
-  border-right: 1px solid rgb(142 240 196 / 0.1);
+  padding: 0 0.8em;
+  min-width: 4.2em;
+  border-right: 1px solid var(--lcd-divider);
+}
+
+/*
+ * 值区定高：不管里面是 1.067rem 的普通读数、1.333rem 的小节数，
+ * 还是带 ♭/♯ 按钮的调性行，下面那行中文标签都从同一条线开始。
+ *
+ * 原来高度是内容撑开的（18 / 22 / 26px 三种），标签就错位了 ——
+ * 换成别的语言、字高不一样时这个问题会更明显。
+ */
+.lcd-cell > .lcd-value,
+.lcd-cell > .lcd-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.55rem;
+  flex: none;
 }
 
 .lcd-cell:last-child {
@@ -226,31 +1057,34 @@ button.on.flex {
 }
 
 .lcd-cell.big {
-  min-width: 108px;
+  min-width: 7em;
 }
 
 .lcd-value {
   color: var(--lcd-text);
-  font-size: 16px;
+  font-size: 1.067rem;
   line-height: 1.1;
-  text-shadow: 0 0 8px rgb(142 240 196 / 0.35);
+  text-shadow: var(--lcd-glow);
+  font-weight: 600;
 }
 
 .lcd-cell.big .lcd-value {
-  font-size: 20px;
+  font-size: 1.333rem;
 }
 
 .lcd-label {
-  color: rgb(142 240 196 / 0.55);
-  font-size: 9px;
+  /* 原来写死半透明绿，浅色主题下几乎看不见 */
+  color: var(--lcd-label);
+  font-size: 0.6rem;
   letter-spacing: 0.04em;
+  font-weight: 500;
 }
 
 .lcd-input {
   width: 70px;
-  background: #06100d !important;
+  background: var(--lcd-input-bg) !important;
   color: var(--lcd-text) !important;
-  border-color: rgb(142 240 196 / 0.4) !important;
+  border-color: var(--lcd-input-border) !important;
   text-align: center;
 }
 
@@ -295,15 +1129,18 @@ button.on.flex {
 }
 
 .ruler-row {
-  height: 26px;
+  /* 顶部 14px 给段落标记，下面才是循环带和小节数字 */
+  height: 40px;
 }
 
 .corner {
-  font-size: 11px;
+  /* 左上角「N 条轨」——和 global-head 同一档 */
+  font-size: 0.867rem;
 }
 
 .global {
-  height: 24px;
+  /* 24px 装不下 0.867rem 的字了，跟着字号刻度走 */
+  height: 1.7rem;
 }
 
 .global.tempo-row {
@@ -313,8 +1150,9 @@ button.on.flex {
 .global-head {
   justify-content: space-between;
   color: var(--muted);
-  font-size: 11px;
-  background: #1c1d21;
+  /* 和轨道头、检查器统一到正文档 */
+  font-size: 0.867rem;
+  background: var(--bg2); /* 原来写死深色，浅色主题下是块黑 */
 }
 
 .ruler {
@@ -340,18 +1178,20 @@ button.on.flex {
 
 .tempo-sel-tools button {
   padding: 1px 7px;
-  font-size: 11px;
+  font-size: 0.733rem;
   border-radius: 3px;
-  background: #2f3138;
-  color: #e8e9ec;
-  border: 1px solid #45474f;
-  cursor: pointer;
+  /* 颜色交给全局 button 规则（走主题变量），这里只管尺寸 */
 }
+@media (hover: hover) {
+
 
 .tempo-sel-tools button:hover {
-  background: #3b5bdb;
-  border-color: #3b5bdb;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
+}
+
 
 .sig-lane {
   background: #1d1e22;
@@ -365,7 +1205,7 @@ button.on.flex {
   border-left: 2px solid var(--cycle);
   background: rgb(226 185 59 / 0.12);
   color: #f1dc9a;
-  font-size: 11px;
+  font-size: 0.733rem;
   line-height: 17px;
   white-space: nowrap;
 }
@@ -393,7 +1233,7 @@ button.on.flex {
   background: var(--bg2);
   padding-right: 6px;
   border-radius: 3px;
-  font-size: 11px;
+  font-size: 0.733rem;
 }
 
 .tracks {
@@ -422,7 +1262,7 @@ button.on.flex {
 .track-num {
   width: 16px;
   color: var(--dim);
-  font-size: 10px;
+  font-size: 0.667rem;
   align-self: center;
   text-align: right;
 }
@@ -455,10 +1295,13 @@ button.on.flex {
 }
 
 button.ms {
-  width: 22px;
-  height: 18px;
+  /* 用 rem：这个按钮的 font-size 是 0.667rem，em 会按 12px 算，只有 19px 高 */
+  width: 1.7rem;
+  height: 1.7rem;
+  min-width: 1.7rem;
+  min-height: 1.7rem;
   padding: 0;
-  font-size: 10px;
+  font-size: 0.667rem;
   font-weight: 700;
 }
 
@@ -480,7 +1323,7 @@ button.ms.solo-on {
 }
 
 .flex-badge {
-  font-size: 10px;
+  font-size: 0.667rem;
   font-weight: 700;
   color: #2b1600;
   background: var(--flex);
@@ -499,9 +1342,28 @@ button.ms.solo-on {
 }
 
 .empty-hint {
-  padding: 26px 20px 26px 230px;
+  /*
+   * 只在音轨区（轨道头右边）展开，并且把那条竖分隔线接上。
+   *
+   * 竖线是每个 .arr-head 自己画的 border-right（1px）；空状态这一行没有轨道头，
+   * 线会在这里断开，所以自己补一条一模一样的。
+   *
+   * 209 而不是 210：轨道头的 1px 边框画在它内部（209..210），
+   * 这里用 margin 209 + border-left 1px 才能和它严丝合缝对上。
+   */
+  margin-left: 209px;
+  padding: 26px 20px;
+  border-left: 1px solid #111;
+  /* 空状态就一句话，居中放在音轨区中间更好看 */
+  text-align: center;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.867rem;
+}
+
+/* 展开的说明是多段文字，块居中但每段仍然左对齐，否则很难读 */
+.empty-hint .ed-help {
+  text-align: left;
+  margin-inline: auto;
 }
 
 .stage {
@@ -580,6 +1442,8 @@ button.ms.solo-on {
 
 /* ============================== 编辑器 ============================== */
 .editor-pane {
+  /* 高度由拖动手柄改（--bottom-h），这里不再自己存一份 */
+  height: var(--bottom-h, min(46vh, 380px));
   position: relative;
   display: flex;
   flex-direction: column;
@@ -588,46 +1452,10 @@ button.ms.solo-on {
   border-top: 1px solid #0d0d0f;
 }
 
-.editor-resize {
-  position: absolute;
-  top: -3px;
-  left: 0;
-  right: 0;
-  height: 6px;
-  cursor: ns-resize;
-  z-index: 3;
-}
 
-.editor-tabs {
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  height: 28px;
-  padding: 0 8px;
-  background: var(--bg2);
-  border-bottom: 1px solid var(--line);
-  flex: none;
-}
 
-.editor-tab {
-  border: none;
-  background: transparent;
-  height: 22px;
-  padding: 0 12px;
-  color: var(--muted);
-}
 
-.editor-tab.on {
-  background: var(--bg4);
-  color: var(--text);
-}
 
-.editor-close {
-  margin-left: auto;
-  border: none;
-  background: transparent;
-  color: var(--muted);
-}
 
 .editor-body {
   flex: 1;
@@ -674,7 +1502,7 @@ button.ms.solo-on {
 
 .ed-section h3 {
   margin: 0 0 8px;
-  font-size: 12px;
+  font-size: 0.8rem;
   font-weight: 600;
   display: flex;
   align-items: center;
@@ -731,18 +1559,40 @@ button.ms.solo-on {
 button.primary {
   background: #3d3566;
   border-color: #5e50a8;
+  /*
+   * 这里原来没写 color，靠继承 :root 的 --text。
+   * 深色主题下 --text 是亮色，没问题；浅色主题下 --text 是近黑色，
+   * 配这块暗紫就直接看不见了（「一键扒歌」按钮）。
+   * 所以两个主题各给一个明确的前景色。
+   */
+  color: #e8e2ff;
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: #4a3f80;
+  }
 }
 
-button.primary:hover:not(:disabled) {
-  background: #4a3f80;
+/* 浅色主题：深紫在浅底上是一块黑洞，改成强调色 + 白字 */
+[data-theme='light'] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
 }
+@media (hover: hover) {
+  [data-theme='light'] button.primary:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.1);
+  }
+}
+
 
 .value-btn {
   background: var(--bg0);
 }
 
 .tag {
-  font-size: 10px;
+  font-size: 0.667rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 3px;
@@ -772,11 +1622,11 @@ button.primary:hover:not(:disabled) {
 
 .stat-label {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 0.667rem;
 }
 
 .stat-value {
-  font-size: 18px;
+  font-size: 1.2rem;
   font-weight: 600;
 }
 
@@ -804,17 +1654,18 @@ button.primary:hover:not(:disabled) {
 }
 
 .strip {
-  width: 74px;
+  /* 触摸版：74px → 94px，推子和按钮都更好点 */
+  width: 94px;
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 4px 4px 0;
+  gap: 6px;
+  padding: 6px 6px 0;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 5px;
-  min-height: 200px;
+  border-radius: 7px;
+  min-height: 240px;
 }
 
 .strip.current {
@@ -838,7 +1689,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .strip-small {
-  font-size: 9px;
+  font-size: 0.6rem;
   color: var(--muted);
 }
 
@@ -894,7 +1745,7 @@ button.primary:hover:not(:disabled) {
 }
 
 .strip-db {
-  font-size: 10px;
+  font-size: 0.667rem;
   color: var(--muted);
 }
 
@@ -906,7 +1757,7 @@ button.primary:hover:not(:disabled) {
 
 .strip-export {
   height: 18px;
-  font-size: 10px;
+  font-size: 0.667rem;
   padding: 0 6px;
 }
 
@@ -916,7 +1767,8 @@ button.primary:hover:not(:disabled) {
   padding: 3px 4px;
   border-top: 3px solid;
   text-align: center;
-  font-size: 11px;
+  /* 调音台通道名：和轨道名、检查器同一档 */
+  font-size: 0.867rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -964,7 +1816,7 @@ button.primary:hover:not(:disabled) {
   position: absolute;
   top: 2px;
   left: 4px;
-  font-size: 9px;
+  font-size: 0.6rem;
   color: var(--dim);
 }
 
@@ -981,7 +1833,7 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   min-width: max-content;
   padding: 0 5px;
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 600;
   white-space: nowrap;
   border-radius: 3px;
@@ -1018,18 +1870,22 @@ button.primary:hover:not(:disabled) {
   height: 40px;
   padding: 0;
   border-radius: 4px;
-  font-size: 10px;
+  font-size: 0.667rem;
   color: var(--muted);
 }
 
 .step.beat-start {
   margin-left: 6px;
 }
+@media (hover: hover) {
+
 
 /* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
 .steps .step.level-0 {
   background: var(--bg2);
 }
+}
+
 
 .steps .step.level-1 {
   background: #3a3352;
@@ -1044,12 +1900,16 @@ button.primary:hover:not(:disabled) {
   background: #8f74ff;
   color: #fff;
 }
+@media (hover: hover) {
+
 
 /* 悬停只稍微提亮，不换颜色 */
 .steps .step:hover:not(:disabled) {
   filter: brightness(1.2);
   border-color: var(--muted);
 }
+}
+
 
 .step.current {
   box-shadow: 0 0 0 2px var(--lcd-text);
@@ -1067,12 +1927,13 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  height: 26px;
-  padding: 0 10px;
+  /* 26px 太矮，里面的按钮只有 18px 高 */
+  min-height: 2.4em;
+  padding: 0.2em 10px;
   background: var(--bg2);
   border-top: 1px solid var(--line);
   flex: none;
-  font-size: 11px;
+  font-size: 0.867rem;
 }
 
 .status-text {
@@ -1094,8 +1955,12 @@ button.primary:hover:not(:disabled) {
 }
 
 .status-text button {
-  height: 18px;
-  font-size: 11px;
+  /* 用 rem 而不是 em：这里的 font-size 被调小过，em 会按那个小字号算，
+     按钮反而更矮。rem 始终相对根字号。 */
+  height: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  font-size: 0.867rem;
 }
 
 .spinner {
@@ -1144,17 +2009,30 @@ button.primary:hover:not(:disabled) {
 }
 
 .bar-select input {
-  width: 48px;
-  height: 18px !important;
+  /* 数字居中：这样「1」和「12」都对着输入框中间 */
+  text-align: center;
+  width: 3.2rem;
+  height: var(--ctl-h-sm) !important;
 }
 
 .bar-select button {
-  height: 18px;
-  font-size: 11px;
+  /* 原来 18px，点不准；用 rem 保证相对根字号缩放 */
+  height: 1.9rem;
+  min-height: 1.9rem;
+  font-size: 0.867rem;
 }
 
 .sel-info {
+  /*
+   * 放在「小节」控件左边：它的字数会变（未选择 / 选中 N 个片段 / 选区 2.1 – 8.1 …），
+   * 在左边往左长，右边那组高频点击的按钮就不会被推来推去。
+   * min-width: 0 + 省略号：真的长到放不下时截断，别把状态栏撑开。
+   */
   color: var(--text);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ============================== 检查器、工具、Flex 开关 ============================== */
@@ -1175,17 +2053,23 @@ button.primary:hover:not(:disabled) {
   overflow-y: auto;
   background: var(--bg1);
   border-right: 1px solid #0d0d0f;
-  padding: 6px 0;
+  padding: 4px 0;
 }
 
 .insp-section {
-  padding: 6px 10px 10px;
+  padding: 6px 10px 8px;
   border-bottom: 1px solid var(--line);
 }
 
+/*
+ * 检查器（左侧面板）的字号统一到「正文」这一档。
+ *
+ * 原来这三处都是 0.733rem，而菜单栏和控制栏是 0.867rem，左边看起来就小一号。
+ * 现在内容用正文档（0.867rem），只有提示句保留小一档。
+ */
 .insp-section h4 {
   margin: 0 0 6px;
-  font-size: 11px;
+  font-size: 0.867rem;
   color: var(--muted);
   font-weight: 600;
   overflow: hidden;
@@ -1195,15 +2079,16 @@ button.primary:hover:not(:disabled) {
 
 .insp-section p {
   margin: 4px 0;
-  font-size: 11px;
+  font-size: 0.8rem;
 }
 
 .insp-grid {
   display: grid;
-  grid-template-columns: 64px 1fr;
+  /* 标签列加宽到 72px：“源内起止”“时间线”这类四字标签在 64px 下会折行 */
+  grid-template-columns: 72px 1fr;
   gap: 4px 6px;
   margin: 0;
-  font-size: 11px;
+  font-size: 0.867rem;
   align-items: center;
 }
 
@@ -1220,7 +2105,7 @@ button.primary:hover:not(:disabled) {
 
 .insp-grid select {
   width: 100%;
-  font-size: 11px;
+  font-size: 0.867rem;
 }
 
 .insp-row {
@@ -1234,7 +2119,8 @@ button.primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   gap: 6px;
-  font-size: 11px;
+  /* 和检查器其他内容同一档 */
+  font-size: 0.867rem;
   color: var(--muted);
   margin: 4px 0;
 }
@@ -1251,7 +2137,7 @@ button.primary:hover:not(:disabled) {
 
 .flex-toggle {
   height: 18px;
-  font-size: 10px;
+  font-size: 0.667rem;
   padding: 0 5px;
   font-weight: 700;
 }
@@ -1267,7 +2153,7 @@ button.primary:hover:not(:disabled) {
   border-radius: 3px;
   background: #0f1a17;
   color: var(--lcd-text);
-  font-size: 11px;
+  font-size: 0.733rem;
   pointer-events: none;
   z-index: 3;
 }
@@ -1354,7 +2240,7 @@ button.primary:hover:not(:disabled) {
 .lyrics-hint {
   margin-left: auto;
   color: var(--dim);
-  font-size: 11px;
+  font-size: 0.733rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1374,7 +2260,7 @@ button.primary:hover:not(:disabled) {
   width: 26px;
   text-align: right;
   color: var(--dim);
-  font-size: 11px;
+  font-size: 0.733rem;
 }
 
 .lyric-time {
@@ -1391,10 +2277,18 @@ button.primary:hover:not(:disabled) {
   opacity: 0.55;
 }
 
-.lyric-row:hover button,
 .lyric-row.selected button {
   opacity: 1;
 }
+
+@media (hover: hover) {
+
+
+.lyric-row:hover button {
+  opacity: 1;
+}
+}
+
 
 /* —— 升降调 —— */
 .transpose {
@@ -1415,8 +2309,8 @@ button.primary:hover:not(:disabled) {
   color: var(--muted);
 }
 .transpose.shifted .transpose-value {
-  color: #ffd27a;
-  border-color: #a8803a;
+  color: var(--cycle-ink); /* 原来写死 #ffd27a，浅色底上几乎看不见 */
+  border-color: var(--cycle);
 }
 .lcd-key-row {
   display: flex;
@@ -1428,17 +2322,27 @@ button.primary:hover:not(:disabled) {
   padding: 0 3px;
   border: none;
   background: none;
-  color: rgb(142 240 196 / 0.55);
-  font-size: 13px;
+  color: var(--lcd-label);
+  font-size: 0.867rem;
   line-height: 1.1;
-  min-width: 0;
+  /* 用 rem：这里的 font-size 是 0.867rem，em 会按 15.6px 算，偏小 */
+  min-width: 1.4rem;
+  /* 和 .lcd-cell 的值区一样高（1.55rem），否则调性那一行会把标签顶下去 */
+  min-height: 1.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   height: auto;
 }
+@media (hover: hover) {
+
 .lcd-btn:hover:not(:disabled),
 .lcd-reset:hover:not(:disabled) {
-  background: rgb(142 240 196 / 0.12);
+  background: var(--lcd-divider);
   color: var(--lcd-text);
 }
+}
+
 .lcd-reset {
   font-size: inherit;
 }
@@ -1447,27 +2351,14 @@ button.primary:hover:not(:disabled) {
 }
 .lcd-cell.shifted .lcd-value,
 .lcd-cell.shifted .lcd-label {
-  color: #ffd27a;
+  color: var(--cycle-ink);
 }
 
-/* 窄一点的屏幕：控制条放不下时先藏缩放滑块（还有 − / + 和 ⌘ 滚轮） */
-@media (max-width: 1440px) {
-  .cb-group.right input[type='range'] {
-    display: none;
-  }
-}
-@media (max-width: 1380px) {
-  .control-bar {
-    gap: 6px;
-  }
-  .lcd-cell {
-    padding: 0 7px;
-    min-width: 56px;
-  }
-  .cb-label {
-    margin-left: 2px;
-  }
-}
+/*
+ * 以前这里按屏幕宽度隐藏缩放滑块、压缩 LCD 内边距。
+ * 现在控制条中间是横向滑动区，溢出会自己滑，不需要再靠媒体查询硬塞，
+ * 所以整段删掉了。
+ */
 
 /* —— 人声音高线 —— */
 .pitch-editor {
@@ -1487,7 +2378,7 @@ button.primary:hover:not(:disabled) {
   gap: 4px;
 }
 .pitch-editor .warn {
-  color: #ffd27a;
+  color: var(--cycle-ink); /* 原来写死 #ffd27a，浅色底上几乎看不见 */
 }
 .pitch-readout {
   margin-left: auto;
@@ -1520,7 +2411,7 @@ button.primary:hover:not(:disabled) {
   align-items: center;
   gap: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 0.733rem;
 }
 .pitch-legend i {
   display: inline-block;
@@ -1545,7 +2436,7 @@ button.primary:hover:not(:disabled) {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #1c1d21;
+  background: var(--bg2); /* 原来写死深色，浅色主题下是块黑 */
   border-right: 1px solid var(--line);
 }
 .rec-btn {
@@ -1599,14 +2490,14 @@ button.primary:hover:not(:disabled) {
   gap: 6px;
   padding: 2px 4px 2px 8px;
   border-radius: 4px;
-  background: rgb(24 25 28 / 0.85);
+  background: var(--menu-bg);
   cursor: default;
 }
 .pitch-take-bar .warn {
-  color: #ffd27a;
+  color: var(--cycle-ink);
 }
 .rec-live {
-  color: #ff8a8d;
+  color: var(--danger);
   font-weight: 600;
 }
 
@@ -1630,14 +2521,14 @@ button.primary:hover:not(:disabled) {
 }
 
 .ask-title {
-  font-size: 15px;
+  font-size: 1rem;
   font-weight: 600;
   margin-bottom: 8px;
 }
 
 .ask-message {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 0.867rem;
   line-height: 1.55;
   margin-bottom: 16px;
 }
@@ -1655,25 +2546,1400 @@ button.primary:hover:not(:disabled) {
   border-radius: 6px;
   background: var(--bg3);
   color: var(--text);
-  font-size: 13px;
+  font-size: 0.867rem;
   cursor: pointer;
 }
+@media (hover: hover) {
+
 
 .ask-buttons button:hover {
   background: var(--bg4);
 }
+}
+
 
 .ask-buttons button.primary {
   border-color: var(--accent);
   background: var(--accent);
   color: #fff;
 }
+@media (hover: hover) {
+
 
 .ask-buttons button.primary:hover {
   filter: brightness(1.1);
 }
+}
+
 
 .menubar-title .unsaved {
-  color: var(--cycle);
+  color: var(--accent); /* 未保存：用强调色，比暖色更不抢眼 */
   margin-left: 6px;
+}
+
+/* ====================================================================
+ * 明色主题的局部覆盖
+ *
+ * 下面这些元素在深色主题里写死了颜色（不是 var），换主题时不会自动变，
+ * 所以在这里逐个覆盖。新增写死颜色的元素时，记得也在这里补一条。
+ * ==================================================================== */
+[data-theme='light'] .control-bar {
+  background: linear-gradient(#fbfcfd, #f1f3f6);
+}
+
+/* 编排区的主背景：深色主题是 (#17181b → #1d1b26) */
+[data-theme='light'] .stage {
+  background: linear-gradient(#f3f4f7, #eaecf1);
+}
+
+[data-theme='light'] .stage-head {
+  background: #f0f2f5;
+}
+
+[data-theme='light'] .sig-lane {
+  background: #f5f6f9;
+}
+
+[data-theme='light'] .global-head {
+  background: #eceef2;
+}
+
+/* 当前轨道头的选中高亮 */
+[data-theme='light'] .track-row.current .arr-head {
+  background: #dfe3ec;
+}
+
+/* 主输出通道条比普通条略深一点 */
+[data-theme='light'] .strip.master {
+  background: #e7eaef;
+}
+
+/* 播放头那一列在浅底上要更明显 */
+[data-theme='light'] .pitch-rec-cell {
+  background: #eceef2;
+}
+
+/* 这些是「仪器读数」性质的小屏，浅色主题下给个淡绿底，保持自带背光的感觉 */
+[data-theme='light'] .lcd-input {
+  background: #e8f6ee !important;
+}
+
+[data-theme='light'] .tempo-readout {
+  background: #e8f6ee;
+}
+
+/* 电平表保持深底——LED 表在深色背景上才看得清，浅底反而糊成一片 */
+[data-theme='light'] .meter {
+  background: #23252a;
+}
+
+/* ===== 检查器（精简后）===== */
+
+/* 源内起止的两个数值输入。等宽字体，数字不会跳来跳去 */
+.insp-src {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-width: 0;
+}
+
+.insp-num {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: 2px 4px;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  text-align: right;
+  /* 触控最小高度：平板上 24px 点不准 */
+  min-height: 30px;
+}
+
+.insp-num:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* 去掉 number 输入框的上下箭头，触控时容易误触 */
+.insp-num::-webkit-inner-spin-button,
+.insp-num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.insp-src .unit {
+  flex: none;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+/* Flex 当前状态：只读小字 */
+.insp-flex-badge {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 声像一行 */
+.insp-pan {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  /* 标签不能被滑块挤成竖排 */
+  white-space: nowrap;
+}
+
+.insp-pan > :first-child {
+  flex: none;
+}
+
+.insp-pan input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.insp-pan .mono {
+  flex: none;
+  width: 36px;
+  text-align: right;
+  color: var(--text);
+}
+/* ===== 编辑器右上角的「?」=====
+   说明文字原来是常驻的 .hint，平板上折行很占地方（「速度与拍子」近一半高度在讲道理）。
+   现在收进这个按钮，默认收起。 */
+.editor-help {
+  position: relative;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.editor-help-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.867rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.editor-help-btn:hover,
+.editor-help-btn.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* 弹层**向上**开：编辑器贴在屏幕底部，往下开会超出可视区。
+   绝对定位所以不挤压编辑器内容，高度限制在 46vh 并自带滚动。 */
+.editor-help-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: 10px 12px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.editor-help-item + .editor-help-item {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.editor-help-item h5 {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.editor-help-item p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* 标签栏在没有「?」时（例如调音台）保持原样 */
+/* ===== 小节标题旁的「?」=====
+   每个 <h3> 右边挂一个自己的说明按钮，点开在标题下就地展开。
+   就地展开而不是浮层：编辑器的滚动容器是 overflow:auto，浮层会被裁掉；
+   平板上也不用处理「点别处关闭」。 */
+.ed-head {
+  /* .ed-section h3 已经是 flex + align-items:center */
+  justify-content: flex-start;
+}
+
+.ed-head-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-help-btn {
+  flex: none;
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  opacity: 0.75;
+}
+
+.ed-help-btn:hover,
+.ed-help-btn.on {
+  color: var(--text);
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+/* 展开的说明：左侧一条强调色，读起来像「附注」而不是正文 */
+.ed-help {
+  margin: 0 0 8px;
+  padding: 6px 10px;
+  background: var(--bg2);
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 760px;
+}
+
+.ed-help strong {
+  display: block;
+  margin-bottom: 3px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ed-help p {
+  margin: 0;
+}
+
+.ed-help p + p {
+  margin-top: 5px;
+}
+/* ===== 工程名重命名（双击标题 / 文件菜单）===== */
+.menubar-title-input {
+  /* 和 .menubar-title 同一个位置和字号，切换时不跳动 */
+  min-width: 240px;
+  max-width: 60vw;
+  padding: 4px 10px;
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  text-align: center;
+  outline: none;
+}
+
+/* 标题可点：给一点可交互的暗示 */
+.menubar-title {
+  cursor: text;
+}
+
+/* ==========================================================================
+   边缘小页签 + 弹出面板（检查器 / 调音台）
+   --------------------------------------------------------------------------
+   这两块原来常驻占位：检查器挤掉左边 220px，调音台挤掉下方一大块。
+   平板上编排区本来就紧，所以改成「边缘留个小页签，点开浮在上面」。
+   ========================================================================== */
+
+.main-row {
+  /* 页签和浮层都相对这一块定位 */
+  position: relative;
+}
+
+.side-tab {
+  position: absolute;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  /*
+   * 字号跟按钮同一档（0.867rem）。
+   * 原先抄成了 0.733rem —— 那是 .hint / 分组小标题这类**次要文字**的尺寸，
+   * 页签是可点击控件，不该用那一档，否则比旁边所有按钮都小一圈。
+   */
+  font-size: 0.867rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: background 0.12s, color 0.12s;
+}
+
+.side-tab span {
+  white-space: nowrap;
+}
+
+/* 左侧竖页签：贴左边缘、垂直居中 */
+.side-tab.side-left {
+  /*
+   * 竖页签。尺寸用 rem，跟着「个性化 → 字号」一起缩放；
+   * 位置交给外面的 .side-rail 管（页签 + 下面的拖动手柄竖着排）。
+   * 竖排中文加一点字距才透气（横排那排不用）。
+   */
+  position: static;
+  flex: none;
+  width: 100%;
+  height: 6.4rem;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.06em;
+  border-left: none;
+  border-radius: 0 6px 6px 0;
+}
+
+/* 底部横页签：贴底边、水平居中 */
+.side-tab.side-bottom {
+  /*
+   * 横页签：高度给到 1.75rem（≈26px），比原来的 1.55rem 高一点，方便手指点；
+   * 字号跟其他按钮一致（0.867rem），横排不需要额外字距。
+   */
+  position: static;
+  flex: none;
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  letter-spacing: 0;
+  border-bottom: none;
+  border-radius: 6px 6px 0 0;
+}
+
+.side-tab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+
+/* 检查器：从左边浮出来，不再挤走编排区宽度 */
+.inspector {
+  /*
+   * 流式面板：真的占 240px，打开时把中间的编排区压窄（不是浮在上面盖住）。
+   * 宽度从 0 展开，看起来像从左边「挤」出来的。
+   */
+  flex: none;
+  width: var(--insp-w, 240px);
+  overflow-y: auto;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  padding: 4px 0;
+  animation: insp-expand 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes insp-expand {
+  from {
+    width: 0;
+    opacity: 0.4;
+  }
+  to {
+    width: var(--insp-w, 240px);
+    opacity: 1;
+  }
+}
+
+
+/* 调音台：底部浮层，盖在编排区下沿（页签留出来，方便再点一下收起） */
+
+
+
+
+
+
+/* ==========================================================================
+   侧栏轨道（页签 + 拖动手柄）与拖动手柄
+   ========================================================================== */
+
+.side-rail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* 左侧：竖着排，宽度跟着字号走（页签里的字是竖排的，太窄会挤） */
+.side-rail-left {
+  flex-direction: column;
+  align-items: stretch;
+  width: 1.72rem;
+  padding-top: 0.4rem;
+}
+
+/* 底部：横着排，贴在编排区下沿中间 */
+
+.resize-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  color: var(--muted);
+  /*
+   * 关键：不禁用触摸手势的话，安卓会把按住拖动当成在滚动编排区，
+   * 手柄收到 pointercancel，拖到一半就断。
+   */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 横向拖（改检查器宽度）：竖着的一条 */
+.resize-grip.grip-x {
+  width: 100%;
+  height: 2.8rem;
+  cursor: col-resize;
+}
+
+/* 纵向拖（改调音台高度）：横着的一条 */
+.resize-grip.grip-y {
+  width: 2.8rem;
+  height: 1.55rem;
+  cursor: row-resize;
+}
+
+.resize-grip-dots {
+  display: block;
+  background: currentColor;
+  opacity: 0.7;
+  border-radius: 1px;
+}
+
+.grip-x .resize-grip-dots {
+  width: 2px;
+  height: 1.1rem;
+}
+
+.grip-y .resize-grip-dots {
+  width: 1.1rem;
+  height: 2px;
+}
+
+.resize-grip:active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (hover: hover) {
+  .resize-grip:hover {
+    background: var(--bg3);
+    color: var(--text);
+  }
+}
+
+/* ==========================================================================
+   下方页签排
+   --------------------------------------------------------------------------
+   所有下方面板（调音台 / Flex 编辑 / 速度与拍子 / 和弦 / 歌词 / 音高线 / 节拍器）
+   都在这一排里切换，外观和原来那个单独的「调音台」页签一致：
+   贴在编排区下沿的小圆角片，当前那个是紫底白字。
+   ========================================================================== */
+
+.bottom-tabs {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 43;
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  max-width: calc(100% - 1.5rem);
+}
+
+/*
+ * 页签列表单独一层：放不下时只横滑这一层，
+ * 右边那个拖动手柄在滚动区外面，永远不会被滑走。
+ */
+.bottom-tab-list {
+  display: flex;
+  align-items: stretch;
+  gap: 0.22rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bottom-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.bottom-tabs .resize-grip {
+  align-self: flex-end;
+}
+
+/*
+ * 空状态里的「?」：.ed-help-btn 原本是给 flex 标题行用的
+ * （display:grid + margin-left:auto 把按钮推到行尾）。
+ * 放进 .empty-hint 这种普通块里就会变成块级、独占一行并靠右，
+ * 所以这里改回行内，紧贴在文字后面。
+ */
+.empty-hint .ed-help-btn {
+  display: inline-grid;
+  vertical-align: -3px;
+  margin-left: 8px;
+}
+
+.empty-hint .ed-help {
+  margin-top: 8px;
+}
+
+/* ==========================================================================
+   状态栏「按小节选区」：外框 + 步进箭头 + 滑块抽屉
+   --------------------------------------------------------------------------
+   原来是两个裸的 number 输入框，只能一个个敲数字。
+   现在：外框把「起 – 止」括成一个整体，每个数字带 ▾/▴ 按一下加减一，
+   右边的「滑块」按钮滑出一个抽屉，两个 range 一次拖到位。
+   ========================================================================== */
+
+.bar-label {
+  flex: none;
+}
+
+/* 还没导入音频：这一整块没有意义，压暗一档 */
+.bar-select.empty {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* 把「1 – 8」括起来的外框 */
+.bar-frame {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--bg2);
+}
+
+.bar-dash {
+  color: var(--muted);
+  padding: 0 0.1rem;
+}
+
+/* 数字 + 两个箭头 */
+.bar-spin {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.bar-spin input {
+  /* 覆盖 .bar-select input 的固定宽度：这里两侧有按钮了 */
+  width: 2.6rem !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  text-align: center;
+  background: transparent;
+}
+
+.bar-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: var(--ctl-h-sm);
+  min-height: var(--ctl-h-sm);
+  padding: 0;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--bg3);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  /* 连点加减别触发双击缩放 */
+  touch-action: manipulation;
+}
+
+.bar-spin .bar-step:first-child {
+  border-radius: 0.3rem 0 0 0.3rem;
+}
+
+.bar-spin .bar-step:last-child {
+  border-radius: 0 0.3rem 0.3rem 0;
+}
+
+@media (hover: hover) {
+  .bar-step:hover {
+    background: var(--bg4, var(--bg3));
+    color: var(--text);
+  }
+}
+
+.bar-step:active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* 「滑块」入口 */
+.bar-wheel-btn {
+  /* 符号按钮：只放一个 ⇕，不占文字宽度 */
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0;
+  font-size: 0.867rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.bar-wheel-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+
+/* ==========================================================================
+   小节滚轮：贴在外框正上方、同宽、向上弹出
+   --------------------------------------------------------------------------
+   两个竖滚轮各管一个数字（起始 / 结束）。中间那一格是当前值，用强调色；
+   上下几格变淡，靠一层 mask 渐隐，看着像真的滚筒。
+   ========================================================================== */
+
+.bar-wheel-catch {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  /* 不压暗：弹出框就贴在手边，压暗反而挡住外框 */
+  background: transparent;
+}
+
+.bar-wheel-pop {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  align-items: stretch;
+  /* 外框那一条的上下内边距 */
+  padding: 0.2rem 0.3rem;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.28);
+  animation: bar-wheel-up 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes bar-wheel-up {
+  from {
+    transform: translateY(0.4rem) scaleY(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.bar-wheel {
+  flex: 1;
+  min-width: 0;
+  /* 三格高：上下两格露一半，中间那格是选中的 */
+  height: calc(3 * 32px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* 靠近上下边缘的字渐隐，像滚筒 */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
+}
+
+.bar-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+/* 上下垫的那一格，让首尾也能滚到中间 */
+.bar-wheel-pad {
+  height: 32px;
+}
+
+.bar-wheel-item {
+  height: 32px;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  font-size: 0.867rem;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0.4;
+  transition: opacity 0.12s, color 0.12s;
+  /* 数字别被长按选中 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 中间那格：强调色 + 加粗 + 不透明 */
+.bar-wheel-item.on {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1rem;
+  opacity: 1;
+}
+
+.bar-wheel-sep {
+  flex: none;
+  align-self: center;
+  padding: 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.867rem;
+}
+
+/* ==========================================================================
+   控制条中间那段：可横滑 + 底边拖动条
+   --------------------------------------------------------------------------
+   原来只有 overflow-x: auto（滚动条还藏了），字号调大后按钮放不下，
+   用户看不到「还能往右滑」的提示。现在底边有一条可拖的滑块，只在溢出时出现。
+   ========================================================================== */
+
+.cb-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* 底边那条轨道：平时不存在，溢出时出现 */
+.cb-hbar {
+  position: absolute;
+  left: 0.3rem;
+  right: 0.3rem;
+  /* 控制条按钮区下面还有一条空白，滑块放在那里，别压在按钮上 */
+  bottom: -10px;
+  /* 10px 是手指的命中区，真正画出来的轨道只有 3px（见 ::before） */
+  height: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.cb-hbar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--line);
+}
+
+.cb-hbar.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cb-hbar-thumb {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  height: 5px;
+  border-radius: 3px;
+  background: var(--line-strong);
+  /* 拖动时别让页面跟着滚 */
+  touch-action: none;
+  cursor: grab;
+}
+
+.cb-hbar-thumb:active {
+  background: var(--accent);
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .cb-hbar.on:hover .cb-hbar-thumb {
+    background: var(--muted);
+  }
+}
+
+/* ==========================================================================
+   段落页：标记 + 命名循环
+   ========================================================================== */
+
+.sections-editor {
+  display: flex;
+  gap: 1.2rem;
+  height: 100%;
+  padding: 0.6rem 0.9rem;
+  overflow: auto;
+  align-items: flex-start;
+}
+
+.sec-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 0;
+  max-width: 26rem;
+}
+
+.sec-block.sec-now {
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sec-head h3 {
+  margin: 0;
+  font-size: 0.867rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sec-head .hint {
+  font-size: 0.733rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sec-add {
+  margin-left: auto;
+  font-size: 0.733rem;
+  white-space: nowrap;
+}
+
+.sec-empty {
+  margin: 0;
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow: auto;
+}
+
+.sec-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: var(--bg2);
+  border: 1px solid transparent;
+}
+
+/* 当前正在用的那一条 */
+.sec-item.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg2));
+}
+
+.sec-jump {
+  flex: none;
+  font-size: 0.733rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0 5px;
+  min-width: 3.4rem;
+  color: var(--muted);
+}
+
+.sec-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  font-size: 0.733rem;
+  padding: 0 4px;
+  background: none;
+  border: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.733rem;
+  height: 1.5rem;
+}
+
+.sec-len {
+  flex: none;
+  font-size: 0.733rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sec-loop,
+.sec-del {
+  flex: none;
+  font-size: 0.733rem;
+  padding: 0 5px;
+}
+
+.sec-loop {
+  color: var(--cycle-ink);
+}
+
+.sec-del {
+  color: var(--muted);
+}
+
+.sec-now-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+.sec-now-body b {
+  color: var(--text);
+  font-weight: 600;
+}
+/* ==========================================================================
+   个性化面板：可折叠分区
+   --------------------------------------------------------------------------
+   原来是一整条长列表，快速功能区那 16 个勾选框把字号 / 主题挤到很下面。
+   现在每块都能折叠，最长的默认收起。
+   ========================================================================== */
+
+.quick-sec {
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-sec:last-child {
+  border-bottom: none;
+}
+
+.quick-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.45rem 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quick-sec-caret {
+  flex: none;
+  width: 0.9em;
+  color: var(--muted);
+  font-size: 0.733rem;
+}
+
+.quick-sec-title {
+  flex: 1 1 auto;
+}
+
+.quick-sec-count {
+  flex: none;
+  font-size: 0.733rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.quick-sec-body {
+  padding-bottom: 0.6rem;
+}
+
+/* ==========================================================================
+   关于
+   ========================================================================== */
+
+.about {
+  display: flex;
+  flex-direction: column;
+  width: min(92vw, 34rem);
+  max-height: min(88vh, 44rem);
+  background: var(--bg1);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.about-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.2rem 0.9rem 0.6rem;
+}
+
+.about-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+  background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000));
+  color: #fff;
+  font-weight: 700;
+  font-size: 1.3rem;
+}
+
+.about-title {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.about-title strong {
+  font-size: 1rem;
+}
+
+.about-ver {
+  font-size: 0.733rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.about-desc {
+  margin: 0;
+  padding: 0 0.9rem 0.5rem;
+  font-size: 0.733rem;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.about-links {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0 0.9rem 0.7rem;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+.about-links a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.about-sep {
+  opacity: 0.5;
+}
+
+.about-log-title {
+  padding: 0.3rem 0.9rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-top: 1px solid var(--line);
+  background: var(--bg2);
+}
+
+.about-log {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 0 0.9rem 0.6rem;
+}
+
+.about-release + .about-release {
+  border-top: 1px solid var(--line);
+}
+
+.about-release-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.5rem 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.733rem;
+  color: var(--text);
+}
+
+.about-caret {
+  flex: none;
+  width: 0.9em;
+  color: var(--muted);
+}
+
+.about-release-ver {
+  flex: none;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-release-sum {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.about-release-date {
+  flex: none;
+  font-size: 0.667rem;
+  color: var(--muted);
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+.about-changes {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.about-changes li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  font-size: 0.733rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* 变更类型的小标签：新增绿、改进蓝、修复橙、移除灰 */
+.about-kind {
+  flex: none;
+  padding: 0 0.3em;
+  border-radius: 3px;
+  font-size: 0.667rem;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
+.about-kind.new {
+  background: color-mix(in srgb, var(--cycle) 22%, transparent);
+  color: var(--cycle-ink);
+}
+
+.about-kind.improve {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+  color: var(--accent);
+}
+
+.about-kind.fix {
+  background: color-mix(in srgb, var(--flex) 20%, transparent);
+  color: var(--flex);
+}
+
+.about-kind.remove {
+  background: var(--bg3);
+  color: var(--muted);
+}
+/* ---- 关于：发布通道标记与内测提示 ---- */
+
+.about-channel {
+  display: inline-block;
+  margin-left: 0.45em;
+  padding: 0 0.4em;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--flex) 22%, transparent);
+  color: var(--flex);
+  font-size: 0.667rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  vertical-align: 1px;
+}
+
+.about-channel.stable {
+  background: color-mix(in srgb, var(--cycle) 22%, transparent);
+  color: var(--cycle-ink);
+}
+
+.about-warn {
+  margin: 0 0.9rem 0.5rem;
+  padding: 0.4rem 0.6rem;
+  border-left: 2px solid var(--flex);
+  background: color-mix(in srgb, var(--flex) 10%, transparent);
+  border-radius: 0 4px 4px 0;
+  font-size: 0.733rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+/* 许可证入口做成按钮，但外观和旁边的链接一致 */
+.about-link-btn {
+  padding: 0;
+  background: none;
+  border: none;
+  color: var(--accent);
+  font-size: 0.733rem;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ---- 许可证全文 ---- */
+
+.lic {
+  display: flex;
+  flex-direction: column;
+  width: min(94vw, 46rem);
+  max-height: min(90vh, 46rem);
+  background: var(--bg1);
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
+  overflow: hidden;
+}
+
+.lic-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 0.9rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg2);
+}
+
+.lic-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 0.45rem 0.7rem;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-size: 0.733rem;
+  color: var(--muted);
+  text-align: left;
+}
+
+.lic-tab.on {
+  color: var(--text);
+  border-bottom-color: var(--accent);
+}
+
+.lic-tab-sub {
+  font-size: 0.667rem;
+  opacity: 0.7;
+}
+
+.lic-body {
+  flex: 1 1 auto;
+  overflow: auto;
+  padding: 0.8rem 0.9rem;
+}
+
+.lic-text {
+  margin: 0;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.667rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--text);
+  /* 许可证原文里有大量空行，缩得太开反而难读 */
+  tab-size: 4;
+}
+
+.lic-missing {
+  margin: 0;
+  font-size: 0.733rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.lic-missing a {
+  color: var(--accent);
+}
+/* ==========================================================================
+   应用图标
+   --------------------------------------------------------------------------
+   两版（K 标 / 小螃蟹）× 深浅主题。K 标自带圆角背景，螃蟹是透明底的像素角色，
+   所以尺寸和是否圆角分别处理。
+   ========================================================================== */
+
+.app-mark {
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+}
+
+/* K 标本身是 512 的圆角方块，直接铺满即可 */
+.app-mark.k.app-logo,
+.app-mark.k.menu-logo {
+  border-radius: 22%;
+}
+
+/* 螃蟹是方的像素图，透明底，本身四周就带一点留白。
+   **不要**用百分比 padding 做内缩：百分比是按父容器宽度算的，
+   菜单头宽 250 多像素时 6% 会变成 15px，把 49px 的图标压到 18px。 */
+.app-mark.crab {
+  padding: 0;
+}
+
+.app-mark.crab.app-logo,
+.app-mark.crab.menu-logo {
+  border-radius: 18%;
+}
+
+/* 「关于」里的图标：原来是个写着 K 的渐变方块，现在换成图片 */
+.about-logo-img {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 12px;
+}
+
+/* 个性化里的图标选项 */
+.app-icon-opt {
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.app-icon-preview {
+  width: 2.4rem;
+  height: 2.4rem;
+  object-fit: contain;
+  pointer-events: none;
 }

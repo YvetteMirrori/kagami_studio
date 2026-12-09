@@ -7,6 +7,7 @@ import type { ChordSegment, KeyInfo } from '../../daw/types'
 import { run } from '../tasks'
 import { chordDegree, chordName, keyName, noteName, transposeText } from '../music'
 import TransposeControl from '../TransposeControl'
+import { InlineHelp } from './SectionHeading'
 
 /** 和弦谱：按小节排列，跟着播放高亮；可以切换级数、移调（整首歌的音高跟着变）、改调、对齐到拍 */
 export default function ChordEditor() {
@@ -77,7 +78,7 @@ export default function ChordEditor() {
         <button disabled={!doc.chords.length} onClick={snapToBeats} title="和弦变化对齐到最近的拍">
           对齐到拍
         </button>
-        <span className="hint">分过轨再识别更准（会去掉人声和鼓）。双击编排区和弦轨上的和弦可以手动改。</span>
+        <InlineHelp helpId="chords.detect" />
       </div>
       {bars.length === 0 ? (
         <div className="editor-empty">还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。</div>

@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../../audio/engine'
 import { discardTake, toggleRecording, useRecorder, clearRecorderError } from '../../audio/recorder'
-import { barAtBeat, beatOf, formatTime, timeOf } from '../../daw/grid'
+import { barAtBeat, beatOf, formatTime, tempoAtTime, timeOf } from '../../daw/grid'
 import { lyricBlocks } from '../../daw/lyrics'
 import { addRecording, analyzePitch, pitchSource, RECORDING_TRACK_NAME, songGroup, srcToTimeline } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
 import { RECORDING_COLOR } from '../../daw/store'
 import { useCanvas, useSize } from '../canvas'
+import { cssVar } from '../theme'
 import { noteName, usesFlats } from '../music'
 import { run } from '../tasks'
 import { notesOf, pitchRange } from './pitchNotes'
@@ -43,12 +44,35 @@ export default function PitchEditor() {
   const recording = rec.phase !== 'idle'
   const take = rec.take
   const boxRef = useRef<HTMLDivElement>(null)
+  /**
+   * 录音入口：有预备拍就先响完再开录。
+   * 不这样做的话，按下键的那一刻就开始录，第一句必然被吞。
+   */
+  const startTake = async () => {
+    if (recording) {
+      toggleRecording()
+      return
+    }
+    const bars = s.ui.countIn
+    if (bars > 0) {
+      setCounting(true)
+      try {
+        const { beatsPerBar } = barAtBeat(s.doc.meters, beatOf(s.doc, engine.seconds))
+        await engine.countIn(bars, beatsPerBar, tempoAtTime(s.doc, engine.seconds))
+      } finally {
+        setCounting(false)
+      }
+    }
+    await toggleRecording()
+  }
   const { width, height } = useSize(boxRef)
   const [pxPerSec, setPxPerSec] = useState(90)
   const [start, setStart] = useState(0)
   const [follow, setFollow] = useState(true)
   const [showNotes, setShowNotes] = useState(true)
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
+  /** 正在响预备拍：这期间录音键禁用，免得连点 */
+  const [counting, setCounting] = useState(false)
   const [showVocal, setShowVocal] = useState(true)
   const [showRec, setShowRec] = useState(true)
 
@@ -144,18 +168,18 @@ export default function PitchEditor() {
       const rowH = (h - LYRICS_H) / rows
       const yOf = (cents: number) => LYRICS_H + (range.hi + 0.5 - cents / 100) * rowH
       const v1 = view0 + span
-      gc.fillStyle = '#1c1d21'
+      gc.fillStyle = cssVar('--cv-piano-bg', '#1c1d21')
       gc.fillRect(0, 0, w, h)
 
       // —— 每个半音一行：黑键行暗一点，C 行下面画线 ——
       for (let m = range.lo; m <= range.hi; m++) {
         const y = yOf(m * 100) - rowH / 2
         if (BLACK.has(m % 12)) {
-          gc.fillStyle = '#17181b'
+          gc.fillStyle = cssVar('--cv-piano-black-row', '#17181b')
           gc.fillRect(KEYS_W, y, w - KEYS_W, rowH)
         }
         if (m % 12 === 0) {
-          gc.fillStyle = '#3a3c44'
+          gc.fillStyle = cssVar('--cv-piano-octave', '#3a3c44')
           gc.fillRect(KEYS_W, y + rowH - 1, w - KEYS_W, 1)
         }
       }
@@ -168,12 +192,12 @@ export default function PitchEditor() {
         if (x < KEYS_W) continue
         const isBar = barAtBeat(doc.meters, b).inBar < 1e-6
         if (!isBar && pxPerSec * (timeOf(doc, b + 1) - timeOf(doc, b)) < 8) continue
-        gc.fillStyle = isBar ? '#3a3c44' : '#26282d'
+        gc.fillStyle = isBar ? cssVar('--cv-piano-octave', '#3a3c44') : cssVar('--cv-piano-beat', '#26282d')
         gc.fillRect(x, LYRICS_H, 1, h - LYRICS_H)
       }
 
       // —— 歌词 ——
-      gc.fillStyle = '#202125'
+      gc.fillStyle = cssVar('--cv-piano-lyrics-bg', '#202125')
       gc.fillRect(KEYS_W, 0, w - KEYS_W, LYRICS_H)
       gc.font = '11px -apple-system, sans-serif'
       gc.textBaseline = 'middle'
@@ -185,9 +209,9 @@ export default function PitchEditor() {
         gc.beginPath()
         gc.rect(Math.max(KEYS_W, x0), 0, x1 - Math.max(KEYS_W, x0) - 2, LYRICS_H)
         gc.clip()
-        gc.fillStyle = 'rgba(120,200,255,0.9)'
+        gc.fillStyle = cssVar('--cv-piano-lyric-tick', 'rgba(120,200,255,0.9)')
         gc.fillRect(x0, 3, 2, LYRICS_H - 6)
-        gc.fillStyle = '#cfe9ff'
+        gc.fillStyle = cssVar('--cv-piano-lyric-text', '#cfe9ff')
         gc.fillText(b.line.text, Math.max(KEYS_W, x0) + 5, LYRICS_H / 2)
         gc.restore()
       }
@@ -203,8 +227,8 @@ export default function PitchEditor() {
         for (const n of notes) {
           if (n.end < view0 || n.start > v1) continue
           const y = yOf(n.midi * 100) - rowH / 2
-          gc.fillStyle = 'rgba(255,179,107,0.22)'
-          gc.strokeStyle = 'rgba(255,179,107,0.55)'
+          gc.fillStyle = cssVar('--cv-piano-note-weak', 'rgba(255,179,107,0.22)')
+          gc.strokeStyle = cssVar('--cv-piano-note-line', 'rgba(255,179,107,0.55)')
           gc.beginPath()
           gc.roundRect(xOf(n.start), y + 1, Math.max(2, (n.end - n.start) * pxPerSec), Math.max(2, rowH - 2), 3)
           gc.fill()
@@ -245,21 +269,21 @@ export default function PitchEditor() {
       // —— 鼠标所在的音 ——
       if (hover && hover.x > KEYS_W && hover.y > LYRICS_H) {
         const m = Math.round(range.hi + 0.5 - (hover.y - LYRICS_H) / rowH - 0.5)
-        gc.fillStyle = 'rgba(255,255,255,0.05)'
+        gc.fillStyle = cssVar('--cv-piano-hover', 'rgba(255,255,255,0.05)')
         gc.fillRect(KEYS_W, yOf(m * 100) - rowH / 2, w - KEYS_W, rowH)
       }
 
       // —— 播放头：线上标出每个 C 在哪（C3、C4、C5…），以及此刻唱的音 ——
       const px = xOf(t)
       if (px >= KEYS_W && px <= w) {
-        gc.fillStyle = '#fff'
+        gc.fillStyle = cssVar('--cv-ink', '#ffffff')
         gc.fillRect(Math.round(px), 0, 1, h)
         gc.font = '10px -apple-system, sans-serif'
         for (let m = range.lo; m <= range.hi; m++) {
           if (m % 12 !== 0) continue
           const y = yOf(m * 100) + rowH / 2 - 1
           if (y < LYRICS_H + 6) continue
-          tag(gc, name(m), px + 4, y - 7, 'rgba(28,29,33,0.85)', '#c8cad2', '#4a4d57')
+          tag(gc, name(m), px + 4, y - 7, cssVar('--cv-piano-tag-bg', 'rgba(28,29,33,0.85)'), cssVar('--cv-piano-tag-text', '#c8cad2'), cssVar('--cv-piano-tag-border', '#4a4d57'))
         }
         // 此刻的音在范围外：贴着上 / 下边显示，前面加 ▲ / ▼
         const top = LYRICS_H + 9
@@ -267,25 +291,25 @@ export default function PitchEditor() {
         const pillY = (c: number) => Math.max(top, Math.min(bottom, yOf(c)))
         const pillText = (c: number) => (yOf(c) < top ? '▲ ' : yOf(c) > bottom ? '▼ ' : '') + label(c)
         let after = px + 4
-        if (vocalNow) after = tag(gc, pillText(vocalNow), px + 4, pillY(vocalNow), 'rgba(60,40,20,0.92)', '#ffd2a6', LINE, true) + 4
+        if (vocalNow) after = tag(gc, pillText(vocalNow), px + 4, pillY(vocalNow), cssVar('--cv-piano-vocal-bg', 'rgba(60,40,20,0.92)'), cssVar('--cv-piano-vocal-text', '#ffd2a6'), LINE, true) + 4
         // 两个音挨得近（比如唱准了）就并排放，不叠在一起
         const recX = vocalNow && Math.abs(pillY(recNow) - pillY(vocalNow)) < 18 ? after : px + 4
-        if (recNow) tag(gc, pillText(recNow), recX, pillY(recNow), 'rgba(16,48,58,0.92)', '#bfefff', RECORDING_COLOR, true)
+        if (recNow) tag(gc, pillText(recNow), recX, pillY(recNow), cssVar('--cv-piano-rec-bg', 'rgba(16,48,58,0.92)'), cssVar('--cv-piano-rec-text', '#bfefff'), RECORDING_COLOR, true)
       }
 
       // —— 左边的琴键 ——
       gc.textBaseline = 'middle'
       for (let m = range.lo; m <= range.hi; m++) {
         const y = yOf(m * 100) - rowH / 2
-        gc.fillStyle = BLACK.has(m % 12) ? '#2a2b30' : '#d9d9de'
+        gc.fillStyle = BLACK.has(m % 12) ? cssVar('--cv-piano-key-black', '#2a2b30') : cssVar('--cv-piano-key-white', '#d9d9de')
         gc.fillRect(0, y, KEYS_W - 1, rowH - (rowH > 4 ? 1 : 0))
         if (m % 12 === 0 || rowH >= 13) {
-          gc.fillStyle = BLACK.has(m % 12) ? '#bbb' : '#333'
+          gc.fillStyle = BLACK.has(m % 12) ? cssVar('--cv-piano-key-black-text', '#bbbbbb') : cssVar('--cv-piano-key-white-text', '#333333')
           gc.font = `${m % 12 === 0 ? '600 ' : ''}${Math.min(10, Math.max(8, rowH - 2))}px -apple-system, sans-serif`
           gc.fillText(name(m), 3, y + rowH / 2)
         }
       }
-      gc.fillStyle = '#1c1d21'
+      gc.fillStyle = cssVar('--cv-piano-bg', '#1c1d21')
       gc.fillRect(0, 0, KEYS_W, LYRICS_H)
     },
     [line, notes, recLines, takeLine, recording, range.lo, range.hi, lyrics, view0, pxPerSec, span, t, showNotes, showVocal, showRec, hover, doc.tempo, doc.meters, flats, vocalNow, recNow],
@@ -294,14 +318,14 @@ export default function PitchEditor() {
   // —— 下面的预备录音轨：录的时候实时长出来，录好可以删掉或者并进「录音」轨 ——
   const takeRef = useCanvas(
     (gc, w, h) => {
-      gc.fillStyle = '#18191c'
+      gc.fillStyle = cssVar('--cv-piano-take-bg', '#18191c')
       gc.fillRect(0, 0, w, h)
       if (take && take.peaks.length) {
         const hop = take.hop
         const x0 = (take.start - view0) * pxPerSec
         const x1 = x0 + take.peaks.length * hop * pxPerSec
-        gc.fillStyle = 'rgba(86,208,238,0.16)'
-        gc.strokeStyle = 'rgba(86,208,238,0.6)'
+        gc.fillStyle = cssVar('--cv-piano-take-fill', 'rgba(86,208,238,0.16)')
+        gc.strokeStyle = cssVar('--cv-piano-take-line', 'rgba(86,208,238,0.6)')
         gc.beginPath()
         gc.roundRect(x0, 3, Math.max(2, x1 - x0), h - 6, 4)
         gc.fill()
@@ -323,7 +347,7 @@ export default function PitchEditor() {
       }
       const px = (t - view0) * pxPerSec
       if (px >= 0 && px <= w) {
-        gc.fillStyle = '#fff'
+        gc.fillStyle = cssVar('--cv-ink', '#ffffff')
         gc.fillRect(Math.round(px), 0, 1, h)
       }
     },
@@ -469,13 +493,19 @@ export default function PitchEditor() {
         <div className="pitch-rec-cell">
           <button
             className={`rec-btn ${recording ? 'on' : ''}`}
-            disabled={rec.phase === 'starting'}
+            disabled={rec.phase === 'starting' || counting}
             onClick={() => {
               // 录的时候总要看得到自己唱的线
               if (!recording) setShowRec(true)
-              void toggleRecording()
+              void startTake()
             }}
-            title={recording ? '停止录音' : '从播放头开始跟着伴奏录音（实时显示你唱的音高）'}
+            title={
+              recording
+                ? '停止录音'
+                : s.ui.countIn
+                  ? `预备 ${s.ui.countIn} 小节后开始录音（在「节拍器」里改）`
+                  : '从播放头开始跟着伴奏录音（实时显示你唱的音高）'
+            }
             aria-label={recording ? '停止录音' : '录音'}
           >
             <span />

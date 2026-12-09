@@ -1,0 +1,9 @@
+# Capacitor 生成物与构建产物
+android/
+node_modules/
+www/capacitor.js
+
+# 本地配置（含 SDK 路径、签名等）
+android/local.properties
+*.keystore
+*.jks

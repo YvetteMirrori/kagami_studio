@@ -1,0 +1,88 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "kagami-studio-server"
+dynamic = ["version"]
+description = "Kagami Studio 的本地推理后端（分轨 / 节拍 / 和弦 / 音高）"
+readme = "../README.md"
+requires-python = ">=3.12"
+license = { text = "AGPL-3.0-or-later" }
+
+# 运行时依赖**故意不写在这里**，只在 requirements.txt 里维护一份。
+#
+# 原因：desktop/build.py 和 tablet 都直接用
+#     pip install -r server/requirements.txt --target ...
+# 装到指定目录，不走包安装流程。如果在 pyproject 里再抄一遍，就变成两处要同步 ——
+# 这正是本项目上一版的问题（依赖无约束、版本漂移）。
+#
+# 依赖的**唯一来源**是 server/requirements.txt，全部精确锁定（==）。
+# 想装开发环境：pip install -r requirements.txt -r requirements-dev.txt
+
+[tool.setuptools]
+packages = [
+    "app",
+    "app.btc",
+]
+
+[tool.setuptools.dynamic]
+# 版本号唯一来源：仓库根的 desktop/VERSION（桌面打包、网页构建、安卓 APK 都读它）
+version = { file = "../desktop/VERSION" }
+
+[tool.pytest.ini_options]
+# 测试放 server/tests/，用 pytest 跑。
+# 命名约定：test_*.py；黄金样本放 server/tests/golden/（体积小的 f32/npz）。
+testpaths = ["tests"]
+pythonpath = [".", "../desktop"]
+addopts = "-q --strict-markers"
+markers = [
+    "slow: 需要跑完整推理的测试（几十秒到几分钟），本地跑，CI 里跳过",
+    "golden: 和固定参考数据比对，改动推理代码后必须跑",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# 不参与 lint 的三类东西：
+#   _ref/_dsp/_chordmini/...   本地实验目录（不入库）
+#   compare_/detect_/make_/verify_ 等  一次性研究脚本，写了就丢
+#   app/btc/**                 内嵌的第三方代码（BTC-ISMIR19），见下方 per-file-ignores
+extend-exclude = [
+    "_ref",
+    "_dsp",
+    "_chordmini",
+    "_spleeter",
+    "_uvr",
+    "app/btc",
+    "compare_*.py",
+    "detect_*.py",
+    "make_*.py",
+    "verify_*.py",
+    "export_onnx*.py",
+    "analyze_*.py",
+    "bench.py",
+    "dump_chords.py",
+    "run_model.py",
+    "separate-files.py",
+    "test-backend.py",
+    "test_with_songs.py",
+    "uvr_*.py",
+    "redo_chord_audio.py",
+    "render_thirds_fix.py",
+    "validate_thirds_fix.py",
+]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # bugbear
+    "SIM", # simplify
+]
+ignore = [
+    "E501",  # 行宽交给格式化，中文注释容易超
+    "B008",  # FastAPI 的 Depends()/Query() 默认值就是这个写法
+]

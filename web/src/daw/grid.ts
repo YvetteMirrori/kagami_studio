@@ -64,7 +64,30 @@ export const beatsPerBarAt = (meters: MeterChange[], bar: number) =>
   [...meters].reverse().find((m) => m.bar <= bar)?.beatsPerBar ?? meters[0]?.beatsPerBar ?? 4
 
 /** 每个吸附单位是几拍；bar 按所在小节算 */
-const SNAP_STEP: Record<Exclude<Snap, 'bar' | 'off'>, number> = { beat: 1, half: 0.5, quarter: 0.25 }
+const SNAP_STEP: Record<Exclude<Snap, 'bar' | 'off'>, number> = {
+  beat: 1,
+  half: 0.5,
+  quarter: 0.25,
+  /** 1/8 拍 */
+  eighth: 0.125,
+  /** 1/16 拍 */
+  sixteenth: 0.0625,
+  /** 三连音：1/8 拍三等分 */
+  eighthT: 1 / 3,
+  /** 1/16 拍三等分 */
+  sixteenthT: 1 / 6,
+}
+
+/**
+ * 吸附单位换算成拍数。
+ * - bar：按第一小节的拍数（微移时没有"所在小节"的概念，用这个最稳）
+ * - off：返回一个很小的值，这样「不吸附」时 ⌥←/→ 仍然能细调
+ */
+export function snapStep(snap: Snap, meters: MeterChange[]): number {
+  if (snap === 'bar') return meters[0]?.beatsPerBar ?? 4
+  if (snap === 'off') return 0.0625
+  return SNAP_STEP[snap]
+}
 
 /** 吸附到最近的网格点 */
 export function snapBeat(meters: MeterChange[], beat: number, snap: Snap): number {

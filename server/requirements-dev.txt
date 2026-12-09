@@ -1,0 +1,13 @@
+# 开发 / 测试用依赖（运行时依赖见 requirements.txt）
+#
+#   pip install -r requirements.txt -r requirements-dev.txt
+
+# 测试
+pytest==8.4.2
+pytest-timeout==2.4.0
+
+# 静态检查（不等同于运行时依赖，装不装都不影响程序）
+ruff==0.14.6
+
+# 类型检查（渐进式：先只看新代码，不强制全库）
+mypy==1.18.2

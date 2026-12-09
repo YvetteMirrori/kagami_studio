@@ -8,13 +8,13 @@
                                         打包、压缩并发布到 GitHub Releases（版本号在 desktop\\VERSION，发版前先改大）
 
 自动更新（见 updater.py）：压缩时还会生成只含 app\\ 的小更新包和 latest.json。
-依赖指纹（Python 版本 + requirements.txt + PyTorch 版本）没变的话，老用户只下几 MB 的小包就能更新。
+依赖指纹（Python 版本 + requirements.txt）没变的话，老用户只下几 MB 的小包就能更新。
 
 打出来的文件夹：
     Kagami Studio.exe   双击启动
-    启用显卡加速.bat     有 NVIDIA 显卡时运行一次，换成显卡版 PyTorch
+    （不再有显卡加速脚本：四个模型都走 ONNX Runtime 的 CPU 执行器）
     使用说明.txt
-    runtime\\            自带的 Python（官方 embeddable 版）和所有依赖（PyTorch 是 CPU 版，任何电脑都能跑）
+    runtime\\            自带的 Python（官方 embeddable 版）和所有依赖（纯 ONNX，不含 PyTorch）
     app\\                启动器、后端代码、打包好的网页
 """
 
@@ -41,10 +41,17 @@ SITE = RUNTIME / "Lib" / "site-packages"
 APP = OUT / "app"
 
 PY_VERSION = platform.python_version()
-TORCH_CPU = "https://download.pytorch.org/whl/cpu"
-TORCH_GPU = "https://download.pytorch.org/whl/cu128"
 REPO = "YvetteMirrori/kagami_studio"
-VERSION = (DESKTOP / "VERSION").read_text(encoding="utf-8").strip()
+VERSION = (DESKTOP / "VERSION").read_text(encoding="utf-8").strip().lstrip("\ufeff")
+
+# 发布通道。1.0 之前一律 alpha，之后再改成 stable。
+#
+# 为什么需要这个：更新器读的是 GitHub 上「latest release」里的 latest.json。
+# 2026-12-06 发过一版标着 v1.0.0 的 release，后来版本方案改回 0.x ——
+# 那个 1.0.0 的 latest.json 里没有 channel 字段，所以现在两条线**互不可见**：
+# 0.x 的用户不会被提示「更新到 1.0.0」，1.0.0 的用户也不会被 0.x 拽回去。
+# 等旧版本正式下架后，这个字段继续用来区分以后可能出现的 beta / stable。
+CHANNEL = "alpha" if int(VERSION.split(".")[0]) < 1 else "stable"
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 
 
@@ -89,29 +96,22 @@ def constraints() -> list[str]:
         line = line.strip()
         if not line or line.startswith(("-e", "#")) or "@" in line or "==" not in line:
             continue
-        lines.append(line.split("+")[0])  # torch==2.11.0+cu128 → torch==2.11.0（CPU 版 2.11.0+cpu 也满足）
+    lines.append(line.split("+")[0])  # 去掉本地版本后缀（如 1.32.0+cpu）
     path = CACHE / "constraints.txt"
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return ["-c", str(path)]
 
 
 def install_deps() -> None:
-    print("\n== 3. 安装依赖（PyTorch CPU 版） ==")
+    print("\n== 3. 安装依赖（纯 ONNX，不装 PyTorch） ==")
     SITE.mkdir(parents=True, exist_ok=True)
     run(
         [sys.executable, "-m", "pip", "install", "--target", str(SITE), "--no-warn-script-location",
-         "--index-url", TORCH_CPU, "--extra-index-url", "https://pypi.org/simple",
-         "-r", str(ROOT / "server" / "requirements.txt"), "torch", "torchaudio", "pip",
+         "-r", str(ROOT / "server" / "requirements.txt"), "pip",
          *constraints()]
     )
     # 命令行小工具（exe 里写死了打包机器上的路径，用不了）
     shutil.rmtree(SITE / "bin", ignore_errors=True)
-
-
-def torch_version() -> str:
-    for d in SITE.glob("torch-*.dist-info"):
-        return d.name.removeprefix("torch-").removesuffix(".dist-info").split("+")[0]
-    return ""
 
 
 def deps_fingerprint() -> str:
@@ -119,7 +119,7 @@ def deps_fingerprint() -> str:
     h = hashlib.sha256()
     h.update(PY_VERSION.encode())
     h.update((ROOT / "server" / "requirements.txt").read_bytes().replace(b"\r\n", b"\n"))
-    h.update(torch_version().encode())
+    # 不再依赖 PyTorch；依赖指纹只看 Python 版本 + requirements
     return h.hexdigest()[:16]
 
 
@@ -137,10 +137,24 @@ def copy_app() -> None:
     APP.mkdir(parents=True)
     for name in ("launcher.py", "updater.py"):
         shutil.copy2(DESKTOP / name, APP / name)
-    (APP / "version.json").write_text(json.dumps({"version": VERSION, "deps": deps_fingerprint()}), encoding="utf-8")
+    (APP / "version.json").write_text(json.dumps({"version": VERSION, "deps": deps_fingerprint(), "channel": CHANNEL}), encoding="utf-8")
     ignore = shutil.ignore_patterns("__pycache__", "*.pyc")
     shutil.copytree(ROOT / "server" / "app", APP / "server" / "app", ignore=ignore)
     shutil.copytree(ROOT / "web" / "dist", APP / "web")
+    # ONNX 模型放在 runtime\models\ 下，**不要**放在 app\ 里。
+    # 原因：更新器的小包只含 app\，runtime\ 由依赖指纹控制（装了依赖就不动）。
+    # 模型放进 app\ 的话，每次代码改动都会让老用户重下 1.1 GB。
+    # 启动器会设 KAGAMI_MODELS 指向这里；从源码跑时后端回退到 server\ 目录。
+    model_dir = OUT / "runtime" / "models"
+    model_dir.mkdir(parents=True, exist_ok=True)
+    models = sorted((ROOT / "server").glob("*.onnx"))
+    keep = ("trunk", "beat_final0", "crepe_", "btc_chords")
+    need = [p for p in models if any(k in p.name for k in keep) and "int8" not in p.name]
+    if not need:
+        sys.exit("没有找到 ONNX 模型文件（server\\*.onnx），无法打包")
+    for p in need:
+        shutil.copy2(p, model_dir / p.name)
+    print(f"  模型 {len(need)} 个，共 {sum(p.stat().st_size for p in need) / 1048576:.0f} MB → runtime\\models")
 
 
 def build_exe() -> None:
@@ -151,32 +165,7 @@ def build_exe() -> None:
          "/r:System.Windows.Forms.dll", f"/out:{OUT / 'Kagami Studio.exe'}", str(DESKTOP / "KagamiStudio.cs")])
 
 
-GPU_BAT = r"""@echo off
-chcp 65001 >nul
-cd /d "%~dp0"
-echo.
-echo  把 PyTorch 换成 NVIDIA 显卡版，分轨、识别会快很多。
-echo  需要联网下载约 3 GB，几分钟到十几分钟。请先关掉 Kagami Studio。
-echo.
-nvidia-smi >nul 2>&1
-if errorlevel 1 (
-  echo  没检测到 NVIDIA 显卡（或显卡驱动没装），不用换，CPU 版也能用。
-  echo.
-  pause
-  exit /b 1
-)
-pause
-runtime\python.exe -m pip install --target runtime\Lib\site-packages --upgrade --no-deps --no-warn-script-location torch=={v} torchaudio=={v} --index-url {gpu}
-if errorlevel 1 (
-  echo.
-  echo  安装失败，检查网络后再运行一次。没换成功也不影响使用（还是 CPU 版）。
-) else (
-  echo.
-  echo  好了，重新打开 Kagami Studio 就会用显卡。
-)
-echo.
-pause
-"""
+
 
 README = """Kagami Studio（给主唱 / 唱见的扒歌工作台）
 
@@ -196,11 +185,12 @@ README = """Kagami Studio（给主唱 / 唱见的扒歌工作台）
 三、更多说明
 
 【第一次用分析 / 分轨】
-速度识别、分轨、和弦、人声音高线用到的 AI 模型，第一次用时会自动下载（需要联网，几十到几百 MB），之后就不用了。
+速度识别、分轨、和弦、人声音高线用到的 AI 模型都已经打进程序里，不需要联网下载。
 
-【显卡】
+【硬件要求】
 默认用 CPU 算，任何电脑都能跑，分轨一首歌要几分钟。
-有 NVIDIA 显卡的话，关掉程序后运行一次「启用显卡加速.bat」，会快很多。
+四个模型都跑在 ONNX Runtime 的 CPU 执行器上，不需要显卡，也不需要装 PyTorch。
+分轨一首 5 分钟的歌大约 3~6 分钟（取决于 CPU 核数）。
 
 【保存】
 工程随时自动保存，关掉再打开会恢复。要存成文件用 Ctrl+S（保存）/ Ctrl+Shift+S（另存为），得到 .kagami 工程文件。
@@ -220,11 +210,33 @@ README = """Kagami Studio（给主唱 / 唱见的扒歌工作台）
 
 
 def write_extras() -> None:
-    print("\n== 6. 说明和显卡脚本 ==")
-    v = torch_version()
-    bat = GPU_BAT.replace("{v}", v).replace("{gpu}", TORCH_GPU)
-    (OUT / "启用显卡加速.bat").write_bytes(bat.replace("\n", "\r\n").encode("utf-8"))
+    print("\n== 6. 写说明文件 ==")
+    # 不再有「启用显卡加速.bat」：四个模型都走 ONNX Runtime 的 CPU 执行器，
+    # 换 PyTorch 那一套已经不存在了。
     (OUT / "使用说明.txt").write_bytes(("\ufeff" + README).replace("\n", "\r\n").encode("utf-8"))
+
+    # 许可证跟着包走：AGPL-3.0 要求随二进制提供许可证，
+    # 第三方声明则是 MIT / BSD / ISC 各自的「保留版权声明」义务。
+    for name, src in (
+        ("LICENSE", ROOT / "LICENSE"),
+        ("THIRD-PARTY-NOTICES.md", ROOT / "docs" / "THIRD-PARTY-NOTICES.md"),
+    ):
+        if src.is_file():
+            shutil.copy2(src, OUT / name)
+            print(f"  {name}")
+        else:
+            print(f"  !! 缺少 {src}，跳过")
+
+    # 补发的第三方许可证原文（wheel 里没带的那些），见 docs/THIRD-PARTY-NOTICES.md
+    tp_src = DESKTOP / "third-party"
+    if tp_src.is_dir():
+        tp_dst = OUT / "runtime" / "third-party-licenses"
+        tp_dst.mkdir(parents=True, exist_ok=True)
+        n = 0
+        for p in sorted(tp_src.glob("*.txt")):
+            shutil.copy2(p, tp_dst / p.name)
+            n += 1
+        print(f"  第三方许可证 {n} 份 → runtime\\\\third-party-licenses")
 
 
 def zip_dir(src: Path, target: Path, prefix: Path) -> None:
@@ -248,6 +260,7 @@ def make_zip(notes: str = "") -> list[Path]:
     base = f"https://github.com/{REPO}/releases/download/v{VERSION}"
     latest = {
         "version": VERSION,
+        "channel": CHANNEL,
         "deps": deps_fingerprint(),
         "notes": notes,
         "app": {"url": f"{base}/{app.name}", "size": app.stat().st_size, "sha256": sha256(app)},

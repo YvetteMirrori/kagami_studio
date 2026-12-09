@@ -24,7 +24,7 @@ export const PROJECT_EXT = '.kagami'
 export const PROJECT_FORMAT = 'kagami-project'
 export const PROJECT_VERSION = 2
 
-type SavedUi = Pick<UiState, 'cycle' | 'cycleOn' | 'snap' | 'zoom'>
+type SavedUi = Pick<UiState, 'cycle' | 'cycleOn' | 'cycleId' | 'snap' | 'zoom'>
 
 export interface ProjectManifestV2 {
   format: typeof PROJECT_FORMAT
@@ -61,8 +61,10 @@ const unzipAsync = (data: Uint8Array) =>
 export const isProjectFile = (file: File) => file.name.toLowerCase().endsWith(PROJECT_EXT)
 
 export function projectFileName(s: Session): string {
+  const custom = s.doc.name?.trim()
   const g = Object.values(s.doc.groups)[0]
-  return `${g ? safeName(g.name) : 'Kagami 工程'}${PROJECT_EXT}`
+  const base = custom ? safeName(custom) : g ? safeName(g.name) : 'Kagami 工程'
+  return `${base}${PROJECT_EXT}`
 }
 
 /** 一份音频在工程文件里的路径：原始文件原样保存，分轨存 16 位 WAV */
@@ -87,7 +89,7 @@ export function projectManifest(s: Pick<Session, 'ui'>, doc: Doc, audio: Record<
     savedAt: new Date().toISOString(),
     doc,
     audio,
-    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, snap: s.ui.snap, zoom: s.ui.zoom },
+    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, cycleId: s.ui.cycleId, snap: s.ui.snap, zoom: s.ui.zoom },
   }
 }
 
@@ -202,7 +204,7 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
   const groups = Object.fromEntries(
     Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
   )
-  return { doc: { ...emptyDoc(), ...doc, groups, tempo: cleanTempo(doc.tempo) }, buffers, files: out, ui: m.ui ?? {} }
+  return { doc: { ...emptyDoc(), ...doc, name: doc.name ?? null, groups, tempo: cleanTempo(doc.tempo) }, buffers, files: out, ui: m.ui ?? {} }
 }
 
 /** 版本 1：一个片段 + 可选分轨，单一拍号 */

@@ -2,6 +2,7 @@ import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '.
 import { averageBpm } from '../audio/tempo'
 import { analyzePitch, analyzeTempo, applyDetectedTempo, pitchSource, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
+import { isNativeSeparationAvailable, separateNative } from '../platform/nativeStems'
 
 /** 跑一个耗时操作：出错显示在状态栏；分析完打开对应的编辑器 */
 export async function run(s: Session, fn: () => Promise<unknown>, editor?: EditorTab): Promise<void> {
@@ -43,8 +44,48 @@ export async function runSeparation(s: Session, groupId: string, model: Separati
   if (controller.signal.aborted) s.setStatus({ text: '已取消分轨' })
 }
 
-/** 等最新的工程里有这首歌的人声分轨（和它的音频），最多等 3 秒；等不到就用当时的 */
-async function untilVocals(s: Session, groupId: string): Promise<Session> {
+/**
+ * 用设备本机算力分轨（原生 ONNX Runtime，不下网络）。
+ *
+ * 平板实测约 7 分钟一首（PC 后端 19 秒），但不需要 PC 开机或同一网络。
+ * 计算跑在前台服务里，切到别的 App 也不会中断。
+ */
+export async function runNativeSeparation(s: Session, groupId: string): Promise<void> {
+  const group = s.doc.groups[groupId]
+  if (!group) return
+  if (!isNativeSeparationAvailable()) {
+    s.setStatus({
+      text: '本机分轨只能在 App 里用（需要原生 ONNX Runtime 和已安装的模型）',
+      error: true,
+    })
+    return
+  }
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  s.setStatus({ text: '本机分轨：准备音频…', busy: true, cancel })
+  try {
+    await separateNative(
+      s,
+      group,
+      (done, total) =>
+        s.setStatus({
+          text: `本机分轨：第 ${done} / ${total} 段（切到后台也会继续跑）`,
+          busy: true,
+          progress: total > 0 ? done / total : undefined,
+          cancel,
+        }),
+      controller.signal,
+    )
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') {
+      s.setStatus({ text: '已取消本机分轨（没有写入任何文件）' })
+    } else {
+      s.setStatus({ text: (e as Error).message, error: true })
+    }
+  }
+}
+
+/** 等最新的工程里有这首歌的人声分轨（和它的音频），最多等 3 秒；等不到就用当时的 */async function untilVocals(s: Session, groupId: string): Promise<Session> {
   for (let waited = 0; ; waited += 50) {
     const cur = s.latest()
     const g = cur.doc.groups[groupId]

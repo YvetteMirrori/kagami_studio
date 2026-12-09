@@ -4,7 +4,7 @@ import type { Action, History } from './store'
 import type { Ctx } from './regions'
 import type { Clipboard, Doc, RangeSelection, Snap, Tool } from './types'
 
-export type EditorTab = 'mixer' | 'flex' | 'tempo' | 'chords' | 'lyrics' | 'pitch' | 'metronome'
+export type EditorTab = 'mixer' | 'flex' | 'tempo' | 'chords' | 'lyrics' | 'pitch' | 'metronome' | 'sections'
 
 export interface UiState {
   /** 选区（按拍，跨若干轨） */
@@ -20,6 +20,12 @@ export interface UiState {
   /** 循环范围（拍）和开关 */
   cycle: { start: number; end: number } | null
   cycleOn: boolean
+  /** 当前循环对应的命名循环 id；null = 手动拉的临时循环 */
+  cycleId: string | null
+  /** 面板里高亮的标记 */
+  currentMarker: string | null
+  /** 录音前的预备拍小节数：0 = 不要 */
+  countIn: 0 | 1 | 2
   editor: EditorTab
   editorOpen: boolean
   /** 在编排区的片段上显示 Flex 标记 */
