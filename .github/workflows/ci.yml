@@ -109,3 +109,38 @@ jobs:
             echo "::error::requirements.txt 里有带本地版本后缀的 pin，别的平台装不上"
             exit 1
           fi
+
+  # ---------------------------------------------------------------------------
+  # Java ↔ Python 的 DSP 交叉验证
+  # ---------------------------------------------------------------------------
+  # 平板（DemucsDsp.java / Separator.java）和 PC（demucs_onnx.py）是同一套
+  # STFT / 分块 / 重叠相加的两份实现，两边跑偏了不会报错，只会让两个平台的
+  # 分轨结果不一致。这个 job 真跑一遍两边做逐位比对。
+  dsp-parity:
+    name: DSP 交叉验证（Java ↔ Python）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: server/requirements.txt
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: 安装依赖
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r server/requirements.txt
+
+      - name: 数值比对（STFT / iSTFT 逐位）
+        run: python tools/dsp_parity/parity.py --seconds 7.8
+
+      - name: 常数与公式一致性测试
+        working-directory: server
+        run: pytest tests/test_dsp_parity.py -v
