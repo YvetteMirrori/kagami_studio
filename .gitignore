@@ -35,6 +35,7 @@ _probe/
 # ---- 桌面版打包 ----
 desktop/build-cache/
 desktop/dist/
+desktop/dist-linux/
 # 补发的第三方许可证原文（从上游下载，见 docs/THIRD-PARTY-NOTICES.md）
 # 这几份**要提交**：它们是分发合规的一部分。所以不在这里忽略。
 
