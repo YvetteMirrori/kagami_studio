@@ -223,6 +223,12 @@ HERE="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
 export PYTHONPATH="$HERE/runtime/site-packages${PYTHONPATH:+:$PYTHONPATH}"
 # 让 Python 不往只读目录里写字节码
 export PYTHONDONTWRITEBYTECODE=1
+
+# numba 的 JIT 缓存默认写在源码旁边（__pycache__），AppImage 是只读挂载，
+# 写不进去就每次都重新编译 librosa 的 CQT。指到用户缓存目录，第二次启动就快了。
+NUMBA_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/kagami-studio/numba"
+mkdir -p "$NUMBA_CACHE_DIR" 2>/dev/null || true
+export NUMBA_CACHE_DIR
 # 不要用系统的编码探测，中文日志会乱
 export PYTHONUTF8=1
 
