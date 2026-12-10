@@ -90,3 +90,10 @@ tablet/test-tone.wav
 # 注意：web/public/bench/ort/ 里的 ORT WASM（14 MB）是**要提交**的。
 # 它不是 npm 依赖（onnxruntime-web 没装），是手工放的，性能基准页要用它。
 # 所以这里不能忽略 public/bench/ort/。
+# tablet/bidi_* row_* ref_* crop_*    排查 RTL/bidi 时生成的对比图（脚本可重建）
+tablet/bidi_*.png
+tablet/row_*.png
+tablet/ref_*.png
+tablet/crop_*.png
+tablet/ar8.png
+tablet/he8.png
