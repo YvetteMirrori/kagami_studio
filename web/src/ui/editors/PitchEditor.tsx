@@ -8,6 +8,7 @@ import { useSession } from '../../daw/sessionContext'
 import { RECORDING_COLOR } from '../../daw/store'
 import { useCanvas, useSize } from '../canvas'
 import { cssVar } from '../theme'
+import { fillTextDir } from '../textDir'
 import { noteName, usesFlats } from '../music'
 import { run } from '../tasks'
 import { notesOf, pitchRange } from './pitchNotes'
@@ -212,7 +213,8 @@ export default function PitchEditor() {
         gc.fillStyle = cssVar('--cv-piano-lyric-tick', 'rgba(120,200,255,0.9)')
         gc.fillRect(x0, 3, 2, LYRICS_H - 6)
         gc.fillStyle = cssVar('--cv-piano-lyric-text', '#cfe9ff')
-        gc.fillText(b.line.text, Math.max(KEYS_W, x0) + 5, LYRICS_H / 2)
+        // 和时间线一致的左锚定：块起点 = 开始唱的时刻
+        fillTextDir(gc, b.line.text, Math.max(KEYS_W, x0) + 5, LYRICS_H / 2, 'left')
         gc.restore()
       }
 

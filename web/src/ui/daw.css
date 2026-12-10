@@ -2271,6 +2271,9 @@ button.primary {
 .lyric-text {
   flex: 1;
   min-width: 120px;
+  /* 跟着元素的 dir 走：ltr 左对齐，RTL（阿拉伯语/希伯来语）右对齐。
+     配合 input 上的 dir="auto"，RTL 歌词就会贴着右边显示。 */
+  text-align: start;
 }
 
 .lyric-row button:not(.lyric-time) {

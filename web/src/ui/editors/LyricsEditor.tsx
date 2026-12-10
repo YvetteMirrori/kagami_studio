@@ -138,6 +138,8 @@ export default function LyricsEditor() {
           <textarea
             autoFocus
             value={paste}
+            // 粘贴框同理：整段可能是 RTL 歌词
+            dir="auto"
             onChange={(e) => setPaste(e.target.value)}
             placeholder={'一行一句。也可以直接粘贴 LRC（[00:12.34]歌词），会带上时间'}
             aria-label="粘贴歌词"
@@ -220,6 +222,10 @@ function LyricRow({
       <input
         className="lyric-text"
         value={l.text}
+        // dir="auto"：按首个强字符决定基准方向。阿拉伯语/希伯来语这类 RTL 歌词
+        // 不加这个会用 HTML 默认的 ltr —— 纯 RTL 行的字形顺序虽然还能对，
+        // 但整行是左对齐的，而且和数字/括号混排时中性字符会排错边。
+        dir="auto"
         placeholder="（空行：上一句到这里结束）"
         aria-label={`第 ${index + 1} 句`}
         onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}

@@ -42,6 +42,7 @@ import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
 import { alpha, useCanvas, useSize } from './canvas'
 import { cssVar } from './theme'
+import { fillTextDir } from './textDir'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { sc, useKeyPlatform } from './keys'
 import { chordName, parseChord, transposeChord } from './music'
@@ -642,7 +643,9 @@ function LyricsLane({ view }: { view: View }) {
           g.rect(x0, 0, x1 - x0 - 2, h)
           g.clip()
           g.fillStyle = c.lyricsText
-          g.fillText(b.line.text, Math.max(x0, 0) + 6, h / 2)
+          // 时间线上**左锚定**：块起点 = 这句开始唱的时刻，
+          // 不能让 RTL 把文字往左铺到块外面。字形顺序由 textDir 处理。
+          fillTextDir(g, b.line.text, Math.max(x0, 0) + 6, h / 2, 'left')
           g.restore()
         }
       }
@@ -698,6 +701,7 @@ function LyricsLane({ view }: { view: View }) {
           autoFocus
           className="lane-input wide"
           style={{ left: edit.x }}
+          dir="auto"
           aria-label="歌词"
           value={edit.text}
           onChange={(e) => setEdit({ ...edit, text: e.target.value })}
