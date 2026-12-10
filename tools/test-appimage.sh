@@ -49,7 +49,7 @@ env -u PYTHONHOME -u PYTHONPATH "$APPDIR/runtime/python/bin/python3" -c "import 
 
 echo
 echo "=== 6. AppRun 里的 PYTHONPATH 能否导入依赖 ==="
-env -u PYTHONHOME -u PYTHONPATH \
+env -u PYTHONHOME -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \
   PYTHONPATH="$APPDIR/runtime/site-packages" \
   "$APPDIR/runtime/python/bin/python3" -c \
   "import numpy, onnxruntime, librosa, fastapi, uvicorn, numba; print('  依赖导入 OK')" 2>&1 | sed 's/^/  /'

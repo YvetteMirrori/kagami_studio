@@ -64,7 +64,7 @@ done
 
 echo
 echo "=== 7. 自带 Python 在 Fedora 上能跑吗 ==="
-env -u PYTHONHOME -u PYTHONPATH \
+env -u PYTHONHOME -u PYTHONPATH PYTHONDONTWRITEBYTECODE=1 \
   PYTHONPATH=/usr/lib/kagami-studio/runtime/site-packages \
   /usr/lib/kagami-studio/runtime/python/bin/python3 -c \
   "import sys, numpy, onnxruntime, librosa, numba; print('  ✓ 依赖导入 OK'); print('  numpy', numpy.__version__, '| ort', onnxruntime.__version__)" 2>&1 | sed 's/^/  /'
