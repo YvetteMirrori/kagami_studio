@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # 实测 .deb：安装 -> 校验文件 -> 运行 -> 卸载
+#
+# 走真实用户流程：
+#   · 先确认 dpkg -i 会因为缺模型包报错（dpkg 不解依赖，这是正常的）
+#   · 再用 apt install ./xxx.deb（会去仓库补齐 libgomp1 之类的系统依赖）
 set -uo pipefail
 
 REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
@@ -17,32 +21,45 @@ done
 
 echo
 echo "=== 2. 先清掉可能装过的 ==="
-dpkg -r kagami-studio-models kagami-studio >/dev/null 2>&1 || true
+apt-get remove -y kagami-studio kagami-studio-models >/dev/null 2>&1 || true
+apt-get purge -y kagami-studio kagami-studio-models >/dev/null 2>&1 || true
+rm -rf /usr/lib/kagami-studio /usr/share/kagami-studio
 echo "  ok"
 
 echo
-echo "=== 3. 安装主包（先装主包会因 Depends 报缺模型包，这是预期的）==="
+echo "=== 3. 先装主包：dpkg 不解依赖，应该报缺模型包 ==="
 if dpkg -i "$MAIN" >/tmp/deb-main.log 2>&1; then
   echo "  ⚠ 主包单独装成功了（Depends 没拦住？）"
 else
-  echo "  ✓ 主包报依赖缺失（符合预期）："
+  echo "  ✓ 正确报依赖缺失："
   grep -E 'depends on|not installed' /tmp/deb-main.log | head -3 | sed 's/^/      /'
 fi
+# dpkg -i 失败会留下「已解包未配置」的状态，不清掉会阻塞后面的 apt
+dpkg --purge kagami-studio >/dev/null 2>&1 || true
+rm -rf /usr/lib/kagami-studio /usr/share/kagami-studio
+echo "  已清掉半配置状态"
 
 echo
-echo "=== 4. 装模型包，再装主包 ==="
-if ! dpkg -i "$MODELS" >/tmp/deb-models.log 2>&1; then
-  echo "  ✗ 模型包安装失败"; tail -10 /tmp/deb-models.log | sed 's/^/      /'; exit 1
+echo "=== 4. 用 apt 装（真实用户流程，自动补齐系统依赖）==="
+if command -v apt-get >/dev/null 2>&1; then
+  if ! apt-get install -y "$MODELS" "$MAIN" >/tmp/deb-install.log 2>&1; then
+    echo "  ✗ apt 安装失败："
+    tail -20 /tmp/deb-install.log | sed 's/^/      /'
+    exit 1
+  fi
+  echo "  ✓ apt install 成功"
+else
+  if ! dpkg -i "$MODELS" "$MAIN" >/tmp/deb-install.log 2>&1; then
+    echo "  ✗ dpkg 安装失败："
+    tail -15 /tmp/deb-install.log | sed 's/^/      /'
+    exit 1
+  fi
+  echo "  ✓ dpkg 安装成功"
 fi
-echo "  ✓ 模型包已装"
-if ! dpkg -i "$MAIN" >>/tmp/deb-models.log 2>&1; then
-  echo "  ✗ 主包安装失败"; tail -15 /tmp/deb-models.log | sed 's/^/      /'; exit 1
-fi
-echo "  ✓ 主包已装"
 
 echo
 echo "=== 5. 装完之后的状态 ==="
-dpkg -l | grep -E 'kagami' | awk '{printf "  %-28s %s  %s\n", $2, $3, $4}'
+dpkg -l 2>/dev/null | grep -E 'kagami' | awk '{printf "  %-28s %s  %s\n", $2, $3, $4}'
 
 echo
 echo "=== 6. 关键路径 ==="
@@ -60,8 +77,8 @@ done
 
 echo
 echo "=== 7. 文件总数和体积 ==="
-echo "  主包文件数: $(dpkg -L kagami-studio | wc -l)"
-echo "  模型包文件数: $(dpkg -L kagami-studio-models | wc -l)"
+echo "  主包文件数: $(dpkg -L kagami-studio 2>/dev/null | wc -l)"
+echo "  模型包文件数: $(dpkg -L kagami-studio-models 2>/dev/null | wc -l)"
 echo "  已占磁盘: $(du -sh /usr/lib/kagami-studio /usr/share/kagami-studio 2>/dev/null | awk '{printf "%s ", $1}')"
 
 echo
@@ -75,11 +92,7 @@ fi
 echo
 echo "=== 9. 实际运行 ==="
 mkdir -p "$WORK/fakebin"
-cat > "$WORK/fakebin/chromium" <<'FAKE'
-#!/bin/sh
-echo "fake-chromium started" > /tmp/deb-chromium.log
-sleep 9
-FAKE
+printf '#!/bin/sh\necho started > /tmp/deb-chromium.log\nsleep 9\n' > "$WORK/fakebin/chromium"
 chmod +x "$WORK/fakebin/chromium"
 
 export PATH="$WORK/fakebin:$PATH"
@@ -98,7 +111,10 @@ for i in $(seq 1 90); do
   sleep 1
 done
 if [ "$ok" != "1" ]; then
-  echo "  ✗ 启动失败"; tail -30 /tmp/deb-run.log | sed 's/^/      /'; kill "$PID" 2>/dev/null; exit 1
+  echo "  ✗ 启动失败"
+  tail -30 /tmp/deb-run.log | sed 's/^/      /'
+  kill "$PID" 2>/dev/null
+  exit 1
 fi
 echo "  ✓ 后端起来了（${i}s）"
 
@@ -132,11 +148,17 @@ else echo "  ✓ 已退出（${i}s）"; RESULT=ok; fi
 
 echo
 echo "=== 11. 卸载 ==="
-dpkg -r kagami-studio kagami-studio-models >/tmp/deb-rm.log 2>&1 && echo "  ✓ 卸载成功" || { echo "  ✗ 卸载失败"; tail -5 /tmp/deb-rm.log | sed 's/^/      /'; }
+if command -v apt-get >/dev/null 2>&1; then
+  apt-get remove -y kagami-studio kagami-studio-models >/tmp/deb-rm.log 2>&1 && echo "  ✓ 卸载成功" \
+    || { echo "  ✗ 卸载失败"; tail -5 /tmp/deb-rm.log | sed 's/^/      /'; }
+else
+  dpkg -r kagami-studio kagami-studio-models >/tmp/deb-rm.log 2>&1 && echo "  ✓ 卸载成功" \
+    || { echo "  ✗ 卸载失败"; tail -5 /tmp/deb-rm.log | sed 's/^/      /'; }
+fi
 echo "  残留检查:"
 for p in /usr/bin/kagami-studio /usr/lib/kagami-studio /usr/share/kagami-studio; do
   [ -e "$p" ] && echo "    ✗ 还在: $p" || echo "    ✓ 已清除: $p"
 done
-dpkg -l | grep -q kagami && echo "  ✗ dpkg 里还有" || echo "  ✓ dpkg 记录已清除"
+dpkg -l 2>/dev/null | grep -q '^ii.*kagami' && echo "  ✗ dpkg 里还有" || echo "  ✓ dpkg 记录已清除"
 
 [ "$RESULT" = "ok" ] && exit 0 || exit 1

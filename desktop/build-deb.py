@@ -200,7 +200,18 @@ def main() -> None:
     outs = []
     for name, root in ((lc.APP_ID, main_root), (f"{lc.APP_ID}-models", models_root)):
         out = work / f"{name}_{version}_{args.arch}.deb"
-        lc.run(["dpkg-deb", "--build", "--root-owner-group", str(root), str(out)])
+        # -Zxz --uniform-compression：**必须显式指定 xz，且让 control.tar 也用同一种压缩**。
+        # 构建机上的 dpkg-deb 默认拿 zstd 压 control.tar，而 zstd 支持是
+        # dpkg 1.21.18（Debian 12）才加的 —— Debian 11、Ubuntu 20.04 直接报
+        #   dpkg-deb: error: archive ... uses unknown compression for
+        #   member 'control.tar.zst', giving up
+        # 实测在 Debian 11（dpkg 1.20.9）上就装不上。
+        # xz 从 Debian 6 / Ubuntu 12.04 起就支持，选它比 gzip 省一半体积。
+        lc.run([
+            "dpkg-deb", "--build", "--root-owner-group",
+            "-Zxz", "--uniform-compression",
+            str(root), str(out),
+        ])
         outs.append(out)
         print(f"  {out.name}  {out.stat().st_size / 1048576:.0f} MB")
 
