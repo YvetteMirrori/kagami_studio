@@ -41,11 +41,24 @@ import linux_common as lc
 RPM_VERSION = lc.UPSTREAM_VERSION.split("-")[0]
 RPM_RELEASE = "1"
 
-RPM_DEPENDS = ["glibc >= 2.28", "libgcc", "libstdc++", "zlib", "libgomp"]
+# 按 **soname** 声明依赖，不写具体包名。
+# RPM 系的包名各发行版不一样：
+#   libgcc / libgcc_s1、libstdc++ / libstdc++6、zlib / libz1、libgomp / libgomp1
+# 而 soname 形式的 provide 是 rpm 自己从 ELF 生成的，Fedora / RHEL / openSUSE 一致。
+# 实测：写 Requires: libgcc 时 openSUSE 直接报
+#   nothing provides "libgcc" needed by kagami-studio
+# 注意 glibc 这个包名三家都一样，可以直接用版本约束。
+RPM_DEPENDS = [
+    "glibc >= 2.28",                 # 实测最高需要 GLIBC_2.28（onnxruntime）
+    "libgcc_s.so.1()(64bit)",
+    "libstdc++.so.6()(64bit)",
+    "libz.so.1()(64bit)",
+    "libgomp.so.1()(64bit)",
+]
 
-# Fedora 上 TBB 的包名是 tbb（Debian 才是 libtbb12 / libtbb）。
-# 它 Provides: libtbb.so.12()(64bit)，numba 的 TBB 线程层能直接用。
-RPM_RECOMMENDS = ["tbb", "chromium"]
+# TBB 同样是 soname；它只被 numba 的可选 TBB 线程层需要，workqueue 可替代，
+# 所以放 Recommends。缺了不影响核心功能。
+RPM_RECOMMENDS = ["libtbb.so.12()(64bit)", "chromium"]
 
 
 SPEC_HEADER = """# 由 desktop/build-rpm.py 生成，不要手改
