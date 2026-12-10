@@ -97,3 +97,8 @@ tablet/ref_*.png
 tablet/crop_*.png
 tablet/ar8.png
 tablet/he8.png
+# tablet/kana_* ref_kanji* tab_kanji* kanji_compare*   日文字形排查时生成的对比图
+tablet/kana_*.png
+tablet/ref_kanji*.png
+tablet/tab_kanji.png
+tablet/kanji_compare.png
