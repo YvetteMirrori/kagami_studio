@@ -2,7 +2,7 @@
 # Arch Linux 测试：Arch 没有 deb/rpm 体系，用 AppImage
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 IMG="$REPO/desktop/dist-linux/KagamiStudio-0.2.3-x86_64.AppImage"
 PORT=18988
 WORK=/opt/arch-test

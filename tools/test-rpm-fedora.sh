@@ -6,7 +6,7 @@
 # 包名写错、版本要求不可能满足，都会在这里暴露。
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 D="$REPO/desktop/dist-linux"
 MAIN="$D/kagami-studio-0.2.3-1.x86_64.rpm"
 MODELS="$D/kagami-studio-models-0.2.3-1.x86_64.rpm"

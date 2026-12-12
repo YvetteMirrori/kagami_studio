@@ -2,7 +2,7 @@
 # openSUSE 准备 + 用 zypper 装我们的 rpm
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 D="$REPO/desktop/dist-linux"
 PROXY="${PROXY:-http://127.0.0.1:7897}"
 PORT=18977

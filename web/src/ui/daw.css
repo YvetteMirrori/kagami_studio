@@ -2375,7 +2375,15 @@ button.primary {
 }
 }
 
-.lcd-reset {
+/*
+ * .lcd-reset 一般跟着所在行的字号走；但移调那行同时带 .lcd-label，
+ * 必须跟标签一样是 0.6rem。
+ *
+ * 原来这里无条件写 font-size: inherit，会盖掉 .lcd-label 的 0.6rem
+ * （同优先级、后写为准），继承 .lcd-cell 的 1rem —— 比旁边的「调」
+ * 「拍号」「BPM」大了 67%，所以一移调那行字看着格外大。
+ */
+.lcd-reset:not(.lcd-label) {
   font-size: inherit;
 }
 .lcd-cell.key-cell {

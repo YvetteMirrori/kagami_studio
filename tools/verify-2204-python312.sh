@@ -5,7 +5,7 @@ set -uo pipefail
 
 PY=/opt/python312/bin/python3
 WORK=${WORK:-/opt/kagami-build}
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 
 echo "=== 1. pip 换源 ==="
 mkdir -p /root/.config/pip

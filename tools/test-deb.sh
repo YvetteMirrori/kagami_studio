@@ -6,7 +6,7 @@
 #   · 再用 apt install ./xxx.deb（会去仓库补齐 libgomp1 之类的系统依赖）
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 D="$REPO/desktop/dist-linux"
 MAIN="$D/kagami-studio_0.2.3-1_amd64.deb"
 MODELS="$D/kagami-studio-models_0.2.3-1_amd64.deb"

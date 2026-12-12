@@ -7,7 +7,7 @@
 # 验的是：解压后的 AppDir 结构对不对、自带 Python 能不能起、后端能不能服务。
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 IMG="$REPO/desktop/dist-linux/KagamiStudio-0.2.3-x86_64.AppImage"
 WORK=/opt/kagami-test-appimage
 PORT=${PORT:-18899}

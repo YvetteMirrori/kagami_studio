@@ -9,7 +9,7 @@
 # 「窗口开着」这段时间。这样能完整验证「开窗口 → 等窗口关 → 退后端」。
 set -uo pipefail
 
-REPO=/mnt/d/Code/DSH/kagami_studio/kagami_studio
+REPO="${REPO:-/mnt/d/Code/DSH/kagami_studio/kagami_studio}"
 ROOT=/opt/kagami-test
 PY=/opt/kagami-build/venv/bin/python
 PORT=${PORT:-18888}

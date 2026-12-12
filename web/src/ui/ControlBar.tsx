@@ -195,8 +195,13 @@ export default function ControlBar() {
             </button>
           </span>
           {doc.transpose ? (
-            <button className="lcd-label lcd-reset" onClick={() => setTranspose(s, 0)} title="回到原调">
-              移调 {doc.transpose > 0 ? '+' : ''}
+            <button
+              className="lcd-label lcd-reset"
+              onClick={() => setTranspose(s, 0)}
+              title={`现在${transposeText(doc.transpose)}，点这里回到原调`}
+              aria-label={`移调 ${doc.transpose > 0 ? '+' : ''}${doc.transpose} 个半音，点击还原`}
+            >
+              {doc.transpose > 0 ? '+' : ''}
               {doc.transpose} · 还原
             </button>
           ) : (
