@@ -102,3 +102,11 @@ tablet/kana_*.png
 tablet/ref_kanji*.png
 tablet/tab_kanji.png
 tablet/kanji_compare.png
+# 注音/字形排查时生成的对比图
+tablet/lane_ruby.png
+tablet/editor_ruby*.png
+tablet/lang_*.png
+tablet/glyph_compare.png
+tablet/shot_ruby_*.png
+tablet/shot_lang_ja.png
+tablet/shot_clear.png

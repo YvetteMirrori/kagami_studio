@@ -2268,12 +2268,41 @@ button.primary {
   padding: 2px 4px;
 }
 
-.lyric-text {
+/* 输入框 + 注音预览的竖排容器 */
+.lyric-text-col {
   flex: 1;
   min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.lyric-text {
+  flex: none;
+  width: 100%;
   /* 跟着元素的 dir 走：ltr 左对齐，RTL（阿拉伯语/希伯来语）右对齐。
      配合 input 上的 dir="auto"，RTL 歌词就会贴着右边显示。 */
   text-align: start;
+}
+
+/* 注音预览：正文 + 上方小字。
+   和 canvas 里画的是同一份解析结果，用来确认输入的括号写法被认对了。 */
+.lyric-ruby {
+  font-size: 0.8rem;
+  line-height: 1.15;
+  color: var(--text);
+  opacity: 0.72;
+  padding: 0 6px 1px;
+  user-select: text;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lyric-ruby rt {
+  font-size: 0.62rem;
+  color: var(--dim);
+  letter-spacing: 0.02em;
 }
 
 .lyric-row button:not(.lyric-time) {

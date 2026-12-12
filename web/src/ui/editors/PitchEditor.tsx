@@ -2,13 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../../audio/engine'
 import { discardTake, toggleRecording, useRecorder, clearRecorderError } from '../../audio/recorder'
 import { barAtBeat, beatOf, formatTime, tempoAtTime, timeOf } from '../../daw/grid'
-import { lyricBlocks } from '../../daw/lyrics'
+import { hasRuby, lyricBlocks } from '../../daw/lyrics'
 import { addRecording, analyzePitch, pitchSource, RECORDING_TRACK_NAME, songGroup, srcToTimeline } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
 import { RECORDING_COLOR } from '../../daw/store'
 import { useCanvas, useSize } from '../canvas'
 import { cssVar } from '../theme'
-import { fillTextDir } from '../textDir'
+import { drawLyric } from '../lyricText'
 import { noteName, usesFlats } from '../music'
 import { run } from '../tasks'
 import { notesOf, pitchRange } from './pitchNotes'
@@ -214,7 +214,17 @@ export default function PitchEditor() {
         gc.fillRect(x0, 3, 2, LYRICS_H - 6)
         gc.fillStyle = cssVar('--cv-piano-lyric-text', '#cfe9ff')
         // 和时间线一致的左锚定：块起点 = 开始唱的时刻
-        fillTextDir(gc, b.line.text, Math.max(KEYS_W, x0) + 5, LYRICS_H / 2, 'left')
+        // 这条歌词条只有 18px 高，注音得用更小的字号
+        const ruby = s.ui.furigana && hasRuby(b.line.text)
+        drawLyric(
+          gc,
+          b.line.text,
+          Math.max(KEYS_W, x0) + 5,
+          ruby ? LYRICS_H * 0.72 : LYRICS_H / 2,
+          ruby ? LYRICS_H * 0.26 : null,
+          ruby ? 9 : 11,
+          6,
+        )
         gc.restore()
       }
 
@@ -314,7 +324,7 @@ export default function PitchEditor() {
       gc.fillStyle = cssVar('--cv-piano-bg', '#1c1d21')
       gc.fillRect(0, 0, KEYS_W, LYRICS_H)
     },
-    [line, notes, recLines, takeLine, recording, range.lo, range.hi, lyrics, view0, pxPerSec, span, t, showNotes, showVocal, showRec, hover, doc.tempo, doc.meters, flats, vocalNow, recNow],
+    [line, notes, recLines, takeLine, recording, range.lo, range.hi, lyrics, view0, pxPerSec, span, t, showNotes, showVocal, showRec, hover, doc.tempo, doc.meters, flats, vocalNow, recNow, s.ui.furigana],
   )
 
   // —— 下面的预备录音轨：录的时候实时长出来，录好可以删掉或者并进「录音」轨 ——

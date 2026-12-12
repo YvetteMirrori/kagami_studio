@@ -32,7 +32,7 @@ import {
   joinRegions,
   trimRegion,
 } from '../daw/ops'
-import { lyricBlocks, setLyric } from '../daw/lyrics'
+import { hasRuby, langOf, lyricBlocks, setLyric } from '../daw/lyrics'
 import { placement } from '../daw/regions'
 import { useSession, type Session } from '../daw/sessionContext'
 import { finalOf, isFollowing, localOf } from '../daw/follow'
@@ -42,7 +42,7 @@ import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
 import { alpha, useCanvas, useSize } from './canvas'
 import { cssVar } from './theme'
-import { fillTextDir } from './textDir'
+import { drawLyric } from './lyricText'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { sc, useKeyPlatform } from './keys'
 import { chordName, parseChord, transposeChord } from './music'
@@ -627,8 +627,9 @@ function LyricsLane({ view }: { view: View }) {
       g.fillStyle = c.lane
       g.fillRect(0, 0, w, h)
       drawGrid(g, s, view, h)
-      g.font = '12px -apple-system, "Microsoft YaHei", sans-serif'
       g.textBaseline = 'middle'
+      // 有注音时正文缩小一点，给上面的读音腾出位置（这条轨只有 28px 高）
+      const wantRuby = s.ui.furigana
       for (const b of blocks) {
         const x0 = view.x(b.start)
         const x1 = view.x(b.end)
@@ -644,8 +645,17 @@ function LyricsLane({ view }: { view: View }) {
           g.clip()
           g.fillStyle = c.lyricsText
           // 时间线上**左锚定**：块起点 = 这句开始唱的时刻，
-          // 不能让 RTL 把文字往左铺到块外面。字形顺序由 textDir 处理。
-          fillTextDir(g, b.line.text, Math.max(x0, 0) + 6, h / 2, 'left')
+          // 不能让 RTL 把文字往左铺到块外面。字形顺序由 drawLyric 处理。
+          const ruby = wantRuby && hasRuby(b.line.text)
+          drawLyric(
+            g,
+            b.line.text,
+            Math.max(x0, 0) + 6,
+            ruby ? h * 0.68 : h / 2,
+            ruby ? h * 0.26 : null,
+            ruby ? 10 : 12,
+            7,
+          )
           g.restore()
         }
       }
@@ -655,7 +665,7 @@ function LyricsLane({ view }: { view: View }) {
         g.fillText(doc.lyrics.length ? '歌词还没对时间：在下方「歌词」里打点' : '文件 → 导入歌词，或在下方「歌词」里粘贴', 8, h / 2)
       }
     },
-    [view, blocks, doc.lyrics.length, doc.tempo, doc.meters],
+    [view, blocks, doc.lyrics.length, doc.tempo, doc.meters, s.ui.furigana],
   )
   const timeAt = (e: React.MouseEvent) => view.t(e.clientX - e.currentTarget.getBoundingClientRect().left)
   const hit = (e: React.MouseEvent) => {
@@ -702,6 +712,7 @@ function LyricsLane({ view }: { view: View }) {
           className="lane-input wide"
           style={{ left: edit.x }}
           dir="auto"
+          lang={langOf(edit.text)}
           aria-label="歌词"
           value={edit.text}
           onChange={(e) => setEdit({ ...edit, text: e.target.value })}

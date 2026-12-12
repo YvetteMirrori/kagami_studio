@@ -32,6 +32,8 @@ export interface UiState {
   flexView: boolean
   /** 编排区下面的 3D 小角色 */
   mascots: boolean
+  /** 歌词显示注音（振假名）：把 君(きみ) 里括号中的假名画到汉字上方 */
+  furigana: boolean
   /** 检查器（I） */
   inspector: boolean
   /** 全局轨道：和弦、速度、拍号（G） */

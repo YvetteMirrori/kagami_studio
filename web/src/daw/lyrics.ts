@@ -148,3 +148,58 @@ export function lyricBlocks(doc: Pick<Doc, 'lyrics'>, maxLen = 8): { line: Lyric
     })
     .filter((b) => b.line.text.trim())
 }
+
+/* ============================== 注音（振假名） ============================== */
+
+/**
+ * 注音写在正文后面的括号里，比如：
+ *
+ *     君(きみ)の名前(なまえ)を呼ぶよ
+ *
+ * 为什么用这个写法而不是加结构化字段：
+ *  - 不动数据模型，`LyricLine.text` 还是一个普通字符串
+ *  - LRC 导入导出天然往返，别人给的带假名标注的 LRC 直接就能用
+ *  - 用户不用学新操作，就是打字
+ *
+ * 只在「汉字 + 全是假名的括号」时才认，所以下面这些不会被误判：
+ *  - `English (test)`      —— 括号里不是假名
+ *  - `副歌（第 2 段）`      —— 括号里不是假名
+ *  - `（间奏）`             —— 前面没有汉字
+ */
+const RUBY_RE =
+  /([\u4E00-\u9FFF\u3400-\u4DBF\u3005\u3006\u30F6]+)[（(]([\u3041-\u309F\u30A0-\u30FF\u30FC\u30FB]+)[）)]/g
+
+export interface RubySeg {
+  /** 正文 */
+  base: string
+  /** 上方的小字读音；没有就是普通文字 */
+  ruby?: string
+}
+
+/** 把一行拆成「正文 / 注音」的片段。没有注音时返回一个整段 */
+export function parseRuby(text: string): RubySeg[] {
+  const out: RubySeg[] = []
+  let last = 0
+  RUBY_RE.lastIndex = 0
+  for (let m = RUBY_RE.exec(text); m; m = RUBY_RE.exec(text)) {
+    if (m.index > last) out.push({ base: text.slice(last, m.index) })
+    out.push({ base: m[1], ruby: m[2] })
+    last = m.index + m[0].length
+  }
+  if (last < text.length) out.push({ base: text.slice(last) })
+  return out.length ? out : [{ base: text }]
+}
+
+/** 这行有没有注音 */
+export function hasRuby(text: string): boolean {
+  RUBY_RE.lastIndex = 0
+  const r = RUBY_RE.test(text)
+  RUBY_RE.lastIndex = 0
+  return r
+}
+
+/** 判断这行是不是日文：有假名就当日文（用来给元素加 lang="ja"，让字形走日文字形） */
+const KANA_RE = /[\u3040-\u309F\u30A0-\u30FF\u31F0-\u31FF\uFF66-\uFF9F]/
+export function langOf(text: string): 'ja' | undefined {
+  return KANA_RE.test(text) ? 'ja' : undefined
+}

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { engine, usePlayhead } from '../../audio/engine'
-import { deleteLyrics, insertLyric, lrcTime, lyricBlocks, setLyric, shiftLyrics } from '../../daw/lyrics'
+import { deleteLyrics, hasRuby, insertLyric, langOf, lrcTime, lyricBlocks, parseRuby, setLyric, shiftLyrics } from '../../daw/lyrics'
 import { useSession, type Session } from '../../daw/sessionContext'
 import { importLyricsText } from '../lyricsImport'
 import { closestFrom, isTypingTarget } from '../dom'
@@ -219,17 +219,36 @@ function LyricRow({
       >
         {l.start === null ? '--:--.--' : lrcTime(l.start)}
       </button>
-      <input
-        className="lyric-text"
-        value={l.text}
-        // dir="auto"：按首个强字符决定基准方向。阿拉伯语/希伯来语这类 RTL 歌词
-        // 不加这个会用 HTML 默认的 ltr —— 纯 RTL 行的字形顺序虽然还能对，
-        // 但整行是左对齐的，而且和数字/括号混排时中性字符会排错边。
-        dir="auto"
-        placeholder="（空行：上一句到这里结束）"
-        aria-label={`第 ${index + 1} 句`}
-        onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
-      />
+      <div className="lyric-text-col">
+        <input
+          className="lyric-text"
+          value={l.text}
+          // dir="auto"：按首个强字符决定基准方向。阿拉伯语/希伯来语这类 RTL 歌词
+          // 不加这个会用 HTML 默认的 ltr —— 纯 RTL 行的字形顺序虽然还能对，
+          // 但整行是左对齐的，而且和数字/括号混排时中性字符会排错边。
+          dir="auto"
+          // lang="ja"：有假名就当作日本语。Android 上的 Noto Sans CJK 是统一字体，
+          // 靠 lang 选字形；不设的话 <html lang="zh-CN"> 会让日文汉字显示成中文字形。
+          lang={langOf(l.text)}
+          placeholder="（空行：上一句到这里结束）"
+          aria-label={`第 ${index + 1} 句`}
+          onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
+        />
+        {s.ui.furigana && hasRuby(l.text) && (
+          <div className="lyric-ruby" lang="ja" title="注音预览：在正文后面的括号里写假名，就会显示在汉字上方">
+            {parseRuby(l.text).map((seg, i) =>
+              seg.ruby ? (
+                <ruby key={i}>
+                  {seg.base}
+                  <rt>{seg.ruby}</rt>
+                </ruby>
+              ) : (
+                <span key={i}>{seg.base}</span>
+              ),
+            )}
+          </div>
+        )}
+      </div>
       <button
         title="把这句的开始设成播放头的位置（并选中这句）"
         onClick={() => {

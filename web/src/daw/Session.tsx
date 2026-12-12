@@ -27,8 +27,17 @@ const initialUi: UiState = {
   editorOpen: false,
   flexView: false,
   mascots: loadMascots(),
+  furigana: loadFurigana(),
   inspector: false,
   globalTracks: true,
+}
+
+function loadFurigana(): boolean {
+  try {
+    return localStorage.getItem('kagami.furigana') !== 'off'
+  } catch {
+    return true
+  }
 }
 
 function loadMascots(): boolean {
