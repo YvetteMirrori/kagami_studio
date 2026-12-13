@@ -24,6 +24,8 @@ import numpy as np
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import Response
 
+from . import memory
+
 # Windows 上 HuggingFace 缓存不能用符号链接时会一直打印警告，不影响使用
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 # Apple 芯片（MPS）上个别算子没实现时退回 CPU 算，而不是直接报错
@@ -315,6 +317,8 @@ def _run_via_child(job: Job, mix: np.ndarray) -> None:
                 stderr=subprocess.STDOUT,
                 env=env,
             )
+            # 登记 PID，内存墙据此计算本程序的总占用（见 app/memory.py）
+            memory.track_child(proc.pid)
             try:
                 while proc.poll() is None:
                     if job.cancel.is_set():
@@ -328,6 +332,7 @@ def _run_via_child(job: Job, mix: np.ndarray) -> None:
                     _read_child_progress(prog, job)
                     time.sleep(0.3)
             finally:
+                memory.untrack_child(proc.pid)
                 rc = proc.poll()
 
         _read_child_progress(prog, job)
@@ -479,6 +484,19 @@ def _run_in_process(job: Job, mix: np.ndarray) -> None:
             job.error = f"分轨失败：{e}"
         finally:
             job.elapsed = time.perf_counter() - started
+
+
+def release_for_memory() -> int:
+    """内存墙用：取消所有在跑的分轨任务，返回取消的数量。
+
+    走取消标志而不是直接 terminate：`_run_via_child` 收到标志后会自己
+    terminate 子进程、等它退出、清理临时目录 —— 直接杀会留下半截的 wav 和临时目录。
+    """
+    with _jobs_lock:
+        running = [j for j in _jobs.values() if j.state in ("queued", "loading", "running")]
+    for j in running:
+        j.cancel.set()
+    return len(running)
 
 
 def _forget_old_jobs() -> None:

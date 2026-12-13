@@ -4038,3 +4038,113 @@ button.primary {
 .lyrics-hidden {
   color: var(--accent);
 }
+/* ---- 设置：内存墙 ---- */
+/*
+ * 复用 .quick-cfg 的外壳（遮罩 / 头部 / 滚动区 / 底部按钮），这里只加内容部分的样式。
+ * 尺寸用 rem，跟着「个性化 → 字号」一起缩放。
+ */
+.mem-sec {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.mem-sec:last-child {
+  border-bottom: none;
+}
+.mem-sec-title {
+  font-size: 0.867rem;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.mem-sec-hint {
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.mem-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.mem-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mem-field {
+  margin-top: 14px;
+}
+.mem-field.off {
+  opacity: 0.45;
+}
+.mem-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.867rem;
+  margin-bottom: 8px;
+}
+.mem-value {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mem-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mem-field input[type='range']:disabled {
+  cursor: default;
+}
+.mem-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.733rem;
+  margin-top: 2px;
+}
+.mem-actions {
+  margin-top: 10px;
+}
+.mem-actions .quick-cfg-btn {
+  font-size: 0.8rem;
+  padding: 5px 10px;
+}
+.mem-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 5px 14px;
+  font-size: 0.8rem;
+}
+.mem-grid > span:nth-child(odd) {
+  color: var(--muted);
+}
+.mem-grid > span:nth-child(even) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mem-over {
+  color: #ff7a7a;
+  font-weight: 600;
+}
+.mem-warn {
+  margin: 8px 0 0;
+  color: #ff7a7a;
+  font-size: 0.8rem;
+}
+.mem-err {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mem-log {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.6;
+}

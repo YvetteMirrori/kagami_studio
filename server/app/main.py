@@ -15,6 +15,8 @@ import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
+import asyncio
+
 # 这两个要在 huggingface_hub / demucs 被导入之前设好。
 # 模型已经缓存在本地时，HuggingFace 的检查纯属白等（连不上会重试到 socket 超时）。
 os.environ.setdefault("HF_HUB_DISABLE_PROGRESS_BARS", "1")
@@ -23,7 +25,7 @@ import numpy as np
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
-from . import warmup
+from . import memory, separate, warmup
 from .separate import router as separate_router
 
 
@@ -31,7 +33,14 @@ from .separate import router as separate_router
 async def lifespan(_app: FastAPI):
     # 后台把模型和 numba 都跑热：用户第一次点「一键扒歌」时就不用再等下载和 JIT 编译
     warmup.start_background()
-    yield
+    # 内存墙：超过用户设定的上限时取消本程序自己的分轨任务（见 app/memory.py）。
+    # 只处理自己启动的子进程，不碰任何别的程序。
+    memory.set_releaser(separate.release_for_memory)
+    guard = asyncio.create_task(memory.guard_loop())
+    try:
+        yield
+    finally:
+        guard.cancel()
 
 
 app = FastAPI(title="kagami_studio server", lifespan=lifespan)
@@ -72,43 +81,8 @@ async def _cross_origin_isolation_headers(request, call_next):
 
 
 def _rss_mb() -> float:
-    """当前进程的常驻内存（MB）。Windows 用 GetProcessMemoryInfo，其它平台读 /proc。"""
-    try:
-        if os.name == "nt":
-            import ctypes
-            from ctypes import wintypes
-
-            class PMC(ctypes.Structure):
-                _fields_ = [
-                    ("cb", wintypes.DWORD),
-                    ("PageFaultCount", wintypes.DWORD),
-                    ("PeakWorkingSetSize", ctypes.c_size_t),
-                    ("WorkingSetSize", ctypes.c_size_t),
-                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
-                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
-                    ("PagefileUsage", ctypes.c_size_t),
-                    ("PeakPagefileUsage", ctypes.c_size_t),
-                ]
-
-            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
-            psapi = ctypes.WinDLL("psapi", use_last_error=True)
-            psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
-            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
-            pmc = PMC()
-            pmc.cb = ctypes.sizeof(PMC)
-            handle = k32.GetCurrentProcess()
-            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
-                return pmc.WorkingSetSize / 1048576
-            return -1.0
-        with open("/proc/self/status", encoding="ascii") as f:
-            for line in f:
-                if line.startswith("VmRSS:"):
-                    return int(line.split()[1]) / 1024
-    except Exception:
-        pass
-    return -1.0
+    """当前进程的常驻内存（MB）。实现在 app/memory.py，这里只是留个短名字。"""
+    return memory.self_rss_mb()
 
 
 _REQ_LOG = os.environ.get("KAGAMI_REQ_LOG", "1") != "0"
@@ -321,6 +295,36 @@ def health():
     info["mps"] = torch.backends.mps.is_available()
     info["gpu"] = torch.cuda.get_device_name(0) if torch.cuda.is_available() else None
     return info
+
+
+# ───────────────────────── 内存墙 ─────────────────────────
+#
+# 桌面版跑长歌的分轨时会吃到几 GB 内存。用户在「设置」里给本程序设一个上限，
+# 超过就取消自己的分轨任务，由子进程退出把内存整块还给系统（实现见 app/memory.py）。
+# 这两个接口只读写运行时状态；设置值由前端存在 localStorage，打开界面时推过来。
+
+
+@app.get("/api/memory")
+def memory_status():
+    """系统内存、本程序占用、已登记的子进程，以及内存墙的当前状态。"""
+    return memory.snapshot()
+
+
+@app.put("/api/memory/wall")
+async def set_memory_wall(request: Request):
+    """设置内存墙。body: {"limit_mb": 8192, "enabled": true}；limit_mb <= 0 等于关闭。"""
+    try:
+        body = await request.json()
+    except Exception:
+        raise HTTPException(400, "请求体必须是 JSON")
+    if not isinstance(body, dict):
+        raise HTTPException(400, "请求体必须是 JSON 对象")
+    try:
+        limit = float(body.get("limit_mb", 0) or 0)
+    except (TypeError, ValueError):
+        raise HTTPException(400, "limit_mb 必须是数字")
+    enabled = bool(body.get("enabled", limit > 0))
+    return memory.set_limit(limit, enabled)
 
 
 MAX_SECONDS = 20 * 60

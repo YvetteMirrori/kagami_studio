@@ -29,6 +29,7 @@ import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runNativeSeparation, runOneClick, runSeparation } from './tasks'
 import AppMark from './AppMark'
 import About from './About'
+import Settings from './Settings'
 import { QuickBar, QuickConfig, useQuickActions } from './quickActions'
 import { useTheme } from './theme'
 
@@ -48,6 +49,7 @@ export default function MenuBar() {
   const quick = useQuickActions()
   const [quickCfg, setQuickCfg] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   // 明暗主题，也在「个性化」里选
   const theme = useTheme()
   const group = currentGroup(s)
@@ -81,6 +83,7 @@ export default function MenuBar() {
       { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => void run(s, () => exportMix(s, true)) },
       { separator: true },
       { label: '个性化…', action: () => setQuickCfg(true) },
+      { label: '设置…', action: () => setSettingsOpen(true) },
       { separator: true },
       { label: '关于 Kagami Studio…', action: () => setAboutOpen(true) },
     ],
@@ -265,6 +268,7 @@ export default function MenuBar() {
           onTheme={theme.setTheme}
         />
       )}
+      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       <input
         ref={setAudioInput}

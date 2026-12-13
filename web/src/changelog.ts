@@ -45,6 +45,7 @@ export const RELEASES: Release[] = [
       { kind: 'new', text: '歌词显示原文 / 译文 / 注音三个开关，双语歌词可分开显示' },
       { kind: 'new', text: 'GPU 加速：分轨和音高可改走显卡，实测分轨 6.5 倍、音高 7.8 倍' },
       { kind: 'new', text: '请求日志：重接口记录耗时与内存增量，便于排查卡顿' },
+      { kind: 'new', text: '内存墙：在「设置」里给本程序设内存上限，超过时自动取消分轨任务' },
       { kind: 'improve', text: '音高识别改分批推理，长歌的内存占用从数 GB 降到几百 MB' },
       { kind: 'improve', text: '分轨改在子进程里跑，结束后内存完整归还系统' },
       { kind: 'improve', text: '深色主题下片段底色按对比度自适应，蓝 / 紫 / 粉不再糊成一片' },
