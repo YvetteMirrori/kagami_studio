@@ -51,6 +51,7 @@ PURPLE = Palette("#EAE6EF", "#A397B5", "#4E4567", "#776D8F")
 TEAL = Palette("#E3EDEC", "#7EA5A3", "#354B4A", "#6A8583")
 OLIVE = Palette("#EAEDE4", "#9AA87F", "#3F4A31", "#6F7D57")
 WARM = Palette("#EEE8E3", "#ADA096", "#574B42", "#857669")
+COBALT = Palette("#E6EAF6", "#7F92C8", "#37426B", "#6B77A0")
 
 
 @dataclass(frozen=True)
@@ -101,6 +102,7 @@ SECTIONS = [
     Section("06-models.svg", "06", "模型格式调整", "ONNX 的导出、替换与重训", "MODELS", TEAL),
     Section("07-toc.svg", "07", "目录", "仓库结构与各目录职责", "STRUCTURE", OLIVE),
     Section("08-credits.svg", "08", "开源致谢", "用到的开源项目都在这里", "CREDITS", WARM),
+    Section("09-release.svg", "09", "本版本功能更新", "本分支相对 main 的新增与改进", "WHAT'S NEW", COBALT),
 ]
 
 SUBS = [
