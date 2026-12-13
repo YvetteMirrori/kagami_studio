@@ -35,6 +35,31 @@ def _write_json(path: Path, data: dict) -> None:
     os.replace(tmp, path)
 
 
+def _load_separate():
+    """拿到 separate 里的 Job / _run_in_process。
+
+    两种启动方式都必须支持：
+
+    · ``python -m app.separate_worker``（开发时）
+    · ``python <…>/app/separate_worker.py``（**打包版**）
+
+    打包版用的是 Python 官方 embeddable 发行版，它带一个 ``python312._pth``；
+    存在这个文件时 Python 进入「隔离」模式：``sys.path`` 完全由它决定，
+    **既不加当前目录、也忽略 PYTHONPATH**。所以 ``-m app.separate_worker``
+    在打包版里必然 ModuleNotFoundError —— 实测就是这样，分轨直接失败。
+    改成按脚本路径启动，再自己把 server/（app 包的上一级）塞进 sys.path。
+    """
+    if __package__ in (None, ""):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from app.separate import Job, _run_in_process
+
+        return Job, _run_in_process
+
+    from .separate import Job, _run_in_process
+
+    return Job, _run_in_process
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mix", required=True)
@@ -52,7 +77,7 @@ def main() -> int:
     mix = np.load(mix_path)
     duration = mix.shape[-1] / 44100
 
-    from .separate import Job, _run_in_process
+    Job, _run_in_process = _load_separate()
 
     written: list[str] = []
 

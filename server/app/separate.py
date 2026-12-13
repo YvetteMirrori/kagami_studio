@@ -287,11 +287,15 @@ def _run_via_child(job: Job, mix: np.ndarray) -> None:
         prog = tmp / "progress.json"
         log = tmp / "child.log"
 
+        # 按**脚本路径**启动，不用 `-m app.separate_worker`：打包版是 Python
+        # embeddable 发行版，runtime/python312._pth 存在时 sys.path 被完全接管，
+        # -m 不会把 cwd 加进去 → ModuleNotFoundError: No module named 'app'。
+        # worker 自己按 __package__ 判断并补 sys.path，两种启动方式都支持。
+        worker = Path(__file__).resolve().parent / "separate_worker.py"
         cmd = [
             sys.executable,
             "-u",
-            "-m",
-            "app.separate_worker",
+            str(worker),
             "--mix",
             str(mix_file),
             "--model",
