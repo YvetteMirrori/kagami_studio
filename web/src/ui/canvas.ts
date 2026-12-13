@@ -64,10 +64,19 @@ export function useCanvas(draw: (g: CanvasRenderingContext2D, w: number, h: numb
   return ref
 }
 
-/** 颜色加透明度：#rrggbb → rgba */
+/**
+ * 颜色加透明度。
+ *
+ * **必须走 rgbOf**：原来直接 `parseInt(hex.slice(1), 16)`，只认 `#rrggbb`。
+ * 而 `--cv-ink` 在深色主题里是 **`#fff`**（三位缩写），那条路径会把 0x0fff
+ * 拆成 (0, 15, 255) —— 于是 `alpha(cvInk(), 0.62)` 画出来的波形是**纯蓝**
+ * （rgba(0,15,255,0.62)）而不是白色。用户反馈"波形那个群青色根本看不清"
+ * 就是这里。
+ */
 export function alpha(hex: string, a: number): string {
-  const n = parseInt(hex.slice(1), 16)
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`
+  const c = rgbOf(hex)
+  if (!c) return hex
+  return `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${a})`
 }
 
 /** #rrggbb / #rgb / rgb(r,g,b) / rgba(...) → [r, g, b]；解析不了返回 null */
