@@ -60,6 +60,84 @@ async def _cross_origin_isolation_headers(request, call_next):
     response.headers["Cross-Origin-Resource-Policy"] = "cross-origin"
     return response
 
+
+# ───────────────────────── 请求日志（排查内存/卡死用） ─────────────────────────
+#
+# uvicorn 自带的访问日志只在**请求结束**时打一行。一个请求如果卡住或者一路
+# 吃内存，日志里什么都看不到 —— 排查「内存涨到把机器吃完」时踩过这个坑。
+# 这里在请求**开始**就打一行，结束时再打一行并带上进程 RSS 的变化。
+#
+# 只记分析/分轨这类重接口，避免静态文件把日志刷满。设 KAGAMI_REQ_LOG=0 可关掉。
+
+
+def _rss_mb() -> float:
+    """当前进程的常驻内存（MB）。Windows 用 GetProcessMemoryInfo，其它平台读 /proc。"""
+    try:
+        if os.name == "nt":
+            import ctypes
+            from ctypes import wintypes
+
+            class PMC(ctypes.Structure):
+                _fields_ = [
+                    ("cb", wintypes.DWORD),
+                    ("PageFaultCount", wintypes.DWORD),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            psapi = ctypes.WinDLL("psapi", use_last_error=True)
+            psapi.GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.POINTER(PMC), wintypes.DWORD]
+            psapi.GetProcessMemoryInfo.restype = wintypes.BOOL
+            pmc = PMC()
+            pmc.cb = ctypes.sizeof(PMC)
+            handle = k32.GetCurrentProcess()
+            if psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+                return pmc.WorkingSetSize / 1048576
+            return -1.0
+        with open("/proc/self/status", encoding="ascii") as f:
+            for line in f:
+                if line.startswith("VmRSS:"):
+                    return int(line.split()[1]) / 1024
+    except Exception:
+        pass
+    return -1.0
+
+
+_REQ_LOG = os.environ.get("KAGAMI_REQ_LOG", "1") != "0"
+_HEAVY_PREFIX = ("/api/analyze", "/api/separate")
+
+
+@app.middleware("http")
+async def _log_heavy_requests(request, call_next):
+    path = request.url.path
+    if not (_REQ_LOG and path.startswith(_HEAVY_PREFIX)):
+        return await call_next(request)
+
+    started = time.perf_counter()
+    rss0 = _rss_mb()
+    q = request.url.query
+    print(f"[req] START {request.method} {path}{'?' + q if q else ''}  rss={rss0:.0f}MB", flush=True)
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        print(f"[req] FAIL  {request.method} {path}  {type(e).__name__}: {e}", flush=True)
+        raise
+    rss1 = _rss_mb()
+    took = time.perf_counter() - started
+    print(
+        f"[req] DONE  {request.method} {path}  {response.status_code}  {took:.2f}s  "
+        f"rss={rss1:.0f}MB ({rss1 - rss0:+.0f}MB)",
+        flush=True,
+    )
+    return response
+
 app.include_router(separate_router)
 
 # 模型只加载一次；GPU 同一时间只跑一个任务

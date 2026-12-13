@@ -231,8 +231,15 @@ def _separate_core(
     w = np.minimum(np.arange(1, SEG + 1), SEG - np.arange(SEG)) / (SEG / 2.0)
 
     # 累加器：整首歌的长度。PC 上内存够，不做滑动窗口（Android 才需要）。
-    acc = np.zeros((n_src, 2, length), dtype=np.float64)
-    wsum = np.zeros(0, dtype=np.float64)
+    #
+    # 用 **float32**，两个原因：
+    #  1. demucs 官方（torch）就是 float32 张量累加，这里不该比它更宽
+    #  2. 整首歌的缓冲区大小差一倍：107 秒的歌 float64 要 436 MB、float32 只要 218 MB。
+    #     这几个数组本身都是 float32（istft_channel 的输出和 ONNX 的 time_stems），
+    #     提升到 float64 只是白占内存 —— 实测在只剩 7 GB 可用的机器上，
+    #     就是因为这多出来的一倍而分配失败（Unable to allocate 436 MiB）。
+    # 重叠最多 2 段，float32 累加两次的误差在 1e-7 量级，听不出来。
+    acc = np.zeros((n_src, 2, length), dtype=np.float32)
 
     # 段与段之间重叠，所以按「权重和」归一化，不能直接覆盖
     wsum = np.zeros(length, dtype=np.float64)
