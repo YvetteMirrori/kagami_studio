@@ -1,7 +1,9 @@
-> **这是 `desktop-dev` 分支** —— 桌面线，当前 **`0.2.4-alpha`**。
-> 主线功能以 [`main`](https://github.com/YvetteMirrori/kagami_studio/tree/main) 为准；
-> 本分支的发行包走独立的 **`desktop-dev`** 更新通道，和主线的更新互不干扰。
-> 这个分支相比主线改了些什么，见文末「[版本与发布](#版本与发布)」。
+> **`desktop-dev` 分支** · 桌面线 · **0.2.4-alpha「多平台」**
+>
+> 主线功能以 [`main`](https://github.com/YvetteMirrori/kagami_studio/tree/main) 为准。
+> 本分支的发行包使用独立的 `desktop-dev` 更新通道，与主线互不干扰。
+> 当前**尚未发布 GitHub Release**，获取方式见「[本地运行与构建](#run)」；
+> 与主线的差异见「[版本与发布](#versioning)」。
 
 <div align="center">
 
@@ -12,6 +14,10 @@
 导入一首歌，自动识别速度、分出人声和伴奏、画出人声音高线；<br>
 再升降调、对歌词，跟着伴奏录一遍，看看自己唱得准不准。
 
+<br>
+
+**0.2.4-alpha**「多平台」
+
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
@@ -19,7 +25,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 
-[界面](#ui) · [面向主唱 / 唱见](#singer) · [功能](#features) · [快捷键](#shortcuts) · [本地运行](#run) · [开源致谢](#credits)
+[界面](#ui) · [面向主唱 / 唱见](#singer) · [功能](#features) · [快捷键](#shortcuts) · [本地运行与构建](#run) · [模型格式调整](#models) · [开源致谢](#credits)
 
 </div>
 
@@ -148,7 +154,7 @@
 
 用法和 Logic Pro 一样：
 
-1. ⌘F 显示 Flex，轨道头上出现 Flex 按钮，点它打开（也可以在检查器里把「Flex 和跟随」设为「开（跟随速度）」）；
+1. ⌘F/Ctrl+F 显示 Flex，轨道头上出现 Flex 按钮，点它打开（也可以在检查器里把「Flex 和跟随」设为「开（跟随速度）」）；
 2. 之后改速度（拖速度轨、双击显示屏改 BPM、敲击测速），这首歌连同它的分轨跟着变快变慢，音高不变；
 3. 关掉 Flex 就回到原始音频。
 
@@ -178,9 +184,9 @@
 ### 9. 按小节剪辑
 
 - 工具：按 T 打开工具菜单，再按字母选择——指针 T、选取框 R、剪刀 I、胶水 J、橡皮擦 E
-- 用指针在空白处拖动是框选片段（⇧ 加选）；用选取框工具或按住 ⌘ 拖动是按小节 / 拍选范围（可以跨多条轨），也可以在状态栏输入「第 N – M 小节」
+- 用指针在空白处拖动是框选片段（按下 ⇧/Shift 加选）；用选取框工具或按住 ⌘/Ctrl 拖动是按小节 / 拍选范围（可以跨多条轨），也可以在状态栏输入「第 N – M 小节」
 - 剪切、拷贝、粘贴到播放头（覆盖）、插入粘贴（后面的内容往后挪）、删除（留空）、波纹删除（后面的内容往前补）、重复、在播放头处切开
-- 片段：点选、拖动移动（吸附到网格，可以拖到别的轨）、Option / Alt 拖动复制、拖左右边缘修剪、⌥← / ⌥→ 微移、合并；右键有菜单
+- 片段：点选、拖动移动（吸附到网格，可以拖到别的轨）、按住 ⌥/Alt 拖动复制、拖左右边缘修剪、⌥←/Alt+← 与 ⌥→/Alt+→ 微移、合并；右键有菜单
 - 撤销 / 重做；连续拖推子这类操作算一步。Flex 之后再剪辑，剪的是 Flex 之后的音频
 
 ### 10. 调音台与导出
@@ -197,7 +203,7 @@
 
 - 整个工程存成一个 `.kagami` 文件，包括音轨、片段、速度、拍号、和弦、歌词、Flex、分轨、录音、移调和调音台；可以选择不带分轨，文件更小
 - 能打开早期版本的工程。格式见 [docs/project-format.md](docs/project-format.md)
-- 像 Office 一样保存：⌘S 保存（Chrome / Edge 直接写回原文件）、⇧⌘S 另存为；新建、打开别的工程前会问要不要保存更改
+- 保存行为与常规桌面软件一致：⌘S/Ctrl+S 保存（在 Chrome / Edge 下直接写回原文件）、⇧⌘S/Ctrl+Shift+S 另存为；新建或打开其他工程前会提示是否保存更改
 - 工程随时自动存在浏览器里，刷新、关掉浏览器、电脑休眠后再打开都会自动恢复，不怕丢
 
 <br>
@@ -205,102 +211,222 @@
 <a name="shortcuts"></a>
 <img src="docs/readme/04-shortcuts.svg" width="100%" alt="04 快捷键">
 
-Windows 上 ⌘ 换成 Ctrl，⌥ 换成 Alt。
+按键统一写作「macOS / Windows」。⌘ 为 Command，⇧ 为 Shift，⌥ 为 Option，⌫ 为 Delete。
 
-| 播放 | | 视图 | | 编辑 | |
+| 走带与定位 | | 视图 | | 工程 | |
 |---|---|---|---|---|---|
-| 空格 | 播放 / 暂停 | X | 调音台 | ⌘Z / ⇧⌘Z | 撤销 / 重做 |
-| Enter | 回到开头 | E | 编辑器 | ⌘X / ⌘C / ⌘V | 剪切 / 拷贝 / 粘贴 |
-| , / . | 前 / 后一小节 | I | 检查器 | ⇧⌘V | 插入粘贴 |
-| C | 循环 | G | 全局轨道 | ⌫ / ⇧⌫ | 删除 / 波纹删除 |
-| K | 节拍器 | ⌘F | Flex | ⌘D | 重复 |
-| M / S | 当前轨静音 / 独奏 | + / - | 缩放 | ⌘T / ⌘J | 切开 / 合并 |
-| L | 歌词打点 | ⌘ + 滚轮 | 缩放 | T | 工具菜单 |
-| ⌘S / ⇧⌘S | 保存 / 另存为 | ⇧ + 滚轮 | 横向滚动 | ⌥← / ⌥→ | 微移片段 |
-| ⌘O | 打开工程 | | | | |
+| 空格 | 播放 / 暂停 | X | 调音台 | ⌘S/Ctrl+S | 保存 |
+| Enter | 回到开头 | E | 编辑器 | ⇧⌘S/Ctrl+Shift+S | 另存为 |
+| , | 前一小节 | I | 检查器 | ⌘O/Ctrl+O | 打开工程 |
+| . | 后一小节 | G | 全局轨道 | | |
+| C | 循环 | T | 工具菜单 | | |
+| K | 节拍器 | ⌘F/Ctrl+F | Flex | | |
+| M | 当前轨静音 | + | 放大 | | |
+| S | 当前轨独奏 | - | 缩小 | | |
+| L | 歌词打点 | ⌘+滚轮/Ctrl+滚轮 | 缩放 | | |
+| ⇧+滚轮/Shift+滚轮 | 横向滚动 | | | | |
+
+| 编辑 | | 片段 | |
+|---|---|---|---|
+| ⌘Z/Ctrl+Z | 撤销 | ⌘T/Ctrl+T | 切开 |
+| ⇧⌘Z/Ctrl+Shift+Z | 重做 | ⌘J/Ctrl+J | 合并 |
+| ⌘X/Ctrl+X | 剪切 | ⌥←/Alt+← | 左移 |
+| ⌘C/Ctrl+C | 拷贝 | ⌥→/Alt+→ | 右移 |
+| ⌘V/Ctrl+V | 粘贴 | | |
+| ⇧⌘V/Ctrl+Shift+V | 插入粘贴 | | |
+| ⌫/Delete | 删除 | | |
+| ⇧⌫/Shift+Delete | 波纹删除 | | |
+| ⌘D/Ctrl+D | 重复 | | |
 
 <br>
 
 <a name="run"></a>
 <img src="docs/readme/05-run.svg" width="100%" alt="05 本地运行">
 
-### Windows 软件版（不用装任何东西）
+> 本分支（`desktop-dev`）尚未发布 GitHub Release。要使用或验证，请按下文自行构建；
+> 主线 `main` 的发布包见 [Releases](https://github.com/YvetteMirrori/kagami_studio/releases)。
 
-解压 `KagamiStudio-win64.zip`，双击里面的 **Kagami Studio.exe** 就会打开一个独立窗口，关掉窗口程序就退出。
+### 前置条件
 
-- 默认用 CPU，没有显卡的电脑也能用；有 NVIDIA 显卡的话，运行一次文件夹里的「启用显卡加速.bat」，分轨会快很多
-- AI 模型第一次用到时自动下载（需要联网）
-- 自动保存的工程、模型和日志放在 `%LOCALAPPDATA%\KagamiStudio`
-- 自动更新：打开时检查 GitHub Releases 上的新版本，状态栏问要不要更新，下载完点「现在重启」就换上；新版本打不开会自动换回旧版
+- **Node.js LTS**（前端构建）
+- **Python 3.12**（后端与桌面打包）
+- 打包安卓额外需要 Android SDK 与 JDK 21；打包 Linux 包需要 Linux 环境（或在 WSL 中执行）
 
-> 目前只有 Windows 版。在线许愿好心人把源码拉下来，编译 Mac / Linux 等其他系统的版本 🙏
-
-自己打包：装好 Node.js 和 Python 3.12 后，在仓库根目录运行下面的命令，会生成 `desktop\dist\KagamiStudio` 文件夹和 zip。改了代码后加 `--skip-deps` 只更新程序文件，几十秒就好。
+### 一、构建网页
 
 ```powershell
-python desktop\build.py --zip
+cd web
+npm install
+npm run build
 ```
 
-发新版：先改 `desktop\VERSION` 里的版本号，再运行下面的命令，会把完整包、小更新包和 `latest.json` 发到 GitHub Releases。Python / PyTorch 等依赖没变的话，老用户只下载几 MB 的小包。
+产物在 `web\dist`。桌面打包脚本会直接复制它，因此每次改动前端后都要重新执行。
 
-```powershell
-python desktop\build.py --skip-deps --release --notes "这一版更新了什么"
-```
-
-### 开发环境
-
-需要 **Node.js LTS** 和 **Python 3.12**。前端、后端各开一个 PowerShell 窗口。
-
-### 后端
-
-第一次先安装：
+### 二、准备后端环境
 
 ```powershell
 cd server
 python -m venv .venv
-# 有 NVIDIA 显卡用这行（约 3GB）；没有的话把 cu128 换成 cpu
+# 有 NVIDIA 显卡时用这一行（约 3 GB）；无显卡则把 cu128 换成 cpu
 .\.venv\Scripts\python -m pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
 .\.venv\Scripts\python -m pip install -r requirements.txt
 ```
 
-启动：
+`requirements.txt` 是运行时依赖（纯 ONNX Runtime，不含 PyTorch）。若需要重新生成模型，
+另装 `requirements-export.txt`，见「[模型格式调整](#models)」。
 
-```powershell
-cd server
-.\.venv\Scripts\python -m uvicorn app.main:app --port 8000
-```
-
-各个模型在第一次用到时自动下载：Beat This!（约 80 MB）、BTC（约 12 MB，会校验 SHA-256）、Demucs（标准约 80 MB / 高质量约 320 MB / 六轨约 55 MB）、torchcrepe。
-
-拉取新代码后，如果 `requirements.txt` 有变化，再运行一次上面的 `pip install -r requirements.txt`。
+拉取新代码后，如果 `requirements.txt` 有改动，重新执行一次 `pip install -r requirements.txt`。
 
 <details>
 <summary><b>macOS / Linux</b></summary>
 
-在终端里运行，命令和上面一样，只是路径写法不同。Mac 上装默认的 torch 就行（不加 `--index-url`），Apple 芯片的 Mac 分轨时自动用 GPU（MPS）。系统里没有 Python 3.12 的话，可以用 [uv](https://docs.astral.sh/uv/) 装：
+命令相同，仅路径写法不同。Apple 芯片的 Mac 分轨时会自动使用 GPU（MPS），装默认的 torch 即可，不加 `--index-url`。系统没有 Python 3.12 时可用 [uv](https://docs.astral.sh/uv/)：
 
 ```bash
 cd server
 uv venv --python 3.12 .venv          # 或 python3.12 -m venv .venv
 uv pip install --python .venv/bin/python torch torchaudio
 uv pip install --python .venv/bin/python -r requirements.txt
-# 启动
-.venv/bin/python -m uvicorn app.main:app --port 8000
 ```
 
-Linux 上没有 NVIDIA 显卡时，torch 用 CPU 版：`--index-url https://download.pytorch.org/whl/cpu`。
+Linux 无 NVIDIA 显卡时，torch 使用 CPU 版：`--index-url https://download.pytorch.org/whl/cpu`。
 
 </details>
 
-### 前端
+### 三、运行
+
+开发模式（前端热更新，`/api` 转发到 8000 端口）：
 
 ```powershell
+# 终端 1
+cd server
+.\.venv\Scripts\python -m uvicorn app.main:app --port 8000
+
+# 终端 2
 cd web
-npm install
 npm run dev
 ```
 
-然后打开 **http://localhost:5173** 。前端会把 `/api` 请求转给 8000 端口的后端。
+打开 **http://localhost:5173**。
+
+或以「后端 + 已构建网页」的单进程模式运行（与桌面版启动器的行为一致）：
+
+```powershell
+python tools\run-app-local.py            # 默认 127.0.0.1:18765
+python tools\run-app-local.py --gpu      # 分轨与音高改走 torch + CUDA
+```
+
+`--gpu` 只在源码环境中有效：桌面安装包不带 PyTorch，运行时统一使用 ONNX Runtime 的 CPU 执行器。
+两者在功能上等价，GPU 仅影响速度（分轨约 6.5 倍、音高约 7.8 倍）。
+
+### 四、打包
+
+**Windows**（生成 `desktop\dist\KagamiStudio` 与 zip）：
+
+```powershell
+python desktop\build.py --zip
+```
+
+依赖未变化时加 `--skip-deps`，只更新程序文件。完整包约 863 MB（解压后约 1.6 GB，其中模型 1.1 GB）。
+
+**Linux**（deb / rpm / AppImage 三种，输出在 `desktop\dist-linux`）：
+
+```bash
+python3 desktop/build-linux.py     # AppImage（含模型，约 874 MB）
+python3 desktop/build-deb.py       # 主包 + 模型包两个 .deb
+python3 desktop/build-rpm.py       # 主包 + 模型包两个 .rpm
+python3 desktop/make-release.py    # 整理成可发布目录，附 INSTALL.md 与 SHA256SUMS
+```
+
+deb / rpm 拆成「主包 + 模型包」，是为了让模型可以单独更新。安装步骤与发行版兼容性见
+[docs/LINUX-INSTALL.md](docs/LINUX-INSTALL.md)。
+
+**Android**（需 Android SDK 与 JDK 21，输出 APK 约 104 MB，仅 arm64-v8a）：
+
+```powershell
+cd tablet
+npx cap sync android
+cd android
+.\gradlew.bat assembleRelease
+```
+
+签名配置见 [tablet/BUILD.md](tablet/BUILD.md)。若需要支持其他 ABI，构建时传
+`-Pkagami.abis=arm64-v8a,armeabi-v7a`（四个 ABI 全打约 155 MB）。
+
+### 五、发版注意事项
+
+本分支的 `desktop/CHANNEL` 为 `desktop-dev`，因此构建产物的 `latest.json` 里带的是这个通道值，
+更新器只在通道一致时提示升级。
+
+当前策略是**暂不发 Release**：`desktop-dev` 通道不占用 GitHub 的 `releases/latest`，
+以免影响主线用户收到的更新。若将来需要发布，必须显式指定目标分支，否则 tag 会打在默认分支上：
+
+```powershell
+gh release create v0.2.4 --target desktop-dev --prerelease KagamiStudio-win64.zip kagami-app-0.2.4.zip latest.json
+```
+
+<br>
+
+<a name="models"></a>
+## 模型格式调整
+
+四个 AI 模型（分轨 / 节拍 / 人声音高 / 和弦）以 ONNX 格式运行，由上游的 PyTorch 权重离线转换而来。
+转换只改变计算图的表示形式，权重数值不变。
+
+### 为什么仓库里没有模型文件
+
+模型合计约 1.1 GB，而四个文件都超过 GitHub 对单个文件的 100 MiB 上限，无法纳入版本库。
+仓库因此只保存导出脚本，模型在构建安装包时生成并打入发布产物。版本库的体积与模型无关。
+
+### 构建期如何获取模型
+
+有三种途径，任选其一：
+
+1. **从发布包提取**：官方完整包已内置模型，位于 `runtime/models/`；
+2. **自行导出**（推荐，结果可复现）：见下一节；
+3. **返回 PyTorch 回退路径**：若 `server/*.onnx` 缺失，后端会退回 PyTorch 实现并自动下载上游权重
+   （Beat This! 约 80 MB、BTC 约 12 MB 且校验 SHA-256、Demucs、torchcrepe）。功能相同，
+   但速度与资源占用明显更差，不建议长期使用。
+
+模型文件的查找顺序由 `server/app/model_paths.py` 决定：优先读取环境变量 `KAGAMI_MODELS` 指向的目录，
+否则使用 `server/`。安装包内由启动器指向 `runtime/models/`。
+
+### 自行导出
+
+```bash
+pip install -r server/requirements.txt -r server/requirements-export.txt
+cd server
+
+# 分轨：六轨 / 标准 / 高质量（高质量是 4 个子模型组成的 bag，需逐个导出）
+python export_onnx.py --model htdemucs_6s --out htdemucs6s_trunk.onnx
+python export_onnx.py --model htdemucs    --out htdemucs_trunk.onnx
+python export_onnx.py --model htdemucs_ft --index 0 --out htdemucs_ft_trunk0.onnx
+python export_onnx.py --model htdemucs_ft --index 1 --out htdemucs_ft_trunk1.onnx
+python export_onnx.py --model htdemucs_ft --index 2 --out htdemucs_ft_trunk2.onnx
+python export_onnx.py --model htdemucs_ft --index 3 --out htdemucs_ft_trunk3.onnx
+
+# 节拍 / 和弦 / 人声音高
+python export_onnx_beat.py  --out beat_final0.onnx
+python export_onnx_btc.py   --out btc_chords.onnx
+python export_onnx_crepe.py --model tiny --out crepe_tiny.onnx
+python export_onnx_crepe.py --model full --out crepe_full.onnx
+```
+
+文件名不可更改，服务端按固定名称查找。导出后应运行 `verify_stems_onnx.py` 与
+`compare_beat_onnx.py` 验证数值一致性。完整步骤、依赖版本与常见问题见
+**[docs/BUILD-MODELS.md](docs/BUILD-MODELS.md)**。
+
+### 转换与推理实现的耦合
+
+ONNX 模型与 `server/app/*_onnx.py` 中的推理实现共享一批常数（STFT 参数、分块长度、
+mel 滤波器刻度、CQT bin 数、后处理窗口），二者必须一致。调整模型结构或更换权重后，
+需要同步修改对应的推理实现，否则会出现可运行但输出不正确的情况。
+
+### 重训模型
+
+若需要改动权重本身（微调或重新训练），训练在上游项目中进行。本仓库的导出脚本在模型结构不变时
+可直接复用；结构变化时须同步更新推理实现。上游四个模型的许可证均为 MIT，重训产物可按同样条款再分发，
+版权声明随安装包分发在 `runtime/third-party-licenses/`。
 
 <br>
 
@@ -338,55 +464,38 @@ kagami_studio/
 
 </td></tr></table>
 
+<a name="versioning"></a>
 ## 版本与发布
 
-版本号只有一个来源：`desktop/VERSION`。网页、Windows 包、安卓 APK、自动更新清单
-都从它推导，不需要分别维护。
+版本号只有一个来源：`desktop/VERSION`。网页、Windows 包、安卓 APK 与自动更新清单均从它推导，
+无需分别维护。
 
-- 当前处于 **0.x 预发布** 阶段（本分支 **0.2.4-alpha**），功能与工程文件格式仍可能变动
-- 更新的可见性由 `desktop/CHANNEL` 决定，更新器只在**同一通道内**提示升级：
+- 当前处于 **0.x 预发布** 阶段，本分支为 **0.2.4-alpha「多平台」**，功能与工程文件格式仍可能变动
+- 更新的可见性由 `desktop/CHANNEL` 决定，更新器仅在同一通道内提示升级：
   - `main` 分支：`alpha` 通道（major < 1 时自动推导）
   - `desktop-dev` 分支：`desktop-dev` 通道（本文件所在分支）
-  两条线的用户不会互相被提示升级
-- 发版流程、通道机制、以及与历史 `v1.0.0` release 的关系，见 [docs/VERSIONING.md](docs/VERSIONING.md)
+  两条线的用户不会互相收到升级提示
+- 本分支**暂不发布 GitHub Release**。原因与发布方式见「[本地运行与构建](#run)」第五节
+- 发版流程、通道机制以及与历史 `v1.0.0` release 的关系，见 [docs/VERSIONING.md](docs/VERSIONING.md)
 
-### 这个分支（`desktop-dev`）是什么
+### 本分支相对 `main` 的变更
 
-从 `main` 分出来的**桌面线**，主要改 Windows / Linux 桌面包和本机后端，主线功能照常同步。
-相比 `main` 的用户可观察变化：
+`desktop-dev` 是从 `main` 分出的桌面线，改动集中在桌面打包与本机后端，主线功能保持同步。
+以下为使用者可观察到的差异：
 
-- **新增** 歌词注音（振假名）：在汉字后用括号写假名，会画到字上方，可开关
-- **新增** 歌词显示原文 / 译文 / 注音三个开关：双语 LRC 里同一时间戳的原文和译文可以分开显示
-- **新增** GPU 加速开关：分轨和音高改走 torch + CUDA，实测分轨 6.5×、音高 7.8×
-- **新增** 「查看运行日志」：重接口打请求日志和内存增量，排查内存问题用
-- **改进** 音高识别改分批推理：长歌的内存占用从 GB 级降到几百 MB
-- **改进** 分轨改子进程：跑完进程退出，内存整块还给系统
-- **改进** 深色主题下片段底色按对比度自适应，蓝 / 紫 / 粉不再糊成一片
-- **修复** 波形被画成纯蓝（`#fff` 被解析成 `0x0fff`）
-- **修复** 走带、移调、「关于」等图标改用内联 SVG —— 原来用 Unicode 字符，
-  Ubuntu 上「回到开头」直接显示成缺字方块
-- **修复** 打包版分轨起不来（embeddable Python 的 `._pth` 让 `-m` 找不到包）
+- **新增** 歌词注音（振假名）：在汉字后以括号标注假名，渲染于该汉字上方，可关闭
+- **新增** 歌词显示原文 / 译文 / 注音三项独立开关，双语 LRC 中同一时间戳的原文与译文可分别显示
+- **新增** GPU 加速选项：分轨与音高可改用 torch + CUDA，实测分轨 6.5 倍、音高 7.8 倍
+- **新增** 重接口的请求日志，记录耗时与内存增量，用于定位卡顿与内存问题
+- **改进** 音高识别改为分批推理，长音频的内存占用由数 GB 降至数百 MB
+- **改进** 分轨改为子进程执行，任务结束后内存完整归还系统
+- **改进** 深色主题下的片段底色按对比度自适应，蓝、紫、粉不再与背景混同
+- **修复** 音频波形被绘制为纯蓝色（颜色解析未处理三位十六进制写法）
+- **修复** 走带、移调、「关于」等图标改用内联 SVG。此前使用 Unicode 字符，
+  在 Ubuntu 上「回到开头」显示为缺字方块
+- **修复** 打包版无法分轨（内置 Python 的 `._pth` 导致模块查找失败）
 
-
-## 模型（ONNX）
-
-四个 AI 模型（分轨 / 节拍 / 音高 / 和弦）以 ONNX 形式随安装包分发，**不进仓库**
-（约 1.1 GB，`.gitignore` 里排除）。这样仓库克隆是 18 MB，而不是 1.1 GB。
-
-如果你拿不到发布的包，或者想自己重训 / 改模型，可以从上游的 PyTorch 权重重新导出 ——
-导出只做图结构转换、不改变权重数值。工具都在 `server/` 下，步骤见
-**[docs/BUILD-MODELS.md](docs/BUILD-MODELS.md)**：
-
-```bash
-pip install -r server/requirements.txt -r server/requirements-export.txt
-cd server
-python export_onnx.py --model htdemucs_6s --out htdemucs6s_trunk.onnx
-python export_onnx_beat.py  --out beat_final0.onnx
-python export_onnx_btc.py   --out btc_chords.onnx
-python export_onnx_crepe.py --model full --out crepe_full.onnx
-```
-
-四个模型的许可证都是 MIT，版权声明随包分发在 `runtime/third-party-licenses/`。
+> 「特别感谢 Claude」一节沿用 `main` 的原文，未作改动。
 
 
 ## 许可证
