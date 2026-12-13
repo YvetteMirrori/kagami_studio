@@ -2,7 +2,7 @@
 >
 > 主线功能以 [`main`](https://github.com/YvetteMirrori/kagami_studio/tree/main) 为准。
 > 本分支的发行包使用独立的 `desktop-dev` 更新通道，与主线互不干扰。
-> 当前**尚未发布 GitHub Release**，获取方式见「[本地运行与构建](#run)」；
+> 当前**尚未发布 GitHub Release**，获取方式见「[本地运行/构建](#run)」；
 > 与主线的差异见「[版本与发布](#versioning)」。
 
 <div align="center">
@@ -25,7 +25,7 @@
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?logo=pytorch&logoColor=white)
 
-[界面](#ui) · [面向主唱 / 唱见](#singer) · [功能](#features) · [快捷键](#shortcuts) · [本地运行与构建](#run) · [模型格式调整](#models) · [开源致谢](#credits)
+[界面](#ui) · [面向主唱 / 唱见](#singer) · [功能](#features) · [快捷键](#shortcuts) · [本地运行/构建](#run) · [模型格式调整](#models) · [目录](#toc) · [开源致谢](#credits)
 
 </div>
 
@@ -241,7 +241,7 @@
 <br>
 
 <a name="run"></a>
-<img src="docs/readme/05-run.svg" width="100%" alt="05 本地运行">
+<img src="docs/readme/05-run.svg" width="100%" alt="05 本地运行 / 构建">
 
 > 本分支（`desktop-dev`）尚未发布 GitHub Release。要使用或验证，请按下文自行构建；
 > 主线 `main` 的发布包见 [Releases](https://github.com/YvetteMirrori/kagami_studio/releases)。
@@ -368,7 +368,7 @@ gh release create v0.2.4 --target desktop-dev --prerelease KagamiStudio-win64.zi
 <br>
 
 <a name="models"></a>
-<img src="docs/readme/05b-models.svg" width="100%" alt="05b 模型格式调整">
+<img src="docs/readme/06-models.svg" width="100%" alt="06 模型格式调整">
 
 四个 AI 模型（分轨 / 节拍 / 人声音高 / 和弦）以 ONNX 格式运行，由上游的 PyTorch 权重离线转换而来。
 转换只改变计算图的表示形式，权重数值不变。
@@ -430,8 +430,8 @@ mel 滤波器刻度、CQT bin 数、后处理窗口），二者必须一致。�
 
 <br>
 
-<a name="credits"></a>
-<img src="docs/readme/06-credits.svg" width="100%" alt="06 目录与开源致谢">
+<a name="toc"></a>
+<img src="docs/readme/07-toc.svg" width="100%" alt="07 目录">
 
 ```
 kagami_studio/
@@ -440,6 +440,11 @@ kagami_studio/
 ├── desktop/  Windows 软件版的打包脚本、启动器和自动更新
 └── docs/     工程文件格式等文档
 ```
+
+<br>
+
+<a name="credits"></a>
+<img src="docs/readme/08-credits.svg" width="100%" alt="08 开源致谢">
 
 | 用途 | 项目 | 许可 | 在哪运行 |
 |---|---|---|---|
@@ -475,7 +480,7 @@ kagami_studio/
   - `main` 分支：`alpha` 通道（major < 1 时自动推导）
   - `desktop-dev` 分支：`desktop-dev` 通道（本文件所在分支）
   两条线的用户不会互相收到升级提示
-- 本分支**暂不发布 GitHub Release**。原因与发布方式见「[本地运行与构建](#run)」第五节
+- 本分支**暂不发布 GitHub Release**。原因与发布方式见「[本地运行/构建](#run)」第五节
 - 发版流程、通道机制以及与历史 `v1.0.0` release 的关系，见 [docs/VERSIONING.md](docs/VERSIONING.md)
 
 ### 本分支相对 `main` 的变更
