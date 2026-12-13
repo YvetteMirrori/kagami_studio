@@ -992,6 +992,22 @@
   height: var(--ctl-h);
   padding: 0;
   font-size: 0.867rem;
+  /* 图标是 SVG，居中靠 flex（字符版是靠行高） */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
+ * 走带图标用内联 SVG，不用 Unicode 字符：⏮ 在 Ubuntu 上没有字体覆盖
+ * （显示成缺字方块），■ ▶ ♩ 会落到 DejaVu Sans Mono，⟲ 落到 DejaVu Sans，
+ * 和 Windows 的 Segoe UI Symbol 完全不是一回事。
+ * 尺寸用 em，跟着「个性化」里的字号缩放。
+ */
+.transport button svg {
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
 }
 
 .transport button.play.on {

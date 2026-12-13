@@ -7,6 +7,7 @@ import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
 import { sc, useKeyPlatform } from './keys'
 import { keyName, transposeText } from './music'
+import { IconLoop, IconMetronome, IconPause, IconPlay, IconSkipStart, IconStop } from './icons'
 import { runOneClick } from './tasks'
 import { useFontSize } from './theme'
 
@@ -113,14 +114,17 @@ export default function ControlBar() {
   return (
     <div className="control-bar" role="toolbar" aria-label="控制条">
       <div className="cb-group transport">
+        {/* 图标用内联 SVG 而不是 ⏮ ■ ▶ ⟲ ♩：那几个 Unicode 字符在 Ubuntu 上
+            要么没有字体覆盖（⏮ 直接变缺字方块），要么落到 DejaVu 等宽字体，
+            和 Windows 的 Segoe UI Symbol 完全不是一回事。见 ui/icons.tsx。 */}
         <button title="回到开头（Enter）" aria-label="回到开头" onClick={() => engine.seek(0)}>
-          ⏮
+          <IconSkipStart />
         </button>
         <button title="停止" aria-label="停止" onClick={() => engine.stop()}>
-          ■
+          <IconStop />
         </button>
-        <button className={`play ${playing ? 'on' : ''}`} title="播放 / 暂停（空格）" aria-label="播放" onClick={() => void engine.toggle()}>
-          ▶
+        <button className={`play ${playing ? 'on' : ''}`} title="播放 / 暂停（空格）" aria-label={playing ? '暂停' : '播放'} onClick={() => void engine.toggle()}>
+          {playing ? <IconPause /> : <IconPlay />}
         </button>
         <button
           className={ui.cycleOn ? 'on cycle' : ''}
@@ -129,7 +133,7 @@ export default function ControlBar() {
           aria-pressed={ui.cycleOn}
           onClick={() => setUi((u) => ({ cycleOn: !u.cycleOn, cycle: u.cycle ?? defaultCycle(beat, beatsPerBar) }))}
         >
-          ⟲
+          <IconLoop />
         </button>
         <button
           className={!doc.click.mute ? 'on' : ''}
@@ -138,7 +142,7 @@ export default function ControlBar() {
           aria-pressed={!doc.click.mute}
           onClick={() => s.dispatch({ type: 'patch', patch: { click: { ...doc.click, mute: !doc.click.mute } } })}
         >
-          ♩
+          <IconMetronome />
         </button>
       </div>
 
