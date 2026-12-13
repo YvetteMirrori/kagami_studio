@@ -7,7 +7,7 @@ import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
 import { sc, useKeyPlatform } from './keys'
 import { keyName, transposeText } from './music'
-import { IconLoop, IconMetronome, IconPause, IconPlay, IconSkipStart, IconStop } from './icons'
+import { IconFlat, IconLoop, IconMetronome, IconPause, IconPlay, IconSharp, IconSkipStart, IconStop } from './icons'
 import { runOneClick } from './tasks'
 import { useFontSize } from './theme'
 
@@ -191,11 +191,11 @@ export default function ControlBar() {
         >
           <span className="lcd-key-row">
             <button className="lcd-btn" disabled={doc.transpose <= -TRANSPOSE_RANGE} onClick={() => setTranspose(s, doc.transpose - 1)} aria-label="降半音" title="降半音">
-              ♭
+              <IconFlat />
             </button>
             <span className="lcd-value">{doc.key ? keyName(doc.key, doc.transpose) : '—'}</span>
             <button className="lcd-btn" disabled={doc.transpose >= TRANSPOSE_RANGE} onClick={() => setTranspose(s, doc.transpose + 1)} aria-label="升半音" title="升半音">
-              ♯
+              <IconSharp />
             </button>
           </span>
           {doc.transpose ? (

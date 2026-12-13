@@ -81,3 +81,40 @@ export function IconMetronome({ size = 14 }: IconProps) {
     </svg>
   )
 }
+
+/** 降号 ♭：竖杆 + 圆腹。原来是 U+266D，各系统字体形状不同 */
+export function IconFlat({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="currentColor">
+      <path d="M7.3 2.3a.85.85 0 0 0-1.7 0v9.9c0 .62.63 1.01 1.17.74l2.85-1.34a2.9 2.9 0 0 0 1.62-2.6v-.5c0-.78-.7-1.35-1.46-1.17-.34.08-.67.2-.98.36L8.6 9.24V2.3z" />
+    </svg>
+  )
+}
+
+/** 升号 ♯：两条竖线 + 两条横线。原来是 U+266F */
+export function IconSharp({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.45" strokeLinecap="round">
+      <path d="M6.2 2.9v10.2M9.9 2.9v10.2" />
+      <path d="M3.4 6.1h9.2M3.4 9.9h9.2" />
+    </svg>
+  )
+}
+
+/** 折叠箭头（收起时朝右） */
+export function IconCaretRight({ size = 12 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="currentColor">
+      <path d="M6.1 3.4a.5.5 0 0 0-.75.43v8.34a.5.5 0 0 0 .75.43l6.3-4.17a.5.5 0 0 0 0-.86z" />
+    </svg>
+  )
+}
+
+/** 折叠箭头（展开时朝下） */
+export function IconCaretDown({ size = 12 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="currentColor">
+      <path d="M3.4 6.1a.5.5 0 0 0 .43.75h8.34a.5.5 0 0 0 .43-.75l-4.17-6.3a.5.5 0 0 0-.86 0z" transform="rotate(180 8 8)" />
+    </svg>
+  )
+}

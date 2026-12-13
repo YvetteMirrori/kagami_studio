@@ -2411,6 +2411,23 @@ button.primary {
 }
 
 /*
+ * LCD 里的 ♭ / ♯ 现在是内联 SVG（原来用 U+266D / U+266F 字符，
+ * 各系统字体的形状和粗细不同）。尺寸跟着按钮字号走。
+ */
+.lcd-btn svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+/* 「关于」里的折叠箭头同理（原来是 ▾ / ▸）。.about-caret 自身宽度是 0.9em，别撑破 */
+.about-caret svg {
+  display: block;
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/*
  * 以前这里按屏幕宽度隐藏缩放滑块、压缩 LCD 内边距。
  * 现在控制条中间是横向滑动区，溢出会自己滑，不需要再靠媒体查询硬塞，
  * 所以整段删掉了。

@@ -2,6 +2,7 @@ import { useState } from 'react'
 
 import { APP_VERSION, KIND_LABEL, RELEASES, type ChangeKind } from '../changelog'
 import AppMark from './AppMark'
+import { IconCaretDown, IconCaretRight } from './icons'
 import LicenseView from './LicenseView'
 
 /**
@@ -84,7 +85,7 @@ export default function About({ onClose }: { onClose: () => void }) {
                   onClick={() => setOpen(isOpen ? null : r.version)}
                   title={isOpen ? '收起' : '展开'}
                 >
-                  <span className="about-caret">{isOpen ? '▾' : '▸'}</span>
+                  <span className="about-caret">{isOpen ? <IconCaretDown /> : <IconCaretRight />}</span>
                   <span className="about-release-ver">v{r.version}</span>
                   <span className="about-release-sum">{r.summary}</span>
                   <span className="about-release-date">{r.date}</span>
