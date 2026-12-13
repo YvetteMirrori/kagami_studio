@@ -115,3 +115,4 @@ tablet/shot_transpose_*.png
 # 运行日志（诊断用，留在磁盘上不入库）
 tablet/logs/
 tablet/song-demo/
+tablet/contrast-demo/

@@ -40,7 +40,7 @@ import type { TempoModel } from '../audio/tempoModel'
 import { isLinked, type TrackTempo } from '../daw/tempoNodes'
 import type { Region, Track } from '../daw/types'
 import MascotStage from '../mascots/MascotStage'
-import { alpha, useCanvas, useSize } from './canvas'
+import { alpha, clipFill, useCanvas, useSize } from './canvas'
 import { cssVar } from './theme'
 import { drawLyric } from './lyricText'
 import ContextMenu, { type MenuItem } from './ContextMenu'
@@ -1128,7 +1128,10 @@ function TrackLane({ track, row, view, onMenu }: { track: Track; row: number; vi
         const top = 2
         const hh = h - 4
         g.globalAlpha = ghost ? 0.55 : track.mute ? 0.45 : 1
-        g.fillStyle = alpha(color, sel ? 0.55 : 0.32)
+        // 用 clipFill 而不是直接 alpha：深色主题下青/蓝/紫这类颜色在 0.32 透明度
+        // 时和泳道背景的对比度只有 1.5~1.7，糊成一片。clipFill 会按对比度自动
+        // 把透明度提上去（最多 0.62），浅色主题本来就够，不受影响。
+        g.fillStyle = clipFill(color, cssVar('--cv-lane', '#202125'), sel ? 0.55 : 0.32)
         roundRect(g, x0 + 0.5, top, Math.max(2, x1 - x0 - 1), hh, 4)
         g.fill()
         g.strokeStyle = sel ? cvInk() : alpha(color, 0.9)
