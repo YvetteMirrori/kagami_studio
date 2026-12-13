@@ -26,6 +26,19 @@ Kagami Studio 自身以 **GNU AGPL-3.0** 发布（见仓库根目录 `LICENSE`�
 模型权重由上述项目训练得到，以 PyTorch 权重形式分发；本程序用
 `server/export_onnx*.py` 把它们导出成 ONNX，导出过程只做图结构转换，不改变权重数值。
 
+**四份 MIT 许可证原文随包分发**在 `runtime/third-party-licenses/` 下
+（源文件在仓库的 `desktop/third-party/`）：
+
+| 文件 | 对应 |
+|---|---|
+| `demucs-LICENSE.txt` | Copyright (c) Meta Platforms, Inc. and affiliates. |
+| `beat-this-LICENSE.txt` | Copyright (c) 2024 Institute of Computational Perception, JKU Linz, Austria |
+| `crepe-LICENSE.txt` | Copyright (c) 2018 Jong Wook Kim |
+| `BTC-ISMIR19-LICENSE.txt` | Copyright (c) 2019 Jonggwon Park |
+
+MIT 的义务就是「随副本带上版权声明和许可声明」—— 少了这几份原文，
+分发模型权重时是不完整的。加这些文件就是这个原因。
+
 ---
 
 ## 二、Python 运行时（47 个）
