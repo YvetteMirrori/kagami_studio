@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 自适应图标的底色：浅色模式用白底，配黑色的前景字形 -->
+    <color name="ic_launcher_background">#FFFFFF</color>
+</resources>

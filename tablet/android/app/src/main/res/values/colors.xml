@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 应用外壳的深色：跟界面里菜单栏 / 状态栏同一档灰（从截图取的值 #1F2024） -->
+    <color name="kagami_bg">#1F2024</color>
+</resources>

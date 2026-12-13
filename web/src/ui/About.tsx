@@ -21,8 +21,13 @@ import LicenseView from './LicenseView'
  * 从版本号推算而不是写死，这样 1.0.0 发布时不用记得回来改这里。
  */
 const CHANNEL = (() => {
+  // 构建时从 desktop/CHANNEL 注入；没这个文件就按版本号推导
+  const raw = typeof __APP_CHANNEL__ !== 'undefined' ? __APP_CHANNEL__.trim() : ''
   const major = Number(APP_VERSION.split('.')[0])
-  return Number.isFinite(major) && major < 1 ? 'alpha · 内测' : 'stable'
+  const derived = Number.isFinite(major) && major < 1 ? 'alpha' : 'stable'
+  const name = raw || derived
+  // 0.x 的通道都算内测；desktop-dev 是桌面分支自己的通道
+  return name === 'stable' ? 'stable' : `${name} · 内测`
 })()
 
 export default function About({ onClose }: { onClose: () => void }) {

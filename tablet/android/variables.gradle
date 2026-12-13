@@ -1,0 +1,19 @@
+ext {
+    // webkit 1.18（跨源隔离白名单）要求 minSdk 24；目标设备是 Android 16，无影响
+    minSdkVersion = 24
+    compileSdkVersion = 35
+    targetSdkVersion = 35
+    androidxActivityVersion = '1.9.2'
+    androidxAppCompatVersion = '1.7.0'
+    androidxCoordinatorLayoutVersion = '1.2.0'
+    androidxCoreVersion = '1.15.0'
+    androidxFragmentVersion = '1.8.4'
+    coreSplashScreenVersion = '1.0.1'
+    // 1.18.0 才有 Profile#setCrossOriginIsolatedAllowlist（跨源隔离白名单，
+    // 是 WebView 里拿到 SharedArrayBuffer 跑多线程 WASM 的前提）
+    androidxWebkitVersion = '1.18.0'
+    junitVersion = '4.13.2'
+    androidxJunitVersion = '1.2.1'
+    androidxEspressoCoreVersion = '3.6.1'
+    cordovaAndroidVersion = '10.1.1'
+}

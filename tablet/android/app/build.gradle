@@ -1,0 +1,111 @@
+apply plugin: 'com.android.application'
+
+// release 签名：凭据放在 android/keystore.properties，密钥是 android/kagami-release.keystore。
+// 缺失时 release 构建会退化成未签名包（装不上），但不影响 assembleDebug。
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+
+
+// 版本号只有一个来源：仓库根的 desktop\VERSION（桌面打包脚本和网页构建也读它）。
+// 以前这里是硬编码的 "0.1.0-alpha.2"，和 PC 版的号对不上。
+// versionCode 由版本号算出来（major*10000 + minor*100 + patch），保证单调递增：
+//     0.2.1 → 201
+def versionFile = rootProject.file("../../desktop/VERSION")
+def kagamiVersion = versionFile.exists()
+        ? versionFile.text.replace("\uFEFF", "").trim()
+        : "0.0.0-dev"
+def kagamiParts = (kagamiVersion =~ /^(\d+)\.(\d+)\.(\d+)/)
+def kagamiCode = kagamiParts.matches()
+        ? (kagamiParts[0][1] as int) * 10000 + (kagamiParts[0][2] as int) * 100 + (kagamiParts[0][3] as int)
+        : 1
+
+android {
+    namespace "studio.kagami.tablet"
+    compileSdk rootProject.ext.compileSdkVersion
+    defaultConfig {
+        applicationId "studio.kagami.tablet"
+        minSdkVersion rootProject.ext.minSdkVersion
+        targetSdkVersion rootProject.ext.targetSdkVersion
+        versionCode kagamiCode
+        versionName kagamiVersion
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // ONNX Runtime 的 AAR 带 4 个 ABI 的原生库，全打进去 APK 要 155 MB。
+        // 真机（小米平板 / 红米手机）都是 arm64-v8a，默认只留这一个能省 90 MB。
+        //
+        // 要在模拟器上跑就得带上 x86_64（Windows 上的 AVD 是 x86_64 镜像，
+        // arm64 的包装不上）。用 Gradle 属性临时指定，不改这里的默认值：
+        //     gradlew assembleRelease -Pkagami.abis=arm64-v8a,x86_64
+        ndk {
+            abiFilters(*((project.findProperty('kagami.abis') ?: 'arm64-v8a')
+                    .toString().split(',').collect { it.trim() } as String[]))
+        }
+        aaptOptions {
+             // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
+             // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
+            ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    signingConfigs {
+        release {
+            if (keystorePropsFile.exists()) {
+                storeFile rootProject.file(keystoreProps['storeFile'])
+                storePassword keystoreProps['storePassword']
+                keyAlias keystoreProps['keyAlias']
+                keyPassword keystoreProps['keyPassword']
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (keystorePropsFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+        }
+    }
+    packagingOptions {
+        // 原生库已经按 ABI 过滤过，这里再排掉调试符号之类不需要的东西
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+}
+
+repositories {
+    flatDir{
+        dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'
+    }
+}
+
+dependencies {
+    implementation fileTree(include: ['*.jar'], dir: 'libs')
+    implementation "androidx.appcompat:appcompat:$androidxAppCompatVersion"
+    implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
+    implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
+    // 显式声明：跨源隔离白名单 API（Profile#setCrossOriginIsolatedAllowlist）在 1.18 才有，
+    // 不写这一行就只能拿到 Capacitor 传递依赖的旧版本，编译时找不到 Profile/ProfileStore
+    implementation "androidx.webkit:webkit:$androidxWebkitVersion"
+    // 原生 ONNX Runtime：不依赖 WebView 的 SharedArrayBuffer，且能吃满多核 + NEON。
+    // 用本地 AAR 而不是仓库坐标——Maven Central 走代理下载 56 MB 的包很容易断。
+    implementation files('libs/onnxruntime-android-1.32.0.aar')
+    implementation project(':capacitor-android')
+    testImplementation "junit:junit:$junitVersion"
+    androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
+    androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
+    implementation project(':capacitor-cordova-android-plugins')
+}
+
+apply from: 'capacitor.build.gradle'
+
+try {
+    def servicesJSON = file('google-services.json')
+    if (servicesJSON.text) {
+        apply plugin: 'com.google.gms.google-services'
+    }
+} catch(Exception e) {
+    logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
+}

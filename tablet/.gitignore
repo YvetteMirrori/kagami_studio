@@ -1,5 +1,10 @@
 # Capacitor 生成物与构建产物
-android/
+#
+# 注意：这里**不再**用 `android/` 整目录排除。
+# Android 原生工程里有手写的 Java（DemucsDsp / Separator / SeparationService …），
+# 那是项目源码的一部分，必须入库 —— 否则克隆下来既建不出平板包，DSP 对齐测试
+# 也没有对照物可读。构建产物、大体积二进制、签名材料由下面几条和
+# tablet/android/.gitignore（Capacitor 模板）分别排除。
 node_modules/
 www/capacitor.js
 
@@ -7,3 +12,17 @@ www/capacitor.js
 android/local.properties
 *.keystore
 *.jks
+*.p12
+keystore.properties
+
+# Android 生成物里模板没覆盖到的部分
+android/capacitor-cordova-android-plugins/
+android/capacitor.settings.gradle
+
+# 大体积二进制：模型从 server/ 导出，AAR / wasm 由依赖提供，都能重建
+#
+# `*.onnx` 在根 .gitignore 里已经全局忽略了，这里是显式再写一遍，
+# 免得以后有人调整根规则时把 109 MB 的模型带进仓库。
+android/app/src/main/assets/*.onnx
+android/app/src/main/assets/*.onnx.data
+android/app/src/main/assets/*.wasm

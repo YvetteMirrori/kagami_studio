@@ -37,6 +37,17 @@
 
 这个字段由 `desktop/build.py` 根据版本号自动算出来，不需要手工维护。
 
+**分支可以覆盖它**：`desktop/CHANNEL` 存在（一行纯文本）就以它为准。
+`desktop-dev` 分支就是靠这个把自己和主线隔开的：
+
+```
+main          → channel = "alpha"        （按 major < 1 自动推导）
+desktop-dev   → channel = "desktop-dev"  （desktop/CHANNEL 指定）
+```
+
+两条线的用户只会看到自己通道内的更新，不会互相被提示升级。
+前端「关于」里的通道标签也从同一个文件注入（`vite.config.ts` → `__APP_CHANNEL__`）。
+
 ### 为什么要有这个字段
 
 2026-12-06 曾发布过一个标着 **`v1.0.0`** 的 GitHub Release。

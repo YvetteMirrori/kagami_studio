@@ -37,6 +37,23 @@ export const KIND_LABEL: Record<ChangeKind, string> = {
 /** 最新的在最前面 */
 export const RELEASES: Release[] = [
   {
+    version: '0.2.4',
+    date: '2026-12-13',
+    summary: '歌词注音、原文译文开关、GPU 加速与内存修复',
+    changes: [
+      { kind: 'new', text: '歌词注音：在汉字后的括号里写假名，会以小字画在字上方' },
+      { kind: 'new', text: '歌词显示原文 / 译文 / 注音三个开关，双语歌词可分开显示' },
+      { kind: 'new', text: 'GPU 加速：分轨和音高可改走显卡，实测分轨 6.5 倍、音高 7.8 倍' },
+      { kind: 'new', text: '请求日志：重接口记录耗时与内存增量，便于排查卡顿' },
+      { kind: 'improve', text: '音高识别改分批推理，长歌的内存占用从数 GB 降到几百 MB' },
+      { kind: 'improve', text: '分轨改在子进程里跑，结束后内存完整归还系统' },
+      { kind: 'improve', text: '深色主题下片段底色按对比度自适应，蓝 / 紫 / 粉不再糊成一片' },
+      { kind: 'fix', text: '音轨波形被画成纯蓝色，看不清起伏' },
+      { kind: 'fix', text: 'Linux 上走带按钮的图标显示成方块或等宽字体，改用内联图标' },
+      { kind: 'fix', text: '打包版无法分轨（内置 Python 找不到模块）' },
+    ],
+  },
+  {
     version: '0.2.3',
     date: '2025-12-09',
     summary: '双图标切换、浅色主题改为蓝紫调',

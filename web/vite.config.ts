@@ -32,6 +32,17 @@ function readText(rel: string): string {
 const version = readText('../desktop/VERSION').trim() || '0.0.0-dev'
 
 /**
+ * 发布通道同样来自桌面端：desktop/CHANNEL 存在就用它，否则按 major 推导。
+ *
+ * 和 desktop/build.py 里的规则保持一致 —— 前端只是把它显示出来（「关于」里的
+ * 通道标签），真正决定更新可见性的是写进 latest.json 的那个值。
+ * desktop-dev 分支就是靠它把自己和主线的 alpha 隔开。
+ */
+const major = Number(version.split('.')[0])
+const channel =
+  readText('../desktop/CHANNEL').trim() || (Number.isFinite(major) && major < 1 ? 'alpha' : 'stable')
+
+/**
  * 许可证和第三方声明也一并注入。
  *
  * 打包后是离线程序，没有网络也没有本地文件访问权限，所以许可证全文必须在构建期
@@ -45,6 +56,7 @@ export default defineConfig({
   plugins: [react()],
   define: {
     __APP_VERSION__: JSON.stringify(version),
+    __APP_CHANNEL__: JSON.stringify(channel),
     __LICENSE_TEXT__: JSON.stringify(licenseText),
     __NOTICES_TEXT__: JSON.stringify(noticesText),
   },

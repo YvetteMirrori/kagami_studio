@@ -51,7 +51,16 @@ VERSION = (DESKTOP / "VERSION").read_text(encoding="utf-8").strip().lstrip("\ufe
 # 那个 1.0.0 的 latest.json 里没有 channel 字段，所以现在两条线**互不可见**：
 # 0.x 的用户不会被提示「更新到 1.0.0」，1.0.0 的用户也不会被 0.x 拽回去。
 # 等旧版本正式下架后，这个字段继续用来区分以后可能出现的 beta / stable。
-CHANNEL = "alpha" if int(VERSION.split(".")[0]) < 1 else "stable"
+#
+# 分支可以覆盖它：``desktop/CHANNEL`` 存在就以它为准（一行纯文本）。
+# ``desktop-dev`` 分支用它把自己和主线的 alpha 隔开 —— updater.py 发现通道
+# 不一致就直接忽略，所以两条线的用户不会互相被提示升级。
+_CHANNEL_FILE = DESKTOP / "CHANNEL"
+CHANNEL = (
+    _CHANNEL_FILE.read_text(encoding="utf-8").strip().lstrip("\ufeff")
+    if _CHANNEL_FILE.is_file()
+    else ("alpha" if int(VERSION.split(".")[0]) < 1 else "stable")
+)
 CSC = Path(r"C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe")
 
 
