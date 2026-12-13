@@ -5,6 +5,9 @@
 # 现在**不需要 PyTorch**：四个模型（分轨 / 节拍 / 音高 / 和弦）都走 ONNX Runtime，
 # 权重放在 server/*.onnx。详见 docs/onnx-migration.md。
 #
+# 要**自己重新生成**那些 ONNX（拿不到发布的包时）才需要 PyTorch，
+# 见 server/requirements-export.txt 和 docs/BUILD-MODELS.md。
+#
 # 升级任何一个之前先留意这些「用到内部 API」的地方：
 #
 #   · librosa 1.0 把 sequence.viterbi 的入参改成了 (n_states, n_steps)，

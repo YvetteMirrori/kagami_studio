@@ -368,6 +368,27 @@ kagami_studio/
 - **修复** 打包版分轨起不来（embeddable Python 的 `._pth` 让 `-m` 找不到包）
 
 
+## 模型（ONNX）
+
+四个 AI 模型（分轨 / 节拍 / 音高 / 和弦）以 ONNX 形式随安装包分发，**不进仓库**
+（约 1.1 GB，`.gitignore` 里排除）。这样仓库克隆是 18 MB，而不是 1.1 GB。
+
+如果你拿不到发布的包，或者想自己重训 / 改模型，可以从上游的 PyTorch 权重重新导出 ——
+导出只做图结构转换、不改变权重数值。工具都在 `server/` 下，步骤见
+**[docs/BUILD-MODELS.md](docs/BUILD-MODELS.md)**：
+
+```bash
+pip install -r server/requirements.txt -r server/requirements-export.txt
+cd server
+python export_onnx.py --model htdemucs_6s --out htdemucs6s_trunk.onnx
+python export_onnx_beat.py  --out beat_final0.onnx
+python export_onnx_btc.py   --out btc_chords.onnx
+python export_onnx_crepe.py --model full --out crepe_full.onnx
+```
+
+四个模型的许可证都是 MIT，版权声明随包分发在 `runtime/third-party-licenses/`。
+
+
 ## 许可证
 
 Copyright © 2026 YvetteMirrori 和 Kagami Studio 贡献者
