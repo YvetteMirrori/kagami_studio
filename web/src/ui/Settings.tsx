@@ -1,30 +1,231 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { apiUrl } from '../apiBase'
+import { useLang, useT } from '../i18n'
+import { PITCH_MODELS, usePitchModel } from './analysisPrefs'
+import {
+  IconChip,
+  IconFlask,
+  IconGlobe,
+  IconKeyboard,
+  IconWave,
+} from './icons'
+import { SHORTCUT_OPTIONS, scAs, useShortcutPref, type KeyPlatform } from './keys'
+import LogViewer from './LogViewer'
+import { useLogs, useTestMode } from './testMode'
 
 /**
- * 「设置」：应用级设定，和「个性化」（外观）分开放。
+ * 「设置」：应用级行为设定，二级菜单。
  *
- * 目前只有一项 —— 内存墙。分轨在长歌上的内存峰值能到几 GB，机器小的用户会撞到
- * 系统上限导致整机卡死。这里给本程序设一个上限，超过时后台会取消自己的分轨任务、
- * 让子进程退出把内存还给系统（实现见 server/app/memory.py）。
+ * 一级菜单（左栏）是分类，点进去是二级面板。和「个性化」分开：
+ * 那边管外观（主题、字号、图标、快速功能区），这边管行为（语言、快捷键写法、
+ * 音高模型、内存上限、测试与日志）。原来挤在个性化里的后三项已经搬到这里。
  *
- * 设置值存在 localStorage，打开面板时推给后端。后端只持有运行时状态，
- * 不落盘 —— 换一台机器用同一份配置是合理的默认行为。
+ * 每个分类一个内联 SVG 图标 —— 菜单项是「设置」的第一眼识别物，
+ * 用 Unicode 符号会在不同系统上走形。
  */
+
+type CatId = 'language' | 'keys' | 'pitch' | 'memory' | 'test'
+
+const CATS: { id: CatId; labelKey: string; icon: ReactNode }[] = [
+  { id: 'language', labelKey: 'settings.cat.language', icon: <IconGlobe /> },
+  { id: 'keys', labelKey: 'settings.cat.keys', icon: <IconKeyboard /> },
+  { id: 'pitch', labelKey: 'settings.cat.pitch', icon: <IconWave /> },
+  { id: 'memory', labelKey: 'settings.cat.memory', icon: <IconChip /> },
+  { id: 'test', labelKey: 'settings.cat.test', icon: <IconFlask /> },
+]
+
+/** 设置分类列表，给菜单栏拼二级菜单用（复用同一份图标与文案键）。 */
+export const SETTINGS_CATS = CATS
+
+export type SettingsCat = CatId
+
+export default function Settings({
+  initial = 'memory',
+  onClose,
+}: {
+  initial?: CatId
+  onClose: () => void
+}) {
+  const t = useT()
+  const [cat, setCat] = useState<CatId>(initial)
+  const [logOpen, setLogOpen] = useState(false)
+
+  if (logOpen) return <LogViewer onClose={() => setLogOpen(false)} />
+
+  return (
+    <div className="quick-cfg-mask" onPointerDown={onClose}>
+      <div className="settings" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="quick-cfg-head">
+          <span>{t('settings.title')}</span>
+          <button className="quick-cfg-x" title={t('common.close')} onPointerDown={onClose}>
+            ×
+          </button>
+        </div>
+
+        <div className="settings-body">
+          <nav className="settings-nav" role="tablist">
+            {CATS.map((c) => (
+              <button
+                key={c.id}
+                role="tab"
+                aria-selected={cat === c.id}
+                className={`settings-nav-item ${cat === c.id ? 'on' : ''}`}
+                onClick={() => setCat(c.id)}
+              >
+                <span className="settings-nav-icon">{c.icon}</span>
+                <span className="settings-nav-label">{t(c.labelKey)}</span>
+              </button>
+            ))}
+          </nav>
+
+          <div className="settings-panel" role="tabpanel">
+            {cat === 'language' && <LanguagePanel />}
+            {cat === 'keys' && <KeysPanel />}
+            {cat === 'pitch' && <PitchPanel />}
+            {cat === 'memory' && <MemoryPanel />}
+            {cat === 'test' && <TestPanel onOpenLog={() => setLogOpen(true)} />}
+          </div>
+        </div>
+
+        <div className="quick-cfg-foot">
+          <button className="quick-cfg-btn primary" onPointerDown={onClose}>
+            {t('common.close')}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────── 语言 ───────────────────────────
+
+function LanguagePanel() {
+  const t = useT()
+  // 语言包列表由 i18n 的 glob 收集，这里只负责显示 —— 加语言不用改这个组件
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const { lang, packs, setLang } = useLang()
+  return (
+    <>
+      <div className="mem-sec">
+        <div className="mem-sec-title">{t('lang.title')}</div>
+        <p className="mem-sec-hint">{t('lang.hint')}</p>
+        <div className="lang-list">
+          {packs.map((p) => (
+            <button
+              key={p.code}
+              className={`lang-item ${lang === p.code ? 'on' : ''}`}
+              onClick={() => setLang(p.code)}
+            >
+              <span className="lang-check">{lang === p.code ? '✓' : ''}</span>
+              <span className="lang-native">{p.nativeName}</span>
+              <span className="lang-english">{p.englishName}</span>
+              <span className="lang-code">{p.code}</span>
+            </button>
+          ))}
+        </div>
+        <p className="mem-sec-hint lang-pack-hint">{t('lang.packHint')}</p>
+      </div>
+    </>
+  )
+}
+
+
+// ─────────────────────────── 快捷键 ───────────────────────────
+
+function KeysPanel() {
+  const t = useT()
+  const keys = useShortcutPref()
+  return (
+    <div className="mem-sec">
+      <div className="mem-sec-title">{t('keys.title')}</div>
+      <div className="quick-cfg-keys">
+        <div className="quick-cfg-seg">
+          {SHORTCUT_OPTIONS.filter((o): o is { id: KeyPlatform; label: string } => o.id !== 'auto').map((o) => (
+            <button
+              key={o.id}
+              className={`quick-key ${keys.pref === o.id ? 'on' : ''}`}
+              disabled={keys.pref === 'auto'}
+              title={o.id === 'mac' ? '⇧⌘S' : 'Ctrl+Shift+S'}
+              onPointerDown={() => keys.setPref(o.id)}
+            >
+              <span className="quick-key-main">{o.label}</span>
+              <span className="quick-key-sample">{scAs(o.id, 'mod+shift+s')}</span>
+            </button>
+          ))}
+        </div>
+        <button
+          className={`quick-key auto ${keys.pref === 'auto' ? 'on' : ''}`}
+          onPointerDown={() => keys.setPref(keys.pref === 'auto' ? keys.detected : 'auto')}
+        >
+          <span className="quick-key-main">{t('keys.auto')}</span>
+          <span className="quick-key-sample">
+            {keys.pref === 'auto' ? t('keys.autoFollow') : t('keys.autoOff')}
+          </span>
+        </button>
+      </div>
+      <div className="quick-cfg-hint">
+        {t('keys.hint')}
+        {keys.pref === 'auto' && ` ${t('keys.current', { platform: keys.detected === 'mac' ? 'Mac' : 'Windows' })}`}
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────── 音高模型 ───────────────────────────
+
+function PitchPanel() {
+  const t = useT()
+  const pitch = usePitchModel()
+  return (
+    <div className="mem-sec">
+      <div className="mem-sec-title">{t('pitch.title')}</div>
+      <div className="quick-cfg-fonts">
+        {PITCH_MODELS.map((m) => (
+          <button
+            key={m.id}
+            className={`quick-font ${pitch.model === m.id ? 'on' : ''}`}
+            title={m.hint}
+            onPointerDown={() => pitch.setModel(m.id)}
+          >
+            <span className="quick-key-main">{t(`pitch.${m.id}`)}</span>
+            <span className="quick-key-sample">{t(`pitch.${m.id}Hint`)}</span>
+          </button>
+        ))}
+      </div>
+      <div className="quick-cfg-hint">{t('pitch.hint')}</div>
+    </div>
+  )
+}
+
+// ─────────────────────────── 测试与日志 ───────────────────────────
+
+function TestPanel({ onOpenLog }: { onOpenLog: () => void }) {
+  const t = useT()
+  const test = useTestMode()
+  const logs = useLogs()
+  return (
+    <div className="mem-sec">
+      <div className="mem-sec-title">{t('test.title')}</div>
+      <div className="quick-cfg-test">
+        <label className="quick-cfg-row">
+          <input type="checkbox" checked={test.on} onChange={() => test.set(!test.on)} />
+          <span className="quick-cfg-label">{t('test.mode')}</span>
+          <span className="quick-cfg-title">{t('test.modeHint')}</span>
+        </label>
+        <button className="quick-cfg-btn log-open" onPointerDown={onOpenLog}>
+          {t('test.openLog', { count: logs.length })}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// ─────────────────────────── 内存墙 ───────────────────────────
 
 interface MemChild {
   pid: number
   rss_mb: number
-}
-
-interface MemWall {
-  enabled: boolean
-  limit_mb: number
-  recommended_mb: number
-  actions: number
-  last_action: string
-  history: string[]
 }
 
 interface MemStatus {
@@ -33,7 +234,14 @@ interface MemStatus {
   self_mb: number
   children: MemChild[]
   footprint_mb: number
-  wall: MemWall
+  wall: {
+    enabled: boolean
+    limit_mb: number
+    recommended_mb: number
+    actions: number
+    last_action: string
+    history: string[]
+  }
 }
 
 interface Cfg {
@@ -41,11 +249,11 @@ interface Cfg {
   limitMb: number
 }
 
-const KEY = 'kagami.memwall'
+const MEM_KEY = 'kagami.memwall'
 
-function load(): Cfg {
+function loadMemCfg(): Cfg {
   try {
-    const raw = localStorage.getItem(KEY)
+    const raw = localStorage.getItem(MEM_KEY)
     if (raw) {
       const v = JSON.parse(raw) as { enabled?: boolean; limitMb?: number }
       return { enabled: !!v.enabled, limitMb: Number(v.limitMb) || 0 }
@@ -56,24 +264,24 @@ function load(): Cfg {
   return { enabled: false, limitMb: 0 }
 }
 
-function save(cfg: Cfg): void {
+function saveMemCfg(cfg: Cfg): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(cfg))
+    localStorage.setItem(MEM_KEY, JSON.stringify(cfg))
   } catch {
-    /* 隐私模式下写不进去，不影响本次会话 */
+    /* 隐私模式写不进去，不影响本次会话 */
   }
 }
 
 const gb = (mb: number) => (mb / 1024).toFixed(mb < 10240 ? 1 : 0)
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
-export default function Settings({ onClose }: { onClose: () => void }) {
-  const [cfg, setCfg] = useState<Cfg>(load)
+function MemoryPanel() {
+  const t = useT()
+  const [cfg, setCfg] = useState<Cfg>(loadMemCfg)
   const [status, setStatus] = useState<MemStatus | null>(null)
   const [error, setError] = useState('')
   const pushed = useRef('')
 
-  /** 把当前配置推给后端。只在值真的变了时发请求，避免每 2 秒轮询都写一次。 */
   const push = useCallback((next: Cfg) => {
     const sig = `${next.enabled}|${next.limitMb}`
     if (sig === pushed.current) return
@@ -85,10 +293,9 @@ export default function Settings({ onClose }: { onClose: () => void }) {
     })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
       .then((s: MemStatus) => setStatus(s))
-      .catch((e: unknown) => setError(`写入设置失败：${String(e)}`))
+      .catch((e: unknown) => setError(String(e)))
   }, [])
 
-  // 打开面板时先把本地配置推过去，再开始轮询读数
   useEffect(() => {
     push(cfg)
   }, [cfg, push])
@@ -105,7 +312,7 @@ export default function Settings({ onClose }: { onClose: () => void }) {
           setError('')
         }
       } catch {
-        if (alive) setError('读不到后端的内存状态（后端没跑，或是平板连接 PC 的模式）')
+        if (alive) setError(t('mem.readError'))
       }
     }
     void tick()
@@ -114,12 +321,12 @@ export default function Settings({ onClose }: { onClose: () => void }) {
       alive = false
       window.clearInterval(id)
     }
-  }, [])
+  }, [t])
 
   const update = (patch: Partial<Cfg>) => {
     const next = { ...cfg, ...patch }
     setCfg(next)
-    save(next)
+    saveMemCfg(next)
   }
 
   const total = status?.total_mb ?? 0
@@ -129,108 +336,87 @@ export default function Settings({ onClose }: { onClose: () => void }) {
   const over = status !== null && cfg.enabled && cfg.limitMb > 0 && status.footprint_mb > cfg.limitMb
 
   return (
-    <div className="quick-cfg-mask" onPointerDown={onClose}>
-      <div className="quick-cfg" onPointerDown={(e) => e.stopPropagation()}>
-        <div className="quick-cfg-head">
-          <span>设置</span>
-          <button className="quick-cfg-x" title="关闭" onPointerDown={onClose}>
-            ×
-          </button>
+    <div className="mem-sec">
+      <div className="mem-sec-title">{t('mem.title')}</div>
+      <p className="mem-sec-hint">{t('mem.hint')}</p>
+
+      <label className="mem-toggle">
+        <input
+          type="checkbox"
+          checked={cfg.enabled}
+          onChange={(e) => {
+            const on = e.target.checked
+            update({ enabled: on, limitMb: cfg.limitMb > 0 ? cfg.limitMb : Math.round(recommended) })
+          }}
+        />
+        <span>{t('mem.enable')}</span>
+      </label>
+
+      <div className={`mem-field ${cfg.enabled ? '' : 'off'}`}>
+        <div className="mem-field-head">
+          <span>{t('mem.limit')}</span>
+          <span className="mem-value">
+            {cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : t('mem.unset')}
+          </span>
         </div>
-
-        <div className="quick-cfg-body">
-          <div className="mem-sec">
-            <div className="mem-sec-title">内存墙</div>
-            <p className="mem-sec-hint">
-              给本程序设一个内存上限。超过时自动取消正在跑的分轨任务，子进程退出后内存会整块还给系统。
-              只影响本程序自己启动的进程，不会碰别的软件。
-            </p>
-
-            <label className="mem-toggle">
-              <input
-                type="checkbox"
-                checked={cfg.enabled}
-                onChange={(e) => {
-                  const on = e.target.checked
-                  // 首次开启时给一个推荐值，省得用户从 0 开始拖
-                  update({ enabled: on, limitMb: cfg.limitMb > 0 ? cfg.limitMb : Math.round(recommended) })
-                }}
-              />
-              <span>启用内存墙</span>
-            </label>
-
-            <div className={`mem-field ${cfg.enabled ? '' : 'off'}`}>
-              <div className="mem-field-head">
-                <span>最大空余内存控制</span>
-                <span className="mem-value">
-                  {cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : '未设置'}
-                </span>
-              </div>
-              <input
-                type="range"
-                min={512}
-                max={max}
-                step={256}
-                value={clamp(limit, 512, max)}
-                disabled={!cfg.enabled}
-                onChange={(e) => update({ limitMb: Number(e.target.value) })}
-              />
-              <div className="mem-scale">
-                <span>512 MB</span>
-                <span>{gb(max)} GB（本机总量）</span>
-              </div>
-              <div className="mem-actions">
-                <button
-                  className="quick-cfg-btn"
-                  disabled={!cfg.enabled || recommended <= 0}
-                  onClick={() => update({ limitMb: Math.round(recommended) })}
-                >
-                  用推荐值（{recommended > 0 ? `${gb(recommended)} GB` : '—'}）
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="mem-sec">
-            <div className="mem-sec-title">当前内存</div>
-            {error ? (
-              <p className="mem-err">{error}</p>
-            ) : (
-              <div className="mem-grid">
-                <span>系统总内存</span>
-                <span>{total > 0 ? `${gb(total)} GB` : '—'}</span>
-                <span>系统空余</span>
-                <span>{status ? `${gb(status.available_mb)} GB` : '—'}</span>
-                <span>本程序占用</span>
-                <span className={over ? 'mem-over' : ''}>
-                  {status ? `${gb(status.footprint_mb)} GB` : '—'}
-                  {status && status.children.length > 0 ? `（主进程 ${gb(status.self_mb)} + ${status.children.length} 个子进程）` : ''}
-                </span>
-                <span>上限</span>
-                <span>{cfg.enabled && cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : '未启用'}</span>
-              </div>
-            )}
-            {over && <p className="mem-warn">已超过上限，后台会取消分轨任务。</p>}
-          </div>
-
-          {status && status.wall.history.length > 0 && (
-            <div className="mem-sec">
-              <div className="mem-sec-title">触发记录（{status.wall.actions} 次）</div>
-              <ul className="mem-log">
-                {status.wall.history.map((h, i) => (
-                  <li key={i}>{h}</li>
-                ))}
-              </ul>
-            </div>
-          )}
+        <input
+          type="range"
+          min={512}
+          max={max}
+          step={256}
+          value={clamp(limit, 512, max)}
+          disabled={!cfg.enabled}
+          onChange={(e) => update({ limitMb: Number(e.target.value) })}
+        />
+        <div className="mem-scale">
+          <span>{t('mem.scaleMin')}</span>
+          <span>{t('mem.scaleMax', { value: `${gb(max)} GB` })}</span>
         </div>
-
-        <div className="quick-cfg-foot">
-          <button className="quick-cfg-btn primary" onPointerDown={onClose}>
-            关闭
+        <div className="mem-actions">
+          <button
+            className="quick-cfg-btn"
+            disabled={!cfg.enabled || recommended <= 0}
+            onClick={() => update({ limitMb: Math.round(recommended) })}
+          >
+            {t('mem.recommend', { value: recommended > 0 ? `${gb(recommended)} GB` : '—' })}
           </button>
         </div>
       </div>
+
+      <div className="mem-sec-title mem-title-2">{t('mem.current')}</div>
+      {error ? (
+        <p className="mem-err">{error}</p>
+      ) : (
+        <div className="mem-grid">
+          <span>{t('mem.total')}</span>
+          <span>{total > 0 ? `${gb(total)} GB` : '—'}</span>
+          <span>{t('mem.available')}</span>
+          <span>{status ? `${gb(status.available_mb)} GB` : '—'}</span>
+          <span>{t('mem.self')}</span>
+          <span className={over ? 'mem-over' : ''}>
+            {status ? `${gb(status.footprint_mb)} GB` : '—'}
+            {status && status.children.length > 0
+              ? ` ${t('mem.children', { self: `${gb(status.self_mb)} GB`, count: status.children.length })}`
+              : ''}
+          </span>
+          <span>{t('mem.limitRow')}</span>
+          <span>{cfg.enabled && cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : t('mem.disabled')}</span>
+        </div>
+      )}
+      {over && <p className="mem-warn">{t('mem.over')}</p>}
+
+      {status && status.wall.history.length > 0 && (
+        <>
+          <div className="mem-sec-title mem-title-2">
+            {t('mem.history', { count: status.wall.actions })}
+          </div>
+          <ul className="mem-log">
+            {status.wall.history.map((h, i) => (
+              <li key={i}>{h}</li>
+            ))}
+          </ul>
+        </>
+      )}
     </div>
   )
 }

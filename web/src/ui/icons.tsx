@@ -118,3 +118,76 @@ export function IconCaretDown({ size = 12 }: IconProps) {
     </svg>
   )
 }
+/* ---- 设置：一级菜单里每个分项一个图标 ---- */
+/*
+ * 同样是内联 SVG：菜单项在不同系统上的字体差异会让 Unicode 符号走形，
+ * 而这些图标是「设置」的第一眼识别物，走形尤其明显。
+ */
+
+/** 语言：地球 + 经线 */
+export function IconGlobe({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M2.2 8h11.6" />
+      <path d="M8 2.2c1.6 1.7 2.4 3.7 2.4 5.8s-.8 4.1-2.4 5.8c-1.6-1.7-2.4-3.7-2.4-5.8S6.4 3.9 8 2.2z" />
+    </svg>
+  )
+}
+
+/** 快捷键：键盘 */
+export function IconKeyboard({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="1.6" y="4" width="12.8" height="8" rx="1.6" />
+      <path d="M3.6 6.6h.9M6 6.6h.9M8.4 6.6h.9M10.8 6.6h.9" />
+      <path d="M3.6 9.2h.9M10.8 9.2h.9" />
+      <path d="M6 9.2h4" />
+    </svg>
+  )
+}
+
+/** 音高模型：波形 */
+export function IconWave({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M1.8 8h1.4" />
+      <path d="M5 4.4v7.2" />
+      <path d="M8 1.9v12.2" />
+      <path d="M11 5.6v4.8" />
+      <path d="M12.8 8h1.4" />
+    </svg>
+  )
+}
+
+/** 内存：芯片 */
+export function IconChip({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="4" y="4" width="8" height="8" rx="1.4" />
+      <path d="M6.4 1.8v2.2M9.6 1.8v2.2M6.4 12v2.2M9.6 12v2.2" />
+      <path d="M1.8 6.4h2.2M1.8 9.6h2.2M12 6.4h2.2M12 9.6h2.2" />
+    </svg>
+  )
+}
+
+/** 测试与日志：烧瓶 */
+export function IconFlask({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6.3 2.2v3.9L2.9 12.2a1.1 1.1 0 0 0 .95 1.6h8.3a1.1 1.1 0 0 0 .95-1.6L9.7 6.1V2.2" />
+      <path d="M5.3 2.2h5.4" />
+      <path d="M4.3 9.6h7.4" />
+    </svg>
+  )
+}
+
+/** 设置总入口：齿轮 */
+export function IconGear({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="2.1" />
+      <path d="M8 1.6l.9 1.6 1.8-.4.5 1.8 1.7.8-.8 1.7.8 1.7-1.7.8-.5 1.8-1.8-.4L8 14.4l-.9-1.6-1.8.4-.5-1.8-1.7-.8.8-1.7-.8-1.7 1.7-.8.5-1.8 1.8.4z" />
+    </svg>
+  )
+}

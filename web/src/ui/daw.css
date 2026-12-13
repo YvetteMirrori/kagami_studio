@@ -4148,3 +4148,146 @@ button.primary {
   color: var(--muted);
   line-height: 1.6;
 }
+/* ---- 菜单：图标与二级菜单 ---- */
+.menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--muted);
+}
+.menu-item:hover:not(:disabled) .menu-icon {
+  color: inherit;
+}
+.menu-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--shortcut);
+}
+.menu-item.has-sub:hover:not(:disabled) .menu-arrow {
+  color: inherit;
+}
+/* 二级菜单继承 .menu 的定位与外观，只补一条左边框表示从属关系 */
+.menu-sub {
+  min-width: 180px;
+  animation-duration: 90ms;
+}
+
+/* ---- 设置：二级面板 ---- */
+.settings {
+  width: min(760px, 92vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.settings-nav {
+  width: 168px;
+  flex: none;
+  padding: 10px 8px;
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: none;
+  background: transparent;
+  color: var(--fg, inherit);
+  text-align: left;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.settings-nav-item:hover {
+  background: var(--bg3);
+}
+.settings-nav-item.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.settings-nav-item.on .settings-nav-icon {
+  color: var(--accent);
+}
+.settings-nav-label {
+  flex: 1;
+}
+.settings-panel {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.settings-panel .mem-sec {
+  border-bottom: none;
+}
+
+/* ---- 设置：语言列表 ---- */
+.lang-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lang-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: inherit;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 7px;
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.lang-item:hover {
+  border-color: var(--line-strong);
+}
+.lang-item.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lang-check {
+  width: 14px;
+  color: var(--accent);
+}
+.lang-native {
+  font-weight: 600;
+}
+.lang-english {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.lang-code {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.733rem;
+  font-variant-numeric: tabular-nums;
+}
+.lang-pack-hint {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+.mem-title-2 {
+  margin-top: 16px;
+}

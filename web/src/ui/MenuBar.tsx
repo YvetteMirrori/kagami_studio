@@ -29,7 +29,9 @@ import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runNativeSeparation, runOneClick, runSeparation } from './tasks'
 import AppMark from './AppMark'
 import About from './About'
-import Settings from './Settings'
+import Settings, { SETTINGS_CATS, type SettingsCat } from './Settings'
+import { IconGear } from './icons'
+import { useT } from '../i18n'
 import { QuickBar, QuickConfig, useQuickActions } from './quickActions'
 import { useTheme } from './theme'
 
@@ -50,6 +52,10 @@ export default function MenuBar() {
   const [quickCfg, setQuickCfg] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [settingsCat, setSettingsCat] = useState<SettingsCat>('memory')
+  const t = useT()
+  // 菜单名在代码里用中文当 key（matches menus 记录的键），显示时走翻译
+  const menuLabel = (name: string) => t(MENU_KEYS[name] ?? name)
   // 明暗主题，也在「个性化」里选
   const theme = useTheme()
   const group = currentGroup(s)
@@ -63,6 +69,15 @@ export default function MenuBar() {
     const next = v.trim() ? v.trim() : null
     if (next === (s.doc.name ?? null)) return
     s.dispatch({ type: 'patch', patch: { name: next } })
+  }
+
+  // 内部用中文名当键（menus / open.name 都靠它匹配），显示时再翻译
+  const MENU_KEYS: Record<string, string> = {
+    文件: 'menu.file',
+    编辑: 'menu.edit',
+    轨道: 'menu.track',
+    分析: 'menu.analyze',
+    视图: 'menu.view',
   }
 
   const menus: Record<string, MenuItem[]> = {
@@ -82,10 +97,22 @@ export default function MenuBar() {
       { label: '导出混音（WAV）', disabled: !s.doc.tracks.length, action: () => void run(s, () => exportMix(s, false)) },
       { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => void run(s, () => exportMix(s, true)) },
       { separator: true },
-      { label: '个性化…', action: () => setQuickCfg(true) },
-      { label: '设置…', action: () => setSettingsOpen(true) },
+      { label: t('menu.personalize'), action: () => setQuickCfg(true) },
+      // 「设置」是二级菜单：一级列出分类（各带图标），点进去打开对应面板
+      {
+        label: `${t('menu.settings')}…`,
+        icon: <IconGear />,
+        submenu: SETTINGS_CATS.map((c) => ({
+          label: t(c.labelKey),
+          icon: c.icon,
+          action: () => {
+            setSettingsCat(c.id)
+            setSettingsOpen(true)
+          },
+        })),
+      },
       { separator: true },
-      { label: '关于 Kagami Studio…', action: () => setAboutOpen(true) },
+      { label: t('menu.about'), action: () => setAboutOpen(true) },
     ],
     编辑: [
       { label: '撤销', shortcut: sc('mod+z'), disabled: !s.history.past.length, action: () => s.dispatch({ type: 'undo' }) },
@@ -203,7 +230,7 @@ export default function MenuBar() {
               setOpen({ name, x: r.left, y: r.bottom })
             }}
           >
-            {name}
+            {menuLabel(name)}
           </button>
         ))}
       {/* 基准菜单到此为止；竖线右边是用户自己配置的快速功能区 */}
@@ -268,7 +295,7 @@ export default function MenuBar() {
           onTheme={theme.setTheme}
         />
       )}
-      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <Settings initial={settingsCat} onClose={() => setSettingsOpen(false)} />}
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       <input
         ref={setAudioInput}

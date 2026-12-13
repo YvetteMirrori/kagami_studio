@@ -12,10 +12,7 @@ import {
 } from '../daw/ops'
 import type { Session } from '../daw/sessionContext'
 import { save } from '../project/document'
-import { PITCH_MODELS, usePitchModel } from './analysisPrefs'
-import { sc, scAs, useKeyPlatform, useShortcutPref, SHORTCUT_OPTIONS, type KeyPlatform } from './keys'
-import LogViewer from './LogViewer'
-import { useTestMode, useLogs } from './testMode'
+import { sc, useKeyPlatform } from './keys'
 import { APP_ICONS, THEMES, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, type Theme } from './theme'
 import { IconCopy, IconCut, IconCycle, IconDelete, IconDuplicate, IconInspector, IconMarquee, IconMetronome, IconMixer, IconPaste, IconPointer, IconSave, IconSelectAll, IconSplit, IconZoomIn, IconZoomOut, IconGlue, IconEraser, IconToolScissors } from './quickIcons'
 
@@ -345,28 +342,16 @@ export function QuickConfig({
   theme: Theme
   onTheme: (t: Theme) => void
 }) {
-  const test = useTestMode()
-  const logs = useLogs()
   const font = useFontSize()
-  const keys = useShortcutPref()
-  const pitch = usePitchModel()
   const appIcon = useAppIcon()
-  const [logOpen, setLogOpen] = useState(false)
   // 分区折叠状态：快速功能区最长（16 项），默认收起；字号 / 主题常用，默认展开
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({
     quick: false,
     font: true,
     theme: true,
     icon: true,
-    keys: true,
-    pitch: true,
-    test: false,
   })
   const toggleSec = (id: string) => setOpenSec((o) => ({ ...o, [id]: !o[id] }))
-
-  if (logOpen) {
-    return <LogViewer onClose={() => setLogOpen(false)} />
-  }
 
   return (
     <div className="quick-cfg-mask" onPointerDown={onClose}>
@@ -454,79 +439,9 @@ export function QuickConfig({
           点一下图标重新打开即可。
         </div>
         </Section>
-        <Section id="keys" title="快捷键" open={openSec.keys} onToggle={() => toggleSec('keys')}>
-        <div className="quick-cfg-keys">
-          <div className="quick-cfg-seg">
-            {SHORTCUT_OPTIONS.filter((o): o is { id: KeyPlatform; label: string } => o.id !== 'auto').map((o) => (
-              <button
-                key={o.id}
-                className={`quick-key ${keys.pref === o.id ? 'on' : ''}`}
-                // 自动打开时手动的那两个不能点
-                disabled={keys.pref === 'auto'}
-                title={o.id === 'mac' ? 'Mac 写法：⇧⌘S' : 'Windows / 安卓写法：Ctrl+Shift+S'}
-                onPointerDown={() => keys.setPref(o.id)}
-              >
-                <span className="quick-key-main">{o.label}</span>
-                <span className="quick-key-sample">{scAs(o.id, 'mod+shift+s')}</span>
-              </button>
-            ))}
-          </div>
-          <button
-            className={`quick-key auto ${keys.pref === 'auto' ? 'on' : ''}`}
-            title="按系统自动判断用哪种写法；再点一次关掉，就能手动选"
-            onPointerDown={() => keys.setPref(keys.pref === 'auto' ? keys.detected : 'auto')}
-          >
-            <span className="quick-key-main">自动</span>
-            <span className="quick-key-sample">{keys.pref === 'auto' ? `跟随系统` : '关'}</span>
-          </button>
-        </div>
-        <div className="quick-cfg-hint">
-          只影响菜单和提示里显示的写法，不影响实际按键——两种写法在哪个平台都能用。
-          {keys.pref === 'auto' && ` 当前判断为：${keys.detected === 'mac' ? 'Mac' : 'Windows'}。`}
-        </div>
-
-        </Section>
-        <Section id="pitch" title="音高模型" open={openSec.pitch} onToggle={() => toggleSec('pitch')}>
-        <div className="quick-cfg-fonts">
-          {PITCH_MODELS.map((m) => (
-            <button
-              key={m.id}
-              className={`quick-font ${pitch.model === m.id ? 'on' : ''}`}
-              title={m.hint}
-              onPointerDown={() => pitch.setModel(m.id)}
-            >
-              <span className="quick-key-main">{m.label}</span>
-              <span className="quick-key-sample">
-                {m.id === 'auto' ? '跟随显卡' : m.id === 'tiny' ? '0.49M 参数' : '22.2M 参数'}
-              </span>
-            </button>
-          ))}
-        </div>
-        <div className="quick-cfg-hint">
-          影响「识别人声音高线」用哪个 CREPE 模型。快和准参数量差 45 倍；
-          以前是自动按有没有显卡选，现在可以手动指定。
-        </div>
-
-        </Section>
-        <Section id="test" title="测试" open={openSec.test} onToggle={() => toggleSec('test')}>
-        <div className="quick-cfg-test">
-          <label className="quick-cfg-row">
-            <input
-              type="checkbox"
-              checked={test.on}
-              onChange={() => test.set(!test.on)}
-            />
-            <span className="quick-cfg-label">测试模式</span>
-            <span className="quick-cfg-title">
-              后台记录日志与控制台输出，重启 App 后记录仍在
-            </span>
-          </label>
-          <button className="quick-cfg-btn log-open" onPointerDown={() => setLogOpen(true)}>
-            查看日志（{logs.length} 条）
-          </button>
-        </div>
-
-        </Section>
+        {/* 快捷键写法已移到「设置 → 快捷键」 */}
+        {/* 音高模型已移到「设置 → 音高模型」 */}
+        {/* 测试与日志已移到「设置 → 测试与日志」 */}
         </div>
         <div className="quick-cfg-foot">
           <button className="quick-cfg-btn" onPointerDown={onReset}>
