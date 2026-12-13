@@ -182,12 +182,20 @@ export function IconFlask({ size = 14 }: IconProps) {
   )
 }
 
-/** 设置总入口：齿轮 */
+/**
+ * 设置总入口：齿轮。
+ *
+ * 不用「一整圈锯齿多边形」的画法 —— 16px 下那些锯齿会糊成一团。
+ * 改成外环 + 8 根短齿 + 中心小圆：笔画少、每个齿之间有清晰间隙，
+ * 14px 时仍然认得出是齿轮。
+ */
 export function IconGear({ size = 14 }: IconProps) {
   return (
-    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="8" cy="8" r="2.1" />
-      <path d="M8 1.6l.9 1.6 1.8-.4.5 1.8 1.7.8-.8 1.7.8 1.7-1.7.8-.5 1.8-1.8-.4L8 14.4l-.9-1.6-1.8.4-.5-1.8-1.7-.8.8-1.7-.8-1.7 1.7-.8.5-1.8 1.8.4z" />
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="8" r="4.2" />
+      <circle cx="8" cy="8" r="1.8" />
+      <path d="M8 1.1v1.5M8 13.4v1.5M1.1 8h1.5M13.4 8h1.5" />
+      <path d="M3.12 3.12l1.06 1.06M11.82 11.82l1.06 1.06M12.88 3.12l-1.06 1.06M4.18 11.82l-1.06 1.06" />
     </svg>
   )
 }

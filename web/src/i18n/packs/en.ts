@@ -1,4 +1,5 @@
 import type { LangPack } from '../index'
+import ui from '../ui/en'
 
 /** English. 缺的键回落到 zh-CN。 */
 const pack: LangPack = {
@@ -72,6 +73,7 @@ const pack: LangPack = {
     'common.done': 'Done',
     'common.reset': 'Reset',
   },
+  ui,
 }
 
 export default pack

@@ -20,6 +20,8 @@ export interface LangPack {
   englishName: string
   /** 键值表。缺的键回落到 zh-CN，再缺就显示键本身 */
   messages: Record<string, string>
+  /** 中文原文 → 译文。DOM 层按页面上的原文查表替换，见 i18n/dom.tsx */
+  ui?: Record<string, string>
 }
 
 const modules = import.meta.glob<{ default: LangPack }>('./packs/*.ts', { eager: true })

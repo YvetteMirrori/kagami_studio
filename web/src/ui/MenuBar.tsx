@@ -29,7 +29,7 @@ import { exportLyrics, importLyricsFile } from './lyricsImport'
 import { run, runNativeSeparation, runOneClick, runSeparation } from './tasks'
 import AppMark from './AppMark'
 import About from './About'
-import Settings, { SETTINGS_CATS, type SettingsCat } from './Settings'
+import Settings from './Settings'
 import { IconGear } from './icons'
 import { useT } from '../i18n'
 import { QuickBar, QuickConfig, useQuickActions } from './quickActions'
@@ -52,7 +52,6 @@ export default function MenuBar() {
   const [quickCfg, setQuickCfg] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [settingsCat, setSettingsCat] = useState<SettingsCat>('memory')
   const t = useT()
   // 菜单名在代码里用中文当 key（matches menus 记录的键），显示时走翻译
   const menuLabel = (name: string) => t(MENU_KEYS[name] ?? name)
@@ -98,19 +97,8 @@ export default function MenuBar() {
       { label: '导出循环范围的混音（WAV）', disabled: !s.ui.cycle, action: () => void run(s, () => exportMix(s, true)) },
       { separator: true },
       { label: t('menu.personalize'), action: () => setQuickCfg(true) },
-      // 「设置」是二级菜单：一级列出分类（各带图标），点进去打开对应面板
-      {
-        label: `${t('menu.settings')}…`,
-        icon: <IconGear />,
-        submenu: SETTINGS_CATS.map((c) => ({
-          label: t(c.labelKey),
-          icon: c.icon,
-          action: () => {
-            setSettingsCat(c.id)
-            setSettingsOpen(true)
-          },
-        })),
-      },
+      // 「设置」是单个菜单项：二级分类在对话框里（左栏），菜单里不再叠一层。
+      { label: `${t('menu.settings')}…`, icon: <IconGear />, action: () => setSettingsOpen(true) },
       { separator: true },
       { label: t('menu.about'), action: () => setAboutOpen(true) },
     ],
@@ -295,7 +283,7 @@ export default function MenuBar() {
           onTheme={theme.setTheme}
         />
       )}
-      {settingsOpen && <Settings initial={settingsCat} onClose={() => setSettingsOpen(false)} />}
+      {settingsOpen && <Settings onClose={() => setSettingsOpen(false)} />}
       {aboutOpen && <About onClose={() => setAboutOpen(false)} />}
       <input
         ref={setAudioInput}
