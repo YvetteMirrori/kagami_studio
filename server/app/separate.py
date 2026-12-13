@@ -61,6 +61,16 @@ class Job:
     elapsed: float | None = None
     device: str | None = None
     cancel: threading.Event = field(default_factory=threading.Event)
+    #: 算出来的 stem 往哪写。None = 留在内存里（老路径）；
+    #: 子进程模式下换成「写进临时目录」，这样整首歌的中间结果不会堆在服务进程里。
+    sink: object = None
+
+    def emit(self, name: str, wav: bytes) -> None:
+        """产出一个 stem。"""
+        if self.sink is not None:
+            self.sink(name, wav)  # type: ignore[operator]
+        else:
+            self.stems[name] = wav
 
     def status(self) -> dict:
         return {
@@ -223,7 +233,6 @@ def _run_onnx(job: Job, mix: np.ndarray, plan: list[tuple[Path, int | None]]) ->
         norm = (mix - mean) / std
 
         total_files = len(sessions)
-        stems: dict[str, bytes] = {}
         for i, (_path, pick, session) in enumerate(sessions):
             def on_chunk(done: int, total: int, i: int = i) -> None:
                 if job.cancel.is_set():
@@ -235,11 +244,12 @@ def _run_onnx(job: Job, mix: np.ndarray, plan: list[tuple[Path, int | None]]) ->
             only = None if pick is None else {pick}
             got = onnx_separate(norm, session, SAMPLE_RATE, on_chunk=on_chunk, only=only)
             for name, arr in got.items():
-                stems[name] = _to_wav(arr * std + mean, SAMPLE_RATE)
+                # 交给 sink：在内存里就存 dict，子进程模式就写文件
+                job.emit(name, _to_wav(arr * std + mean, SAMPLE_RATE))
+                del arr
             if total_files > 1:
                 job.progress = min(0.99, (i + 1) / total_files)
 
-        job.stems = stems
         job.progress = 1.0
         job.state = "done"
     except _Cancelled:
@@ -251,18 +261,162 @@ def _run_onnx(job: Job, mix: np.ndarray, plan: list[tuple[Path, int | None]]) ->
         job.elapsed = time.perf_counter() - started
 
 
+def _run_via_child(job: Job, mix: np.ndarray) -> None:
+    """在子进程里跑分轨，跑完进程退出，内存整块还给操作系统。
+
+    为什么不在服务进程的线程里跑：ONNX Runtime 的内存池和 htdemucs 的中间张量
+    加起来是几个 GB，而且**只涨不还** —— 实测一首 107 秒的六轨分轨让服务进程
+    从 1.8 GB 涨到 6 GB 以上并保持住。子进程是唯一能可靠回收这笔内存的办法
+    （Python 的 allocator + ORT 的 arena 都不会主动还给 OS）。
+
+    进度靠一个 JSON 文件传（每 0.3 秒刷新），取消就 terminate 子进程。
+    """
+    import json
+    import shutil
+    import subprocess
+    import sys
+    import tempfile
+
+    started = time.perf_counter()
+    tmp = Path(tempfile.mkdtemp(prefix="kagami-sep-"))
+    try:
+        mix_file = tmp / "mix.npy"
+        np.save(mix_file, mix)
+        out_dir = tmp / "stems"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        prog = tmp / "progress.json"
+        log = tmp / "child.log"
+
+        cmd = [
+            sys.executable,
+            "-u",
+            "-m",
+            "app.separate_worker",
+            "--mix",
+            str(mix_file),
+            "--model",
+            job.model,
+            "--out",
+            str(out_dir),
+            "--progress",
+            str(prog),
+        ]
+        job.state = "loading"
+        env = dict(os.environ, PYTHONUNBUFFERED="1")
+        with open(log, "wb") as logf:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=str(Path(__file__).resolve().parent.parent),
+                stdout=logf,
+                stderr=subprocess.STDOUT,
+                env=env,
+            )
+            try:
+                while proc.poll() is None:
+                    if job.cancel.is_set():
+                        proc.terminate()
+                        try:
+                            proc.wait(timeout=10)
+                        except subprocess.TimeoutExpired:
+                            proc.kill()
+                        job.state = "cancelled"
+                        return
+                    _read_child_progress(prog, job)
+                    time.sleep(0.3)
+            finally:
+                rc = proc.poll()
+
+        _read_child_progress(prog, job)
+
+        if rc == 0:
+            names = sorted(p.stem for p in out_dir.glob("*.wav"))
+            if not names:
+                job.state = "error"
+                job.error = "分轨失败：子进程没有产出任何轨道"
+                return
+            for name in names:
+                job.emit(name, (out_dir / f"{name}.wav").read_bytes())
+            job.progress = 1.0
+            job.state = "done"
+        else:
+            if job.state not in ("cancelled", "error"):
+                job.state = "error"
+                tail = ""
+                try:
+                    tail = log.read_text(encoding="utf-8", errors="replace").strip().splitlines()
+                    tail = " | ".join(tail[-3:])
+                except Exception:  # noqa: BLE001
+                    pass
+                job.error = f"分轨失败：子进程退出码 {rc}" + (f"（{tail}）" if tail else "")
+    except Exception as e:  # noqa: BLE001 — 任何错误都要反馈给前端
+        job.state = "error"
+        job.error = f"分轨失败：{e}"
+    finally:
+        job.elapsed = time.perf_counter() - started
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _read_child_progress(prog: Path, job: Job) -> None:
+    """读子进程写的进度文件（读不到/半截都忽略，下一轮再读）。
+
+    **注意 done 不能照抄。** 子进程一写完 done，``job.stems`` 还是空的 ——
+    父进程要等子进程退出、把 WAV 读进来之后才能算 done。这里如果直接把 state
+    设成 done，前端的轮询就会在这一瞬间看到 ``{"state":"done","stems":[]}``，
+    然后什么都不下载（表现是状态栏「分轨完成：」后面没有轨道名、轨道也不增加）。
+    """
+    import json
+
+    try:
+        data = json.loads(prog.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return
+    st = data.get("state")
+    if st in ("loading", "running"):
+        job.state = st
+    elif st in ("error", "cancelled"):
+        job.state = st
+    # "done" 由 _run_via_child 在收集完 stem 之后再置上
+    if isinstance(data.get("progress"), (int, float)):
+        job.progress = float(data["progress"])
+    if data.get("device"):
+        job.device = data["device"]
+    if data.get("error"):
+        job.error = data["error"]
+
+
 def _run(job: Job, mix: np.ndarray) -> None:
+    """分轨入口：默认丢给子进程跑（内存能真正还回去）。"""
+    if os.environ.get("KAGAMI_SEPARATE_SUBPROCESS", "1") != "0":
+        _run_via_child(job, mix)
+        return
+    _run_in_process(job, mix)
+
+
+def _run_in_process(job: Job, mix: np.ndarray) -> None:
+    """在本进程里分轨。
+
+    子进程 worker 走的就是这个 —— **不能让它再走 _run**，否则子进程又去起子进程，
+    无限递归（实测 81 秒把内存耗尽，报 OpenBLAS 分配失败）。
+    """
     with _run_lock:
         if job.cancel.is_set():
             job.state = "cancelled"
             return
 
-        # 有对应的 ONNX 模型文件就走 ONNX：不需要 torch，启动更快、内存更小，
-        # 而且结果可复现（torch 版用 shifts=1，每次的随机偏移都不同）。
-        # 没有就退回 torch —— 只导出了 htdemucs_6s 时，另外两个模型照常能用。
-        onnx_plan = _onnx_plan(job.model)
+        # 分轨后端：auto（默认，有 ONNX 就用 ONNX）/ onnx / torch。
+        #
+        # 为什么要这个开关：这台机器上 onnxruntime 装的是 **CPU 版**，所以走 ONNX 时
+        # 全部算力压在 CPU 上（实测 32 核跑到 97%、GPU 全程闲着，一首 107 秒的歌
+        # 要 90 秒）。torch 那份有 CUDA，走 torch 能快一个数量级。
+        # 但打包版不带 torch，所以默认值必须保持 auto（= 能用 ONNX 就用 ONNX）。
+        backend = os.environ.get("KAGAMI_SEPARATE_BACKEND", "auto").strip().lower()
+        onnx_plan = _onnx_plan(job.model) if backend in ("auto", "onnx") else None
         if onnx_plan is not None:
             _run_onnx(job, mix, onnx_plan)
+            return
+        if backend == "onnx":
+            job.state = "error"
+            job.error = f"分轨失败：没有 {job.model} 的 ONNX 模型"
             return
 
         import torch
@@ -309,7 +463,9 @@ def _run(job: Job, mix: np.ndarray) -> None:
                 torch.cuda.empty_cache()
             elif device == "mps":
                 torch.mps.empty_cache()
-            job.stems = {name: _to_wav(out[i].numpy(), model.samplerate) for i, name in enumerate(model.sources)}
+            for i, name in enumerate(model.sources):
+                job.emit(name, _to_wav(out[i].numpy(), model.samplerate))
+            del out
             job.progress = 1.0
             job.state = "done"
         except _Cancelled:

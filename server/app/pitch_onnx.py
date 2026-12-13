@@ -185,7 +185,7 @@ def predict(signal: np.ndarray, session, dither: bool = True) -> tuple[np.ndarra
     frames = preprocess(signal)
     in_name = session.get_inputs()[0].name
     # 模型输出是 **logits**（不是概率），形状 (n, 360)
-    logits = session.run(None, {in_name: frames.astype(np.float32)})[0].astype(np.float64)
+    logits = _run_frames(session, in_name, frames).astype(np.float64)
 
     # 频率范围外的 bin 屏蔽掉（torchcrepe 在 postprocess 里也是这么做的）
     lo = int(frequency_to_bins(FMIN))
@@ -197,6 +197,33 @@ def predict(signal: np.ndarray, session, dither: bool = True) -> tuple[np.ndarra
     per = periodicity(logits, bins)
     f0 = bins_to_frequency(bins, dither)
     return f0, per
+
+
+#: 一次送进 ONNX 的帧数。
+#:
+#: 为什么不一次全送：CREPE 第一层是 1024 个宽 512 的卷积核，ONNX Runtime 调用
+#: oneDNN 时会把它展开成 im2col 缓冲，大小 ≈ 帧数 × 1024 × 512 × 4 字节。
+#: 实测一次性送 2501 帧（25 秒）要 **+6.8 GB**，把整台 32 GB 的机器吃掉 ——
+#: 而 5 秒是 +1.0 GB，1 秒是 +0.4 GB，帧数越多越不成比例。
+#:
+#: 分批是**无损**的：CREPE 的每个输入行是一个独立的 1024 样本窗口（hop 160
+#: 滑动），行与行之间不做任何运算，所以分几次送结果完全相同。
+#: 256 帧时中间缓冲约 0.5 GB，一首 107 秒的歌（约 10700 帧）分成 42 批。
+PITCH_BATCH = 256
+
+
+def _run_frames(session, in_name: str, frames: np.ndarray) -> np.ndarray:
+    """把 (n, 1024) 的帧分批送进模型，按原顺序拼回 (n, 360)。"""
+    n = frames.shape[0]
+    if n <= PITCH_BATCH:
+        return session.run(None, {in_name: frames.astype(np.float32)})[0]
+
+    parts = []
+    for start in range(0, n, PITCH_BATCH):
+        piece = frames[start : start + PITCH_BATCH]
+        parts.append(session.run(None, {in_name: piece.astype(np.float32)})[0])
+    return np.concatenate(parts, axis=0)
+
 
 
 def load_session(model_path: Path | str, threads: int = 0):

@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import contextlib
+import gc
 import os
 import threading
 import time
@@ -129,6 +130,10 @@ async def _log_heavy_requests(request, call_next):
     except Exception as e:
         print(f"[req] FAIL  {request.method} {path}  {type(e).__name__}: {e}", flush=True)
         raise
+    finally:
+        # 分析类接口会临时造出很大的 numpy 数组（log-mel、分块 logits、Viterbi 表…）。
+        # 这些不一定立刻还给系统 —— 主动收一次，避免「做几首歌内存就下不来」。
+        gc.collect()
     rss1 = _rss_mb()
     took = time.perf_counter() - started
     print(
@@ -243,11 +248,18 @@ def _analyze_pitch(signal, sr, model: str | None):
     """
     from .pitch_onnx import analyze_pitch_onnx, has_onnx_model
 
-    # auto：ONNX 的 CPU 推理已经比 torch 的 CUDA 还快，所以直接用 full，不用为了
-    # 速度降级到 tiny（torch 版在纯 CPU 上选 tiny 是因为它实在慢）。
+    # 音高后端：auto（默认）/ onnx / torch。
+    #
+    # auto 原来的判断是「ONNX 的 CPU 推理比 torch 的 CUDA 还快」，那是在**小模型 +
+    # 短输入**下的结论。实测这首 107 秒的歌走 ONNX-CPU 要 134 秒、32 核 CPU 跑满、
+    # GPU 全程闲着；torch 版能上 CUDA（见 pitch.analyze_pitch 里的 device 选择）。
+    # 打包版不带 torch，所以默认仍然保持 auto。
+    backend = os.environ.get("KAGAMI_PITCH_BACKEND", "auto").strip().lower()
     picked = model if model in ("tiny", "full") else "full"
-    if has_onnx_model(picked):
+    if backend in ("auto", "onnx") and has_onnx_model(picked):
         return analyze_pitch_onnx(signal, sr, picked)
+    if backend == "onnx":
+        raise HTTPException(500, "没有 ONNX 音高模型")
 
     from .pitch import analyze_pitch
 

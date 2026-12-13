@@ -18,6 +18,7 @@ cuDNN 在首次遇到某个输入形状时把所有候选卷积算法跑一遍�
 from __future__ import annotations
 
 import os
+import sys
 import threading
 import time
 
@@ -149,10 +150,71 @@ def _warm_onsets() -> str:
     return "librosa"
 
 
+def _onnx_covers_all() -> tuple[bool, list[str]]:
+    """检查分轨 / 和弦 / 音高 / 节拍是不是**都有** ONNX 模型。
+
+    都有的话，整套流程根本不需要 torch —— 而 ``import torch`` + 建 CUDA 上下文
+    在开发机上一口气就是好几个 GB（实测启动基线 7.6 GB 里大头是它）。
+    打包版不带 torch，所以这个开销只在「从源码跑」时才出现；但排查内存问题时
+    它是最容易被忽略的一块，不值得为一个用不上的 CUDA 上下文付这笔钱。
+
+    返回 (是否全覆盖, 缺了哪些)。
+    """
+    missing: list[str] = []
+
+    # 节拍
+    try:
+        from .model_paths import model_path
+
+        if not model_path("beat_final0.onnx").is_file():
+            missing.append("节拍")
+    except Exception:  # noqa: BLE001
+        missing.append("节拍")
+
+    # 和弦
+    try:
+        from .chords import _onnx_path
+
+        if not _onnx_path().is_file():
+            missing.append("和弦")
+    except Exception:  # noqa: BLE001
+        missing.append("和弦")
+
+    # 音高
+    try:
+        from .pitch_onnx import has_onnx_model
+
+        if not has_onnx_model("full"):
+            missing.append("音高")
+    except Exception:  # noqa: BLE001
+        missing.append("音高")
+
+    # 分轨：KAGAMI_WARM_MODELS 里每个模型都要有 ONNX 计划
+    try:
+        from .separate import _onnx_plan
+
+        names = [m.strip() for m in os.environ.get("KAGAMI_WARM_MODELS", "htdemucs_6s").split(",") if m.strip()]
+        for name in names:
+            if _onnx_plan(name) is None:
+                missing.append(f"分轨/{name}")
+    except Exception:  # noqa: BLE001
+        missing.append("分轨")
+
+    return (not missing, missing)
+
+
 def _run() -> None:
     started = time.perf_counter()
     _log("开始")
-    _step("CUDA", _warm_cuda)
+
+    # ONNX 齐了就不要 torch：这一句话能省下几个 GB 的常驻内存。
+    all_onnx, missing = _onnx_covers_all()
+    if all_onnx:
+        _log("四个模型都有 ONNX，跳过 CUDA 预热（不导入 torch）")
+    else:
+        _log(f"缺 ONNX（{', '.join(missing)}），按需预热 CUDA")
+        _step("CUDA", _warm_cuda)
+
     _step("librosa 瞬变", _warm_onsets)
     _step("和弦模型", _warm_chords)
     _step("音高模型", _warm_pitch)
@@ -161,13 +223,16 @@ def _run() -> None:
 
     # 预热期间的临时分配会留在 PyTorch 的缓存里（实测能占到 6.6 GB / 8 GB），
     # 释放掉，别让它挤占别的程序——尤其这台机器上还可能开着游戏。
-    try:
-        import torch
-
-        if torch.cuda.is_available():
-            torch.cuda.empty_cache()
-    except Exception:  # noqa: BLE001
-        pass
+    #
+    # 注意用 sys.modules 判断：直接 import torch 会把 torch 拉进来，
+    # 正好把上面「不导入 torch」省下的内存又花回去。
+    torch_mod = sys.modules.get("torch")
+    if torch_mod is not None:
+        try:
+            if torch_mod.cuda.is_available():
+                torch_mod.cuda.empty_cache()
+        except Exception:  # noqa: BLE001
+            pass
 
     _log(f"全部完成，共 {time.perf_counter() - started:.1f}s")
 
