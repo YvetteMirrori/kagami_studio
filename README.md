@@ -11,8 +11,8 @@
 
 <img src="docs/readme/hero.svg" width="100%" alt="kagami_studio：给主唱 / 唱见的扒歌工作台">
 
-导入一首歌，自动识别速度、分出人声和伴奏、画出人声音高线；<br>
-再升降调、对歌词，跟着伴奏录一遍，看看自己唱得准不准。
+导入音频后自动识别速度、分离人声与伴奏、绘制人声音高曲线；<br>
+再经移调与歌词对齐，跟随伴奏录制一遍，即可检验演唱的音准。
 
 <br>
 
@@ -368,7 +368,7 @@ gh release create v0.2.4 --target desktop-dev --prerelease KagamiStudio-win64.zi
 <br>
 
 <a name="models"></a>
-## 模型格式调整
+<img src="docs/readme/05b-models.svg" width="100%" alt="05b 模型格式调整">
 
 四个 AI 模型（分轨 / 节拍 / 人声音高 / 和弦）以 ONNX 格式运行，由上游的 PyTorch 权重离线转换而来。
 转换只改变计算图的表示形式，权重数值不变。
