@@ -3983,3 +3983,25 @@ button.primary {
   object-fit: contain;
   pointer-events: none;
 }
+
+/* 译文行：和上一句共用同一个时间戳，行首标一个「译」 */
+.lyric-kind {
+  flex: none;
+  font-size: 0.667rem;
+  line-height: 1;
+  padding: 1px 4px;
+  border-radius: 3px;
+  color: var(--dim);
+  border: 1px solid var(--line-strong);
+  user-select: none;
+}
+
+.lyric-row.trans .lyric-text {
+  /* 译文用略淡一点的文字，一眼能和原文区分 */
+  color: var(--text-dim, var(--dim));
+}
+
+/* 工具栏里「已隐藏 N 句」 */
+.lyrics-hidden {
+  color: var(--accent);
+}

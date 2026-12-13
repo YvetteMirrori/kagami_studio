@@ -34,6 +34,10 @@ export interface UiState {
   mascots: boolean
   /** 歌词显示注音（振假名）：把 君(きみ) 里括号中的假名画到汉字上方 */
   furigana: boolean
+  /** 歌词时间轴显示原文（双语 LRC 里每个时间戳的第一行） */
+  lyricOrig: boolean
+  /** 歌词时间轴显示译文（双语 LRC 里同一时间戳后面的行） */
+  lyricTrans: boolean
   /** 检查器（I） */
   inspector: boolean
   /** 全局轨道：和弦、速度、拍号（G） */

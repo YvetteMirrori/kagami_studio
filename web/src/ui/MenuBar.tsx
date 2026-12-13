@@ -151,7 +151,9 @@ export default function MenuBar() {
       })),
       { separator: true as const },
       { label: '在片段上显示 Flex 标记', checked: s.ui.flexView, action: () => s.setUi((u) => ({ flexView: !u.flexView })) },
-      { label: '歌词显示注音（振假名）', checked: s.ui.furigana, action: () => s.setUi((u) => ({ furigana: !u.furigana })) },
+      { label: '歌词：显示原文', checked: s.ui.lyricOrig, action: () => s.setUi((u) => ({ lyricOrig: !u.lyricOrig })) },
+      { label: '歌词：显示译文', checked: s.ui.lyricTrans, action: () => s.setUi((u) => ({ lyricTrans: !u.lyricTrans })) },
+      { label: '歌词：显示注音（振假名）', checked: s.ui.furigana, action: () => s.setUi((u) => ({ furigana: !u.furigana })) },
       { label: '3D 小角色', checked: s.ui.mascots, action: () => s.setUi((u) => ({ mascots: !u.mascots })) },
     ],
   }

@@ -620,7 +620,10 @@ function LyricsLane({ view }: { view: View }) {
   const { doc } = s
   const [edit, setEdit] = useState<{ id: string; x: number; text: string } | null>(null)
   const drag = useRef<{ id: string; start: number; x0: number; moved: boolean } | null>(null)
-  const blocks = useMemo(() => lyricBlocks(doc), [doc])
+  const blocks = useMemo(
+    () => lyricBlocks(doc, 8, { orig: s.ui.lyricOrig, trans: s.ui.lyricTrans }),
+    [doc, s.ui.lyricOrig, s.ui.lyricTrans],
+  )
   const ref = useCanvas(
     (g, w, h) => {
       const c = cv()

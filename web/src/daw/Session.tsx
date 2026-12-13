@@ -28,6 +28,8 @@ const initialUi: UiState = {
   flexView: false,
   mascots: loadMascots(),
   furigana: loadFurigana(),
+  lyricOrig: true,
+  lyricTrans: true,
   inspector: false,
   globalTracks: true,
 }

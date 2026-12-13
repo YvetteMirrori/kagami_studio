@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { engine, usePlayhead } from '../../audio/engine'
-import { deleteLyrics, hasRuby, insertLyric, langOf, lrcTime, lyricBlocks, parseRuby, setLyric, shiftLyrics } from '../../daw/lyrics'
+import { classifyLyrics, deleteLyrics, hasRuby, insertLyric, langOf, lrcTime, lyricBlocks, parseRuby, setLyric, shiftLyrics } from '../../daw/lyrics'
+import type { LyricLine } from '../../daw/types'
 import { useSession, type Session } from '../../daw/sessionContext'
 import { importLyricsText } from '../lyricsImport'
 import { closestFrom, isTypingTarget } from '../dom'
@@ -22,8 +23,18 @@ export default function LyricsEditor() {
   const [anchor, setAnchor] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const lines = doc.lyrics
-  const blocks = useMemo(() => lyricBlocks(doc, Infinity), [doc])
+  // 双语 LRC 里原文和译文共用时间戳，时间轴同一时刻只能放一行 —— 由 show 决定给哪行
+  const show = { orig: s.ui.lyricOrig, trans: s.ui.lyricTrans }
+  const blocks = useMemo(() => lyricBlocks(doc, Infinity, show), [doc, show.orig, show.trans])
   const currentId = blocks.find((b) => t >= b.start && t < b.end)?.line.id ?? null
+
+  // 同一时间戳连续两行：第一行原文，后面的是译文
+  const kinds = useMemo(() => classifyLyrics(lines), [lines])
+  const visible = (l: LyricLine) => {
+    const k = kinds.get(l.id) ?? 'orig'
+    return k === 'orig' ? show.orig : show.trans
+  }
+  const hiddenCount = lines.filter((l) => !visible(l)).length
 
   // 删掉的句子不能还算选中
   const selected = useMemo(() => {
@@ -122,6 +133,29 @@ export default function LyricsEditor() {
           删除
         </button>
         <span className="sep" />
+        {/* 双语 LRC 里原文和译文共用时间戳。这里控制**显示哪些**（不影响数据）。 */}
+        <button
+          className={s.ui.lyricOrig ? 'on' : ''}
+          title="显示原文（双语 LRC 里每个时间戳的第一行）"
+          onClick={() => s.setUi((u) => ({ lyricOrig: !u.lyricOrig }))}
+        >
+          原文
+        </button>
+        <button
+          className={s.ui.lyricTrans ? 'on' : ''}
+          title="显示译文（双语 LRC 里同一时间戳后面的行）"
+          onClick={() => s.setUi((u) => ({ lyricTrans: !u.lyricTrans }))}
+        >
+          译文
+        </button>
+        <button
+          className={s.ui.furigana ? 'on' : ''}
+          title="显示注音（正文后面括号里写假名，会画到汉字上方）"
+          onClick={() => s.setUi((u) => ({ furigana: !u.furigana }))}
+        >
+          注音
+        </button>
+        <span className="sep" />
         <button
           disabled={!lines.length}
           onClick={() => confirm('清空所有歌词？（可以撤销）') && s.dispatch({ type: 'patch', patch: { lyrics: [] } })}
@@ -129,6 +163,7 @@ export default function LyricsEditor() {
           清空
         </button>
         <span className="lyrics-hint">
+          {hiddenCount > 0 && <span className="lyrics-hidden">已隐藏 {hiddenCount} 句 · </span>}
           <kbd>{TAP_KEY.toUpperCase()}</kbd> 打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选
         </span>
       </div>
@@ -167,18 +202,22 @@ export default function LyricsEditor() {
         )
       ) : (
         <div className="lyrics-list" ref={listRef} tabIndex={-1} onKeyDown={onListKey}>
-          {lines.map((l, i) => (
-            <LyricRow
-              key={l.id}
-              s={s}
-              index={i}
-              line={l}
-              playing={l.id === currentId}
-              selected={selected.has(l.id)}
-              onPick={(e) => !closestFrom(e.target, 'button') && clickRow(e, i)}
-              onStamp={() => select([l.id], l.id)}
-            />
-          ))}
+          {/* 保留原始下标 i：clickRow 用 lines[i] 定位，不能用过滤后的下标 */}
+          {lines.map((l, i) =>
+            visible(l) ? (
+              <LyricRow
+                key={l.id}
+                s={s}
+                index={i}
+                line={l}
+                kind={kinds.get(l.id) ?? 'orig'}
+                playing={l.id === currentId}
+                selected={selected.has(l.id)}
+                onPick={(e) => !closestFrom(e.target, 'button') && clickRow(e, i)}
+                onStamp={() => select([l.id], l.id)}
+              />
+            ) : null,
+          )}
         </div>
       )}
     </div>
@@ -189,6 +228,7 @@ function LyricRow({
   s,
   index,
   line: l,
+  kind,
   playing,
   selected,
   onPick,
@@ -197,6 +237,8 @@ function LyricRow({
   s: Session
   index: number
   line: Session['doc']['lyrics'][number]
+  /** 原文还是译文（译文行标个「译」） */
+  kind: 'orig' | 'trans'
   playing: boolean
   selected: boolean
   onPick: (e: React.MouseEvent) => void
@@ -206,11 +248,16 @@ function LyricRow({
   return (
     <div
       data-id={l.id}
-      className={`lyric-row ${playing ? 'playing' : ''} ${selected ? 'selected' : ''}`}
+      className={`lyric-row ${playing ? 'playing' : ''} ${selected ? 'selected' : ''} ${kind === 'trans' ? 'trans' : ''}`}
       onMouseDown={onPick}
       aria-selected={selected}
     >
       <span className="lyric-num">{index + 1}</span>
+      {kind === 'trans' && (
+        <span className="lyric-kind" title="译文：和上一句共用同一个时间戳">
+          译
+        </span>
+      )}
       <button
         className="lyric-time mono"
         disabled={l.start === null}

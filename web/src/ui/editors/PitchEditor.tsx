@@ -133,7 +133,10 @@ export default function PitchEditor() {
   const rowPx = Math.max(1, (height - LYRICS_H) / (base.hi - base.lo + 1))
   const keyDrag = useRef<{ y: number; off: number } | null>(null)
   const [keyDragging, setKeyDragging] = useState(false)
-  const lyrics = useMemo(() => lyricBlocks(doc), [doc])
+  const lyrics = useMemo(
+    () => lyricBlocks(doc, 8, { orig: s.ui.lyricOrig, trans: s.ui.lyricTrans }),
+    [doc, s.ui.lyricOrig, s.ui.lyricTrans],
+  )
 
   const plotW = Math.max(1, width - KEYS_W)
   const span = plotW / pxPerSec
