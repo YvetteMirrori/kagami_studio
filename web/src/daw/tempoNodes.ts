@@ -11,6 +11,13 @@ export type TrackTempo = Extract<TempoModel, { kind: 'track' }>
 
 const toBpm = (gap: number, beatUnit: number) => (60 / gap) * (4 / beatUnit)
 const toGap = (bpm: number, beatUnit: number) => (60 / bpm) * (4 / beatUnit)
+/**
+ * 整段平均速度。单位是「每分钟多少拍」，**按当前 beatUnit 计**，不是四分音符 BPM。
+ *
+ * 展示成 BPM 要走 ops.averageBpm()（那里乘 4/beatUnit 折算成四分音符）；
+ * 而 TempoLane 算「每拍多少像素」时用的正是 60/average = 每拍秒数 —— 保持这个单位
+ * 才对得上。曾以为这里漏了折算，其实是调用方各取所需，不需要改。
+ */
 const averageOf = (beats: number[]) => (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0])
 export const MIN_BPM = 20
 export const MAX_BPM = 300

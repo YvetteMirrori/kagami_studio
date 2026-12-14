@@ -49,6 +49,11 @@ export function splitRegion(ctx: Ctx, r: Region, beat: number, newId: () => stri
 
 /** 只保留片段在 [a, b) 拍以内 / 以外的部分 */
 function cut(ctx: Ctx, r: Region, a: number, b: number, newId: () => string): { inside: Region | null; outside: Region[] } {
+  // 零长度（或反向）选区什么都没选。
+  // 少了这一句，下面两次 splitRegion 会在同一位置切两刀：第二刀的起点正好落在
+  // 切出来的后半段开头，splitRegion 判断「切在边界上」返回 null，于是 inside 被
+  // 当成整段后半部分，outside 里只剩前半段 —— 清除时后半段就被整段丢掉了。
+  if (b - a <= 1e-6) return { inside: null, outside: [r] }
   const { b0, b1 } = placement(ctx, r)
   if (b1 <= a + 1e-6 || b0 >= b - 1e-6) return { inside: null, outside: [r] }
   let rest: Region = r

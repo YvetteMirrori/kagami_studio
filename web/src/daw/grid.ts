@@ -55,7 +55,10 @@ export function barAtBeat(meters: MeterChange[], beat: number): { bar: number; i
     }
     start += span
   }
+  // meters 为空时（工程刚建、还没设过拍号）按 4/4 兜底，
+  // 和这个文件里 barStart / beatsPerBarAt 的处理保持一致
   const last = meters[meters.length - 1]
+  if (!last) return { bar: 0, inBar: beat, beatsPerBar: 4 }
   return { bar: last.bar, inBar: beat - start, beatsPerBar: last.beatsPerBar }
 }
 
@@ -136,9 +139,15 @@ export function formatBarBeat(meters: MeterChange[], beat: number): string {
 /** 秒 → "分:秒.毫秒" */
 export function formatTime(seconds: number): string {
   const sign = seconds < 0 ? '-' : ''
-  const s = Math.abs(seconds)
-  const m = Math.floor(s / 60)
-  return `${sign}${m}:${(s - m * 60).toFixed(3).padStart(6, '0')}`
+  // 先取整到毫秒再拆分钟和秒。
+  // 原来的写法是「先算分钟，再把余下的秒 toFixed(3)」，59.9996 会先落在 59 秒上、
+  // 再被四舍五入成 "60.000"，显示成 "0:60.000" 而不是 "1:00.000"。
+  const totalMs = Math.round(Math.abs(seconds) * 1000)
+  const m = Math.floor(totalMs / 60000)
+  const restMs = totalMs - m * 60000
+  const sec = Math.floor(restMs / 1000)
+  const ms = restMs - sec * 1000
+  return `${sign}${m}:${String(sec).padStart(2, '0')}.${String(ms).padStart(3, '0')}`
 }
 
 /** 某一刻的瞬时速度（BPM，四分音符计） */

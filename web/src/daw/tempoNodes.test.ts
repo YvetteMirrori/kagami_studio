@@ -126,9 +126,12 @@ describe('applyNodes', () => {
     expect([0, 1, 2, 3, 4].map((k) => intervalBpm(out, k, 4))).toEqual([60, 60, 120, 120, 120])
   })
 
-  it('以八分音符为一拍时 average 是节点 BPM 的两倍（当前实现忽略 beatUnit，疑似 bug）', () => {
-    // intervalBpm 会把 0.25 秒的拍间隔换算成 120 BPM，但 average 直接用 60/平均间隔，
-    // 没有乘 4/beatUnit，所以显示用的平均速度和实际速度差一倍。
+  it('以八分音符为一拍时 average 按「拍的个数」计，折算成 BPM 交给 averageBpm', () => {
+    // average 的单位是「每分钟多少拍（按当前 beatUnit）」，不是四分音符 BPM：
+    //   0.25 秒一拍 → 每分钟 240 拍 → average = 240
+    //   展示成 BPM 时走 ops.averageBpm()（× 4/beatUnit）→ 120
+    //   TempoLane 算「每拍多少像素」用的 60/average = 0.25 秒/拍，也正好对。
+    // 所以这里不是 bug：同一个字段被两类调用方按不同单位取用。
     const out = applyNodes(
       track(),
       [
@@ -139,6 +142,7 @@ describe('applyNodes', () => {
     )
     expect(intervalBpm(out, 0, 8)).toBeCloseTo(120, 9)
     expect(out.average).toBeCloseTo(240, 9)
+    expect(60 / out.average).toBeCloseTo(0.25, 9)
   })
 })
 

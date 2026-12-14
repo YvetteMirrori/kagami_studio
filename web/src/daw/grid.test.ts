@@ -134,11 +134,11 @@ describe('barStart / barAtBeat / beatsPerBarAt', () => {
     expect(beatsPerBarAt([], 3)).toBe(4)
   })
 
-  it('meters 为空时 barStart / beatsPerBarAt 按 4/4 兜底，但 barAtBeat 会抛错（当前实现，疑似 bug）', () => {
+  it('meters 为空时三个函数都按 4/4 兜底（新建工程还没设过拍号时不能崩）', () => {
     expect(barStart([], 3)).toBe(0)
     expect(beatsPerBarAt([], 0)).toBe(4)
-    // 循环里的 span 是 Infinity，永远不会提前返回；最后 meters[-1] 是 undefined
-    expect(() => barAtBeat([], 2.5)).toThrow(TypeError)
+    expect(barAtBeat([], 2.5)).toEqual({ bar: 0, inBar: 2.5, beatsPerBar: 4 })
+    expect(barAtBeat([], 0)).toEqual({ bar: 0, inBar: 0, beatsPerBar: 4 })
   })
 })
 
@@ -265,9 +265,12 @@ describe('formatTime', () => {
     expect(formatTime(-61.5)).toBe('-1:01.500')
   })
 
-  it('毫秒进位到 60 秒时当前实现会显示 0:60.000（已知可疑，未改业务代码）', () => {
-    // 59.9996 秒四舍五入到毫秒是 60.000，但分钟数在取整前就算好了
-    expect(formatTime(59.9996)).toBe('0:60.000')
+  it('毫秒进位到 60 秒时要进位成整分钟，不能显示 0:60.000', () => {
+    // 先取整到毫秒再拆分钟/秒：59.9996 秒 = 60000 毫秒 = 1:00.000
+    expect(formatTime(59.9996)).toBe('1:00.000')
+    expect(formatTime(59.9994)).toBe('0:59.999')
+    expect(formatTime(60)).toBe('1:00.000')
+    expect(formatTime(-59.9996)).toBe('-1:00.000')
   })
 })
 

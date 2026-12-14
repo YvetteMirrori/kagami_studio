@@ -218,13 +218,12 @@ describe('clearRange', () => {
     expect(tracks[0].regions).toEqual([])
   })
 
-  it('零长度选区会把片段从该点起整段清掉（当前实现，疑似 bug）', () => {
-    // cut() 先用选区起点切开，再在终点处 splitRegion(rest, 同一点) —— 返回 null，
-    // 于是 inside 保留了后半段，而 clearRange 只取 outside，后半段被丢掉。
+  it('零长度选区不删任何内容（拖一下没选中任何东西时不能误删）', () => {
     const r = makeRegion({ id: 'r1', start: 0, srcStart: 0, srcEnd: 4 }) // 第 0~8 拍
     const doc = makeDoc({ tracks: [makeTrack('t1', [r])] })
     const tracks = clearRange(ctx(doc), sel(2, 2), ids())
-    expect(shape(tracks[0].regions)).toEqual([{ start: 0, srcStart: 0, srcEnd: 1 }])
+    // 片段原样保留
+    expect(shape(tracks[0].regions)).toEqual([{ start: 0, srcStart: 0, srcEnd: 4 }])
   })
 
   it('零长度片段在选区里被清掉、在选区外保留', () => {
@@ -270,13 +269,12 @@ describe('copyRange', () => {
     expect(clip.length).toBe(2)
   })
 
-  it('零长度选区会复制出 length=0 却带一段内容的片段（当前实现，疑似 bug）', () => {
+  it('零长度选区复制出空剪贴板，不带任何片段', () => {
     const r = makeRegion({ id: 'r1', start: 0, srcStart: 0, srcEnd: 4 })
     const doc = makeDoc({ tracks: [makeTrack('t1', [r])] })
     const clip = copyRange(ctx(doc), sel(2, 2), ids())
     expect(clip.length).toBe(0)
-    expect(clip.items).toHaveLength(1)
-    expect(clip.items[0].region).toMatchObject({ start: 0, srcStart: 1, srcEnd: 4 })
+    expect(clip.items).toHaveLength(0)
   })
 })
 
