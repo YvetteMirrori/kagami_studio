@@ -30,6 +30,14 @@ PAIR = re.compile(r"'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'", re.S)
 # 源码里扫描时产生的 JSX 片段，不是运行时会出现的文本
 JUNK_PREFIX = (" : ", "}")
 
+# 已翻译但源码里还不存在的文案：feature/ncm-import 合并后才会出现。
+# 不计入「键与源码不一致」，否则合并前每次校验都会红。
+RESERVED = {
+    "正在将「{0}」转换为 MP3…",
+    "无法将「{0}」转换为 MP3，请检查 NCM 文件是否完整或换用其他音频格式。",
+    "仅支持单声道和立体声",
+}
+
 
 PH = re.compile(r"\$\{[^}]*\}")
 
@@ -104,7 +112,7 @@ def check(code: str, src: set[str], list_missing: bool) -> int:
     table = load_table(path)
     keys = set(table)
 
-    extra = sorted(k for k in keys if k not in src and "${" not in k)
+    extra = sorted(k for k in keys if k not in src and "${" not in k and k not in RESERVED)
     missing = sorted(k for k in src if k not in keys)
     bad_ph = []
     for k, v in table.items():

@@ -444,6 +444,11 @@ const en: Record<string, string> = {
   '（未标记）': '(unmarked)',
   '（没有记录）': '(no recordings)',
   '（空行：上一句到这里结束）': '(blank line: the previous line ends here)',
+  // —— 预留：feature/ncm-import 合并后启用（见 docs/MERGE-ncm-import.md）
+  '正在将「{0}」转换为 MP3…': 'Converting “{0}” to MP3…',
+  '无法将「{0}」转换为 MP3，请检查 NCM 文件是否完整或换用其他音频格式。': 'Cannot convert “{0}” to MP3. Check that the NCM file is intact, or use another audio format.',
+  '仅支持单声道和立体声': 'Only mono and stereo are supported',
 }
+
 
 export default en
