@@ -25,6 +25,12 @@ const pack: LangPack = {
 
     'lang.title': 'Interface language',
     'lang.hint': 'Applies immediately. Translation covers menus, settings and common buttons; untranslated text falls back to Chinese.',
+    'lang.import': 'Import language pack…',
+    'lang.importHint': 'Pick a JSON file. It takes effect immediately, no restart.',
+    'lang.importOk': 'Imported “{name}”',
+    'lang.importFail': 'Import failed: {reason}',
+    'lang.remove': 'Remove',
+    'lang.customTag': 'Custom',
     'lang.packHint': 'Language packs are pluggable: drop a new pack file into src/i18n/packs/ and it shows up in this list.',
     'lang.current': 'Current language',
 

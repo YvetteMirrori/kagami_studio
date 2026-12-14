@@ -31,7 +31,13 @@ const pack: LangPack = {
     // ---- 语言 ----
     'lang.title': '界面语言',
     'lang.hint': '切换后立即生效。翻译覆盖菜单、设置和通用按钮；正文与提示缺失时显示中文原文。',
-    'lang.packHint': '语言包是可插拔的：把一个新的语言包文件放进 src/i18n/packs/ 就会出现在上面这份列表里。',
+    'lang.import': '导入语言包…',
+  'lang.importHint': '选一个 JSON 文件，导入后立刻可用，不用重启。',
+  'lang.importOk': '已导入「{name}」',
+  'lang.importFail': '导入失败：{reason}',
+  'lang.remove': '删除',
+  'lang.customTag': '自定义',
+  'lang.packHint': '语言包是可插拔的：把一个新的语言包文件放进 src/i18n/packs/ 就会出现在上面这份列表里。',
     'lang.current': '当前语言',
 
     // ---- 快捷键 ----

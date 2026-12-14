@@ -102,28 +102,77 @@ export default function Settings({
 
 function LanguagePanel() {
   const t = useT()
-  // 语言包列表由 i18n 的 glob 收集，这里只负责显示 —— 加语言不用改这个组件
-  // eslint-disable-next-line react-hooks/rules-of-hooks
-  const { lang, packs, setLang } = useLang()
+  const { lang, packs, customCodes, setLang, importPack, removePack } = useLang()
+  // 只存「结果 + 细节」，文案在渲染时再查表 —— 存已经翻译好的字符串的话，
+  // 切换语言后这条提示不会跟着变（实测：切到日文后提示还是中文）。
+  const [msg, setMsg] = useState<{ ok: boolean; detail: string } | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const onPick = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const r = importPack(text)
+      setMsg({ ok: r.ok, detail: r.message })
+    } catch (e) {
+      setMsg({ ok: false, detail: (e as Error).message })
+    } finally {
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
   return (
     <>
       <div className="mem-sec">
         <div className="mem-sec-title">{t('lang.title')}</div>
         <p className="mem-sec-hint">{t('lang.hint')}</p>
         <div className="lang-list">
-          {packs.map((p) => (
-            <button
-              key={p.code}
-              className={`lang-item ${lang === p.code ? 'on' : ''}`}
-              onClick={() => setLang(p.code)}
-            >
-              <span className="lang-check">{lang === p.code ? '✓' : ''}</span>
-              <span className="lang-native">{p.nativeName}</span>
-              <span className="lang-english">{p.englishName}</span>
-              <span className="lang-code">{p.code}</span>
-            </button>
-          ))}
+          {packs.map((p) => {
+            const custom = customCodes.includes(p.code)
+            return (
+              <div key={p.code} className={`lang-row ${lang === p.code ? 'on' : ''}`}>
+                <button className="lang-item" onClick={() => setLang(p.code)}>
+                  <span className="lang-check">{lang === p.code ? '✓' : ''}</span>
+                  <span className="lang-native">{p.nativeName}</span>
+                  <span className="lang-english">{p.englishName}</span>
+                  {custom && <span className="lang-tag">{t('lang.customTag')}</span>}
+                  <span className="lang-code">{p.code}</span>
+                </button>
+                {custom && (
+                  <button
+                    className="lang-del"
+                    title={t('lang.remove')}
+                    aria-label={t('lang.remove')}
+                    onClick={() => removePack(p.code)}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+            )
+          })}
         </div>
+
+        <div className="lang-actions">
+          <button className="quick-cfg-btn" onClick={() => inputRef.current?.click()}>
+            {t('lang.import')}
+          </button>
+          <span className="lang-actions-hint">{t('lang.importHint')}</span>
+        </div>
+        {msg && (
+          <p className={`lang-msg ${msg.ok ? 'ok' : 'err'}`}>
+            {msg.ok ? t('lang.importOk', { name: msg.detail }) : t('lang.importFail', { reason: msg.detail })}
+          </p>
+        )}
+
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => void onPick(e.target.files?.[0])}
+        />
+
         <p className="mem-sec-hint lang-pack-hint">{t('lang.packHint')}</p>
       </div>
     </>

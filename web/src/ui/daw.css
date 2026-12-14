@@ -4308,3 +4308,79 @@ html[dir='rtl'] .arrange,
 html[dir='rtl'] .statusbar {
   direction: ltr;
 }
+/* ---- 语言：导入语言包 / 自定义标记 ---- */
+/* 每行 = 语言项 + 可选的删除按钮。行本身负责高亮背景，里面的 button 透明，
+   这样「删除」不会跟着整行点击一起触发。 */
+.lang-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 8px;
+}
+
+.lang-row.on {
+  background: var(--accent-dim, rgba(120, 130, 255, 0.16));
+}
+
+.lang-row .lang-item {
+  flex: 1;
+  background: transparent;
+}
+
+.lang-row.on .lang-item {
+  background: transparent;
+}
+
+.lang-tag {
+  font-size: 10px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  color: var(--text-dim, rgba(255, 255, 255, 0.55));
+  margin-left: 6px;
+}
+
+.lang-del {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: 6px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim, rgba(255, 255, 255, 0.55));
+  cursor: pointer;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.lang-del:hover {
+  color: #ff6b6b;
+  border-color: rgba(255, 107, 107, 0.4);
+}
+
+.lang-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.lang-actions-hint {
+  font-size: 11.5px;
+  color: var(--text-dim, rgba(255, 255, 255, 0.5));
+}
+
+.lang-msg {
+  margin: 8px 0 0;
+  font-size: 12px;
+}
+
+.lang-msg.ok {
+  color: #4ade80;
+}
+
+.lang-msg.err {
+  color: #ff6b6b;
+}
