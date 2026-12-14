@@ -22,6 +22,8 @@ export interface LangPack {
   messages: Record<string, string>
   /** 中文原文 → 译文。DOM 层按页面上的原文查表替换，见 i18n/dom.tsx */
   ui?: Record<string, string>
+  /** 书写方向。阿拉伯语等从右往左的语言填 rtl，省略即 ltr */
+  dir?: 'ltr' | 'rtl'
 }
 
 const modules = import.meta.glob<{ default: LangPack }>('./packs/*.ts', { eager: true })
@@ -75,9 +77,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // 让浏览器/读屏知道当前语言，也方便调试时一眼看出生效了没有
+  // 让浏览器/读屏知道当前语言，也方便调试时一眼看出生效了没有；
+  // 顺带把书写方向同步到 <html> —— 阿拉伯语这类 RTL 语言靠它整体翻转布局。
   useEffect(() => {
     document.documentElement.lang = lang
+    document.documentElement.dir = byCode.get(lang)?.dir ?? 'ltr'
   }, [lang])
 
   const t = useCallback(

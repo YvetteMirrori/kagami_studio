@@ -96,7 +96,9 @@ def write_ts(code: str, ui: dict[str, str], dry: bool) -> Path | None:
     return path
 
 
-def write_pack(code: str, native: str, english: str, chrome: dict[str, str], dry: bool) -> Path | None:
+def write_pack(
+    code: str, native: str, english: str, chrome: dict[str, str], dry: bool, direction: str = ""
+) -> Path | None:
     """把 C 段（骨架文案）写成语言包，ui 从生成好的 ui/<code>.ts 里引。"""
     path = ROOT / "web" / "src" / "i18n" / "packs" / f"{code}.ts"
     lines = [
@@ -108,8 +110,10 @@ def write_pack(code: str, native: str, english: str, chrome: dict[str, str], dry
         f"  code: '{code}',",
         f"  nativeName: '{esc(native)}',",
         f"  englishName: '{esc(english)}',",
-        "  messages: {",
     ]
+    if direction:
+        lines.append(f"  dir: '{direction}',")
+    lines.append("  messages: {")
     for k in sorted(chrome):
         lines.append(f"    '{esc(k)}': '{esc(chrome[k])}',")
     lines += ["  },", "  ui,", "}", "", "export default pack"]
@@ -127,6 +131,7 @@ def main() -> int:
     ap.add_argument("--write-pack", action="store_true", help="把 C 段写成 packs/<code>.ts")
     ap.add_argument("--native", default="", help="语言自称，如 日本語")
     ap.add_argument("--english", default="", help="英文名，如 Japanese")
+    ap.add_argument("--dir", dest="direction", default="", help="书写方向：rtl（阿拉伯语等）")
     args = ap.parse_args()
 
     ids = load_ids()
@@ -162,7 +167,9 @@ def main() -> int:
         print(("  将写出: " if args.dry_run else "  已写出: ") + str(path.relative_to(ROOT)) + f"（{len(ui)} 条）")
 
     if chrome and args.write_pack:
-        pack = write_pack(args.code, args.native or args.code, args.english or args.code, chrome, args.dry_run)
+        pack = write_pack(
+            args.code, args.native or args.code, args.english or args.code, chrome, args.dry_run, args.direction
+        )
         if pack:
             print(
                 ("  将写出: " if args.dry_run else "  已写出: ")
