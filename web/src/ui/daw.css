@@ -4291,3 +4291,20 @@ button.primary {
 .mem-title-2 {
   margin-top: 16px;
 }
+/* ---- RTL：时间与音频相关的区域固定左→右 ---- */
+/*
+ * 阿拉伯语 / 希伯来语这类 RTL 语言，浏览器会把整页镜像（文本右对齐、flex 主轴反向、
+ * grid 列序反向）。这对菜单、设置、对话框是对的，但对 DAW 不合适：
+ * 时间轴在哪个语言下都是左→右推进的，Logic / Ableton 在 RTL 语言下也不镜像时间轴。
+ *
+ * 所以这里只把「时间与音频」相关的几块拉回 LTR，纯文字区域继续跟随 rtl：
+ *   · .control-bar —— 走带按钮组、显示屏（物理顺序 = 时间顺序，不能反）
+ *   · .arrange     —— 标尺 + 轨道头 + 画布（画布内容本来就是左→右画的）
+ *   · .statusbar   —— 小节 / 拍 的位置读数
+ * direction 会继承，所以里面的子元素跟着一起回到 LTR。
+ */
+html[dir='rtl'] .control-bar,
+html[dir='rtl'] .arrange,
+html[dir='rtl'] .statusbar {
+  direction: ltr;
+}

@@ -35,7 +35,7 @@ LIST = ROOT / "docs" / "i18n" / "to-translate.txt"
 OUT_DIR = ROOT / "web" / "src" / "i18n" / "ui"
 
 # 一行：编号 + 分隔符 + 译文
-LINE = re.compile(r"^\s*([ABC]\d+)\s*(?:\|\||\||\t|、|:|\s)\s*(.*?)\s*$")
+LINE = re.compile(r"^\s*([ABCD]\d+)\s*(?:\|\||\||\t|、|:|\s)\s*(.*?)\s*$")
 
 
 def load_ids() -> dict[str, str]:
@@ -49,7 +49,7 @@ def load_ids() -> dict[str, str]:
         if not parts[0] or parts[0].startswith("##"):
             continue
         ident = parts[0].strip()
-        if not re.fullmatch(r"[ABC]\d+", ident):
+        if not re.fullmatch(r"[ABCD]\d+", ident):
             continue
         mapping[ident] = parts[1] if len(parts) > 1 else ""
     return mapping

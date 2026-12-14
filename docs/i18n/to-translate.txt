@@ -604,3 +604,176 @@ C56	common.close	关闭
 C57	common.done	完成	
 C58	common.reset	恢复默认	
 
+
+## D 段追加：新增文案（D1 起）
+
+D1	检查器一栏：竖页签 + 下面的拖动手柄。	App.tsx:244	
+D2	页签点一下开关面板，手柄按住左右拖动改宽度（面板挤占编排区，不浮在上面）。	App.tsx:245	
+D3	下方区域的页签：所有下方面板都在这一排切换，外观和原来的「调音台」页签一致。	App.tsx:266	
+D4	实时变速出错	audio/engine.ts:375	
+D5	找不到通道的原生输入	audio/engine.ts:684	
+D6	分轨失败	audio/stems.ts:114	
+D7	下载「{0}」失败（HTTP {1}）	audio/stems.ts:125	
+D8	页面出错	components/ErrorBoundary.tsx:19	
+D9	页面出错了	components/ErrorBoundary.tsx:34	
+D10	播放已经停止。把下面的出错信息复制给开发者，可以帮忙找到原因；点「重新加载」回到页面（载入的音频需要重新拖进来）。	components/ErrorBoundary.tsx:36	
+D11	重新加载	components/ErrorBoundary.tsx:40	
+D12	复制出错信息	components/ErrorBoundary.tsx:42	
+D13	找不到这一组的原始音频	daw/ops.ts:91	
+D14	找不到这一组的音频	daw/ops.ts:517	
+D15	会话还没准备好	daw/Session.tsx:136	
+D16	useSession 必须在 SessionProvider 里用	daw/sessionContext.ts:85	
+D17	小角色加载失败	mascots/MascotStage.tsx:24	
+D18	读取分轨失败（HTTP {0}）	platform/nativeStems.ts:91	
+D19	已取消	platform/nativeStems.ts:172	
+D20	本机分轨没有产出任何轨道	platform/nativeStems.ts:182	
+D21	读取自动保存失败	project/autosave.ts:80	
+D22	自动保存失败	project/autosave.ts:154	
+D23	打不开这个文件：它不是有效的 Kagami 工程文件（.kagami）	project/projectFile.ts:136	
+D24	这不是 Kagami 工程文件：里面没有 project.json	project/projectFile.ts:139	
+D25	工程文件损坏：project.json 不是有效的 JSON	project/projectFile.ts:151	
+D26	这不是 Kagami 工程文件	project/projectFile.ts:153	
+D27	这个工程文件是更新版本的 Kagami Studio 保存的（格式版本 {0}），请先更新	project/projectFile.ts:155	
+D28	工程文件不完整：缺少 {0}	project/projectFile.ts:174	
+D29	工程文件损坏：工程描述不完整	project/projectFile.ts:184	
+D30	工程里的音频「{0}」解码失败	project/projectFile.ts:198	
+D31	工程文件损坏：缺少速度或拍号	project/projectFile.ts:215	
+D32	关于	ui/About.tsx:45	
+D33	版本	ui/About.tsx:56	
+D34	这是内部测试版本，功能和数据格式仍可能变动。请勿用于正式交付。	ui/About.tsx:63	
+D35	给主唱 / 唱见的扒歌工作台。分轨、变速、变调、和弦、人声音高线都在本机完成。	ui/About.tsx:67	
+D36	同时提供 Windows 桌面版和安卓平板版，两边共用同一份界面。	ui/About.tsx:69	
+D37	源码（GitHub）	ui/About.tsx:74	
+D38	AGPL-3.0 / 商业许可	ui/About.tsx:78	
+D39	更新日志	ui/About.tsx:82	
+D40	条轨	ui/Arrange.tsx:291	
+D41	速度	ui/Arrange.tsx:307	
+D42	把音频拖进窗口，或用「文件 → 导入音频」	ui/Arrange.tsx:327	
+D43	取平均	ui/Arrange.tsx:1016	
+D44	渐变	ui/Arrange.tsx:1019	
+D45	/ 起于第  小节	ui/Arrange.tsx:1087	
+D46	{/* 图标用内联 SVG 而不是 ⏮ ■ ▶ ⟲ ♩：那几个 Unicode 字符在 Ubuntu 上	ui/ControlBar.tsx:117	
+D47	要么没有字体覆盖（⏮ 直接变缺字方块），要么落到 DejaVu 等宽字体，	ui/ControlBar.tsx:118	
+D48	和 Windows 的 Segoe UI Symbol 完全不是一回事。见 ui/icons.tsx。 */}	ui/ControlBar.tsx:119	
+D49	· 还原	ui/ControlBar.tsx:209	
+D50	中间这一段是可横向滑动的「次要功能区」。	ui/ControlBar.tsx:218	
+D51	走带、位置显示、吸附固定在两边常驻；其余（扒歌、缩放、检查器…）滑一下就能找到。	ui/ControlBar.tsx:219	
+D52	敲击测速	ui/ControlBar.tsx:233	
+D53	底边拖动条：字体放大后中间这段放不下时出现，按住可以横向拖。	ui/ControlBar.tsx:269	
+D54	不溢出时整条不显示，也不吃点击。	ui/ControlBar.tsx:270	
+D55	和弦名	ui/editors/ChordEditor.tsx:65	
+D56	级数	ui/editors/ChordEditor.tsx:68	
+D57	移调	ui/editors/ChordEditor.tsx:72	
+D58	现在是 （）	ui/editors/ChordEditor.tsx:77	
+D59	对齐到拍	ui/editors/ChordEditor.tsx:79	
+D60	还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。	ui/editors/ChordEditor.tsx:84	
+D61	未知	ui/editors/ChordEditor.tsx:136	
+D62	先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。	ui/editors/FlexEditor.tsx:31	
+D63	在片段上显示标记	ui/editors/FlexEditor.tsx:48	
+D64	个标记 ·  个已移动	ui/editors/FlexEditor.tsx:52	
+D65	灵敏度与量化	ui/editors/FlexEditor.tsx:60	
+D66	强度 %	ui/editors/FlexEditor.tsx:83	
+D67	量化到网格	ui/editors/FlexEditor.tsx:87	
+D68	复原	ui/editors/FlexEditor.tsx:89	
+D69	跟随项目速度（变速）	ui/editors/FlexEditor.tsx:97	
+D70	选中  句	ui/editors/LyricsEditor.tsx:125	
+D71	提前 0.1 秒	ui/editors/LyricsEditor.tsx:127	
+D72	推后 0.1 秒	ui/editors/LyricsEditor.tsx:130	
+D73	原文	ui/editors/LyricsEditor.tsx:142	
+D74	译文	ui/editors/LyricsEditor.tsx:149	
+D75	注音	ui/editors/LyricsEditor.tsx:156	
+D76	清空	ui/editors/LyricsEditor.tsx:163	
+D77	已隐藏  句 ·	ui/editors/LyricsEditor.tsx:166	
+D78	打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选	ui/editors/LyricsEditor.tsx:167	
+D79	接在后面	ui/editors/LyricsEditor.tsx:188	
+D80	还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下	ui/editors/LyricsEditor.tsx:199	
+D81	，就对好时间了。	ui/editors/LyricsEditor.tsx:200	
+D82	译	ui/editors/LyricsEditor.tsx:258	
+D83	设到播放头	ui/editors/LyricsEditor.tsx:306	
+D84	步进图案（/）	ui/editors/MetronomeEditor.tsx:74	
+D85	踩在拍上	ui/editors/MetronomeEditor.tsx:89	
+D86	提前一拍	ui/editors/MetronomeEditor.tsx:90	
+D87	恢复默认	ui/editors/MetronomeEditor.tsx:94	
+D88	跟着节拍器敲这里（/）	ui/editors/MetronomeEditor.tsx:136	
+D89	导出	ui/editors/Mixer.tsx:164	
+D90	用	ui/editors/PitchEditor.tsx:436	
+D91	音符块	ui/editors/PitchEditor.tsx:440	
+D92	跟随播放	ui/editors/PitchEditor.tsx:444	
+D93	人声按移调  显示	ui/editors/PitchEditor.tsx:465	
+D94	还没有音高线。点「识别人声音高线」：先分轨（或者一键扒歌）再识别会准很多。橙色的线是歌里人声的音高，方块是按半音归好的音。	ui/editors/PitchEditor.tsx:501	
+D95	也可以按左下角的 ● 跟着伴奏唱一段，青色的线是你自己唱的音高，和原唱对比着练。	ui/editors/PitchEditor.tsx:503	
+D96	预备录音  秒	ui/editors/PitchEditor.tsx:541	
+D97	并入「」轨	ui/editors/PitchEditor.tsx:550	
+D98	● 从播放头开始跟着伴奏录，再按一下停	ui/editors/PitchEditor.tsx:555	
+D99	段落标记	ui/editors/SectionsEditor.tsx:39	
+D100	+ 在播放头加	ui/editors/SectionsEditor.tsx:43	
+D101	把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。	ui/editors/SectionsEditor.tsx:47	
+D102	+ 存选区	ui/editors/SectionsEditor.tsx:95	
+D103	在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。	ui/editors/SectionsEditor.tsx:99	
+D104	现在	ui/editors/SectionsEditor.tsx:141	
+D105	当前段落：	ui/editors/SectionsEditor.tsx:145	
+D106	循环：	ui/editors/SectionsEditor.tsx:148	
+D107	速度识别{g &&	ui/editors/TempoEditor.tsx:64	
+D108	拍 ·   秒	ui/editors/TempoEditor.tsx:71	
+D109	平均速度	ui/editors/TempoEditor.tsx:79	
+D110	估计拍号	ui/editors/TempoEditor.tsx:83	
+D111	速度倍数	ui/editors/TempoEditor.tsx:88	
+D112	应用为速度轨道（跟随这首歌）	ui/editors/TempoEditor.tsx:99	
+D113	用平均速度对齐（ BPM）	ui/editors/TempoEditor.tsx:104	
+D114	取整	ui/editors/TempoEditor.tsx:108	
+D115	项目速度（手动）	ui/editors/TempoEditor.tsx:116	
+D116	← 网格挪 1 拍	ui/editors/TempoEditor.tsx:147	
+D117	网格挪 1 拍 →	ui/editors/TempoEditor.tsx:150	
+D118	把播放头处设为小节首拍	ui/editors/TempoEditor.tsx:155	
+D119	转为固定速度（平均，取整）	ui/editors/TempoEditor.tsx:158	
+D120	转为速度轨道（逐拍调整）	ui/editors/TempoEditor.tsx:161	
+D121	基本拍号	ui/editors/TempoEditor.tsx:170	
+D122	第  小节起	ui/editors/TempoEditor.tsx:198	
+D123	从第	ui/editors/TempoEditor.tsx:220	
+D124	小节起换成	ui/editors/TempoEditor.tsx:229	
+D125	添加拍号变化	ui/editors/TempoEditor.tsx:232	
+D126	片段	ui/Inspector.tsx:66	
+D127	源内起点	ui/Inspector.tsx:69	
+D128	秒	ui/Inspector.tsx:82	
+D129	源内终点	ui/Inspector.tsx:85	
+D130	时长	ui/Inspector.tsx:101	
+D131	时间线	ui/Inspector.tsx:109	
+D132	轨道：	ui/Inspector.tsx:121	
+D133	声像	ui/Inspector.tsx:131	
+D134	点一条轨	ui/Inspector.tsx:146	
+D135	许可证	ui/LicenseView.tsx:20	
+D136	本项目的许可证	ui/LicenseView.tsx:28	
+D137	第三方组件声明	ui/LicenseView.tsx:35	
+D138	模型 / 依赖	ui/LicenseView.tsx:36	
+D139	许可证文本没有随构建一起打包。完整内容见安装目录下的	ui/LicenseView.tsx:45	
+D140	文件，或	ui/LicenseView.tsx:47	
+D141	项目仓库	ui/LicenseView.tsx:49	
+D142	日志	ui/LogViewer.tsx:74	
+D143	条	ui/LogViewer.tsx:74	
+D144	·  个错误	ui/LogViewer.tsx:75	
+D145	全部	ui/LogViewer.tsx:87	
+D146	只看错误	ui/LogViewer.tsx:93	
+D147	导出文件	ui/LogViewer.tsx:100	
+D148	文件: ,	ui/MenuBar.tsx:75	
+D149	编辑: ,	ui/MenuBar.tsx:76	
+D150	轨道: ,	ui/MenuBar.tsx:77	
+D151	分析: ,	ui/MenuBar.tsx:78	
+D152	视图: ,	ui/MenuBar.tsx:79	
+D153	{/* 原来是竖排两行「Kagami / Studio」，换成 App 图标，省宽度也更像桌面软件。	ui/MenuBar.tsx:197	
+D154	图标有深浅两套：黑底白形 / 白底黑形，跟着主题走。 */}	ui/MenuBar.tsx:198	
+D155	放大到能看清时又显得单薄，SVG 可以自己定粗细和比例。 */	ui/quickActions.tsx:35	
+D156	写成字符串的话切换平台设置后文案不会更新 */	ui/quickActions.tsx:38	
+D157	个性化	ui/quickActions.tsx:360	
+D158	勾选的按钮会出现在菜单栏右侧，竖线	ui/quickActions.tsx:369	
+D159	之后。	ui/quickActions.tsx:369	
+D160	小节 1.1.1	ui/quickActions.tsx:395	
+D161	菜单栏左上角、「文件」菜单顶部和「关于」里都用这个图标；在平板上还会同步成桌面图标。	ui/quickActions.tsx:437	
+D162	小螃蟹在浅色主题下会换成蓝紫色版本。切换桌面图标时系统会短暂回到桌面，	ui/quickActions.tsx:438	
+D163	点一下图标重新打开即可。	ui/quickActions.tsx:439	
+D164	完成	ui/quickActions.tsx:451	
+D165	状态文字放在「小节」控件**左边**。	ui/StatusBar.tsx:98	
+D166	它的字数会变（未选择 / 选中 N 个片段 / 选区 2.1 – 8.1 …），	ui/StatusBar.tsx:99	
+D167	放右边会把那组高频点击的按钮推来推去；放左边以后按钮组的右边缘固定。	ui/StatusBar.tsx:100	
+D168	滚轮：贴在外框正上方、和外框同宽，向上长。	ui/StatusBar.tsx:144	
+D169	两个滚轮各管一个数字，中间那一格是当前值（强调色），其余变淡。	ui/StatusBar.tsx:145	
+D170	找不到这首歌	ui/tasks.ts:162	
