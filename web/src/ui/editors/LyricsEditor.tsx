@@ -4,6 +4,7 @@ import { classifyLyrics, deleteLyrics, hasRuby, insertLyric, langOf, lrcTime, ly
 import type { LyricLine } from '../../daw/types'
 import { useSession, type Session } from '../../daw/sessionContext'
 import { importLyricsText } from '../lyricsImport'
+import { EmptyState } from '../controls'
 import { closestFrom, isTypingTarget } from '../dom'
 
 /** 一路打点的快捷键：把播放头的时间给选中的那句，然后选到下一句 */
@@ -195,10 +196,10 @@ export default function LyricsEditor() {
 
       {lines.length === 0 ? (
         paste === null && (
-          <div className="editor-empty">
+          <EmptyState>
             还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下{' '}
             {TAP_KEY.toUpperCase()}，就对好时间了。
-          </div>
+          </EmptyState>
         )
       ) : (
         <div className="lyrics-list" ref={listRef} tabIndex={-1} onKeyDown={onListKey}>

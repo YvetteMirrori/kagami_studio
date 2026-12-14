@@ -1,50 +1,9 @@
-D150||Version
-D151||tracks
-D152||starting at bar
-D153||· Reset
-D154||Now
-D155||markers ·
-D156||moved
-D157||Strength
-D158||Selected
-D159||lines
-D160||Hidden
-D161||lines ·
-D162||No lyrics yet. Click “Paste lyrics”, or import LRC / TXT with “File → Import lyrics”. After importing plain text, select the first line, start the song and press
-D163|| as each line begins — the timing is set.
-D164||Step pattern (
-D165||Tap here with the metronome (
-D166||Using 
-D167||Count-in
-D168||Merge into 「
-D169||」track
-D170||beats ·
-D171||Align to average tempo (
-D172||Bar
-D173||onwards
-D174||Track: 
-D175||License texts were not bundled with this build. See the
-D176||file in the install folder, or
-D177||items
-D178||errors
-D179||New version {0} available{1}{2}
-D180||Project tempo now follows “{0}”{1}. Turn on Flex for this track and the audio follows tempo changes
-D181||unsaved
-D182||the last project
-D183||Restored the last project. There are {0} changes
-D184||project
-D185|| (older project, converted)
-D186||Opening {0}…
-D187||Opened {0}{1}
-D188|| (right-click to delete)
-D189||Key (from chord detection). ♭ / ♯ transpose: the whole song changes pitch, tempo and metronome stay the same, and exports are transposed too{0}
-D190||Timeline {0} s, about {1} bars{2}
-D191|| - Loop
-D192||major
-D193||minor
-D194||Up
-D195||Down
-D196||Open
-D197||{0}meter {1}/{2}
-D198||, follows tempo
-D199||Volume {0} (double-click to reset to 0)
+D200||Compact
+D201||Font size unchanged, tighter spacing, more on screen
+D202||Regular
+D203||Default spacing
+D204||Roomy
+D205||More spacing, easier to tap
+D206||Default palette, suited to dark rooms
+D207||Sakura
+D208||Sample theme: light pink-purple background, showing “one file, one theme”

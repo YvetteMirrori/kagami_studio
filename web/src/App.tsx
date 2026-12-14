@@ -39,7 +39,9 @@ import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
 import { run } from './ui/tasks'
 import { TOOLS } from './ui/tools'
+import './ui/tokens.css'
 import './ui/daw.css'
+import './ui/controls/controls.css'
 
 export default function App() {
   return (

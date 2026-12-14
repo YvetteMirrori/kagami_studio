@@ -2,17 +2,21 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { apiUrl } from '../apiBase'
 import { useLang, useT } from '../i18n'
+import { Button, Row, Section, Segmented, Slider, Toggle } from './controls'
 import { PITCH_MODELS, usePitchModel } from './analysisPrefs'
+import { DENSITIES, useDensity } from './density'
 import {
   IconChip,
   IconFlask,
   IconGlobe,
   IconKeyboard,
+  IconPalette,
   IconWave,
 } from './icons'
 import { SHORTCUT_OPTIONS, scAs, useShortcutPref, type KeyPlatform } from './keys'
 import LogViewer from './LogViewer'
 import { useLogs, useTestMode } from './testMode'
+import { APP_ICONS, FONT_SIZES, THEMES, appIconSrc, useAppIcon, useFontSize, useTheme } from './theme'
 
 /**
  * 「设置」：应用级行为设定，二级菜单。
@@ -25,9 +29,10 @@ import { useLogs, useTestMode } from './testMode'
  * 用 Unicode 符号会在不同系统上走形。
  */
 
-type CatId = 'language' | 'keys' | 'pitch' | 'memory' | 'test'
+type CatId = 'appearance' | 'language' | 'keys' | 'pitch' | 'memory' | 'test'
 
 const CATS: { id: CatId; labelKey: string; icon: ReactNode }[] = [
+  { id: 'appearance', labelKey: 'settings.cat.appearance', icon: <IconPalette /> },
   { id: 'language', labelKey: 'settings.cat.language', icon: <IconGlobe /> },
   { id: 'keys', labelKey: 'settings.cat.keys', icon: <IconKeyboard /> },
   { id: 'pitch', labelKey: 'settings.cat.pitch', icon: <IconWave /> },
@@ -80,6 +85,7 @@ export default function Settings({
           </nav>
 
           <div className="settings-panel" role="tabpanel">
+            {cat === 'appearance' && <AppearancePanel />}
             {cat === 'language' && <LanguagePanel />}
             {cat === 'keys' && <KeysPanel />}
             {cat === 'pitch' && <PitchPanel />}
@@ -97,6 +103,70 @@ export default function Settings({
     </div>
   )
 }
+
+// ─────────────────────────── 外观 ───────────────────────────
+
+/**
+ * 外观：主题 / 密度 / 字号 / 图标。
+ *
+ * 这四项以前散在「个性化」菜单里。搬进来是因为它们都是**全局一次性设定**，
+ * 而不是编辑时要频繁点的操作；菜单留给高频动作。
+ *
+ * 每一行都用 `Segmented`：这四个都是「多选一」，交互完全一样。
+ */
+function AppearancePanel() {
+  const t = useT()
+  const { theme, setTheme } = useTheme()
+  const { density, setDensity } = useDensity()
+  const { font, setFont } = useFontSize()
+  const { icon, setIcon } = useAppIcon()
+
+  return (
+    <>
+      <Section title={t('appearance.theme')} hint={t('appearance.themeHint')}>
+        <Segmented
+          value={theme}
+          onChange={(v) => setTheme(String(v))}
+          ariaLabel={t('appearance.theme')}
+          options={THEMES.map((x) => ({ value: x.id, label: x.label, title: x.hint }))}
+        />
+      </Section>
+
+      <Section title={t('appearance.density')} hint={t('appearance.densityHint')}>
+        <Segmented
+          value={density}
+          onChange={(v) => setDensity(v as typeof density)}
+          ariaLabel={t('appearance.density')}
+          options={DENSITIES.map((x) => ({ value: x.id, label: x.label, title: x.hint }))}
+        />
+      </Section>
+
+      <Section title={t('appearance.font')} hint={t('appearance.fontHint')}>
+        <Segmented
+          value={font}
+          onChange={(v) => setFont(v as typeof font)}
+          ariaLabel={t('appearance.font')}
+          options={FONT_SIZES.map((x) => ({ value: x.id, label: x.label, title: x.hint }))}
+        />
+      </Section>
+
+      <Section title={t('appearance.icon')} hint={t('appearance.iconHint')}>
+        <Segmented
+          value={icon}
+          onChange={(v) => setIcon(v as typeof icon)}
+          ariaLabel={t('appearance.icon')}
+          options={APP_ICONS.map((x) => ({
+            value: x.id,
+            label: x.label,
+            title: x.hint,
+            sublabel: <img src={appIconSrc(x.id, theme)} alt="" width={28} height={28} />,
+          }))}
+        />
+      </Section>
+    </>
+  )
+}
+
 
 // ─────────────────────────── 语言 ───────────────────────────
 
@@ -122,10 +192,7 @@ function LanguagePanel() {
   }
 
   return (
-    <>
-      <div className="mem-sec">
-        <div className="mem-sec-title">{t('lang.title')}</div>
-        <p className="mem-sec-hint">{t('lang.hint')}</p>
+    <Section title={t('lang.title')} hint={t('lang.hint')}>
         <div className="lang-list">
           {packs.map((p) => {
             const custom = customCodes.includes(p.code)
@@ -154,9 +221,7 @@ function LanguagePanel() {
         </div>
 
         <div className="lang-actions">
-          <button className="quick-cfg-btn" onClick={() => inputRef.current?.click()}>
-            {t('lang.import')}
-          </button>
+          <Button onClick={() => inputRef.current?.click()}>{t('lang.import')}</Button>
           <span className="lang-actions-hint">{t('lang.importHint')}</span>
         </div>
         {msg && (
@@ -174,8 +239,7 @@ function LanguagePanel() {
         />
 
         <p className="mem-sec-hint lang-pack-hint">{t('lang.packHint')}</p>
-      </div>
-    </>
+    </Section>
   )
 }
 
@@ -185,24 +249,22 @@ function LanguagePanel() {
 function KeysPanel() {
   const t = useT()
   const keys = useShortcutPref()
+  const platforms = SHORTCUT_OPTIONS.filter((o): o is { id: KeyPlatform; label: string } => o.id !== 'auto')
   return (
-    <div className="mem-sec">
-      <div className="mem-sec-title">{t('keys.title')}</div>
+    <Section title={t('keys.title')}>
       <div className="quick-cfg-keys">
-        <div className="quick-cfg-seg">
-          {SHORTCUT_OPTIONS.filter((o): o is { id: KeyPlatform; label: string } => o.id !== 'auto').map((o) => (
-            <button
-              key={o.id}
-              className={`quick-key ${keys.pref === o.id ? 'on' : ''}`}
-              disabled={keys.pref === 'auto'}
-              title={o.id === 'mac' ? '⇧⌘S' : 'Ctrl+Shift+S'}
-              onPointerDown={() => keys.setPref(o.id)}
-            >
-              <span className="quick-key-main">{o.label}</span>
-              <span className="quick-key-sample">{scAs(o.id, 'mod+shift+s')}</span>
-            </button>
-          ))}
-        </div>
+        <Segmented
+          value={keys.pref === 'auto' ? '' : keys.pref}
+          onChange={(v) => keys.setPref(v as KeyPlatform)}
+          ariaLabel={t('keys.title')}
+          options={platforms.map((o) => ({
+            value: o.id,
+            label: o.label,
+            sublabel: scAs(o.id, 'mod+shift+s'),
+            title: o.id === 'mac' ? '⇧⌘S' : 'Ctrl+Shift+S',
+            disabled: keys.pref === 'auto',
+          }))}
+        />
         <button
           className={`quick-key auto ${keys.pref === 'auto' ? 'on' : ''}`}
           onPointerDown={() => keys.setPref(keys.pref === 'auto' ? keys.detected : 'auto')}
@@ -217,7 +279,7 @@ function KeysPanel() {
         {t('keys.hint')}
         {keys.pref === 'auto' && ` ${t('keys.current', { platform: keys.detected === 'mac' ? 'Mac' : 'Windows' })}`}
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -227,8 +289,7 @@ function PitchPanel() {
   const t = useT()
   const pitch = usePitchModel()
   return (
-    <div className="mem-sec">
-      <div className="mem-sec-title">{t('pitch.title')}</div>
+    <Section title={t('pitch.title')}>
       <div className="quick-cfg-fonts">
         {PITCH_MODELS.map((m) => (
           <button
@@ -243,7 +304,7 @@ function PitchPanel() {
         ))}
       </div>
       <div className="quick-cfg-hint">{t('pitch.hint')}</div>
-    </div>
+    </Section>
   )
 }
 
@@ -254,19 +315,21 @@ function TestPanel({ onOpenLog }: { onOpenLog: () => void }) {
   const test = useTestMode()
   const logs = useLogs()
   return (
-    <div className="mem-sec">
-      <div className="mem-sec-title">{t('test.title')}</div>
+    <Section title={t('test.title')}>
       <div className="quick-cfg-test">
-        <label className="quick-cfg-row">
-          <input type="checkbox" checked={test.on} onChange={() => test.set(!test.on)} />
-          <span className="quick-cfg-label">{t('test.mode')}</span>
-          <span className="quick-cfg-title">{t('test.modeHint')}</span>
-        </label>
-        <button className="quick-cfg-btn log-open" onPointerDown={onOpenLog}>
+        <Row>
+          <Toggle
+            checked={test.on}
+            onChange={(v) => test.set(v)}
+            label={t('test.mode')}
+            hint={t('test.modeHint')}
+          />
+        </Row>
+        <Button className="log-open" onPointerDown={onOpenLog}>
           {t('test.openLog', { count: logs.length })}
-        </button>
+        </Button>
       </div>
-    </div>
+    </Section>
   )
 }
 
@@ -385,52 +448,35 @@ function MemoryPanel() {
   const over = status !== null && cfg.enabled && cfg.limitMb > 0 && status.footprint_mb > cfg.limitMb
 
   return (
-    <div className="mem-sec">
-      <div className="mem-sec-title">{t('mem.title')}</div>
-      <p className="mem-sec-hint">{t('mem.hint')}</p>
+    <Section title={t('mem.title')} hint={t('mem.hint')}>
+      <Toggle
+        checked={cfg.enabled}
+        onChange={(on) =>
+          update({ enabled: on, limitMb: cfg.limitMb > 0 ? cfg.limitMb : Math.round(recommended) })
+        }
+        label={t('mem.enable')}
+      />
 
-      <label className="mem-toggle">
-        <input
-          type="checkbox"
-          checked={cfg.enabled}
-          onChange={(e) => {
-            const on = e.target.checked
-            update({ enabled: on, limitMb: cfg.limitMb > 0 ? cfg.limitMb : Math.round(recommended) })
-          }}
-        />
-        <span>{t('mem.enable')}</span>
-      </label>
-
-      <div className={`mem-field ${cfg.enabled ? '' : 'off'}`}>
-        <div className="mem-field-head">
-          <span>{t('mem.limit')}</span>
-          <span className="mem-value">
-            {cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : t('mem.unset')}
-          </span>
-        </div>
-        <input
-          type="range"
-          min={512}
-          max={max}
-          step={256}
-          value={clamp(limit, 512, max)}
-          disabled={!cfg.enabled}
-          onChange={(e) => update({ limitMb: Number(e.target.value) })}
-        />
-        <div className="mem-scale">
-          <span>{t('mem.scaleMin')}</span>
-          <span>{t('mem.scaleMax', { value: `${gb(max)} GB` })}</span>
-        </div>
-        <div className="mem-actions">
-          <button
-            className="quick-cfg-btn"
+      <Slider
+        min={512}
+        max={max}
+        step={256}
+        value={clamp(limit, 512, max)}
+        disabled={!cfg.enabled}
+        onChange={(v) => update({ limitMb: v })}
+        label={t('mem.limit')}
+        valueText={cfg.limitMb > 0 ? `${gb(cfg.limitMb)} GB` : t('mem.unset')}
+        scaleMin={t('mem.scaleMin')}
+        scaleMax={t('mem.scaleMax', { value: `${gb(max)} GB` })}
+        actions={
+          <Button
             disabled={!cfg.enabled || recommended <= 0}
             onClick={() => update({ limitMb: Math.round(recommended) })}
           >
             {t('mem.recommend', { value: recommended > 0 ? `${gb(recommended)} GB` : '—' })}
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      />
 
       <div className="mem-sec-title mem-title-2">{t('mem.current')}</div>
       {error ? (
@@ -466,6 +512,6 @@ function MemoryPanel() {
           </ul>
         </>
       )}
-    </div>
+    </Section>
   )
 }

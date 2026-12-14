@@ -1,21 +1,9 @@
-D179||Nouvelle version {0} disponible{1}{2}
-D180||Le tempo du projet suit « {0} »{1}. Activez Flex sur cette piste : en changeant le tempo, l'audio suivra
-D181||non enregistrées
-D182||dernier projet
-D183||Dernier projet restauré. Il y a des modifications {0}
-D184||projet
-D185||(ancien projet, converti)
-D186||Ouverture de {0}…
-D187||Ouvert : {0}{1}
-D188||(clic droit pour supprimer)
-D189||Tonalité (déduite des accords). ♭ / ♯ Transposition : la hauteur du morceau entier change, le tempo et le métronome ne changent pas, l'export est transposé lui aussi{0}
-D190||Sur la timeline {0} s, environ {1} mesures{2}
-D191|| - Boucle
-D192||majeur
-D193||mineur
-D194||Hausser de
-D195||Baisser de
-D196||Afficher
-D197||{0}Métrique {1}/{2}
-D198||, suit le tempo
-D199||Volume {0} (double-cliquez pour revenir à 0)
+D200||Compact
+D201||Taille du texte inchangée, espacement réduit : plus de contenu à l'écran
+D202||Normal
+D203||Espacement par défaut
+D204||Spacieux
+D205||Espacement plus large, plus facile à cliquer
+D206||Palette par défaut, adaptée aux environnements sombres
+D207||Sakura
+D208||Exemple de thème : fond clair rose-violet, illustre « un fichier, un thème »

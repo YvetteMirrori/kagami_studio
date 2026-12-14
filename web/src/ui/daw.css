@@ -14,7 +14,7 @@
   display: grid;
   place-items: center;
   border: 2px dashed var(--accent);
-  border-radius: 10px;
+  border-radius: var(--r10);
   background: rgb(143 116 255 / 0.08);
   font-size: 1.067rem;
   color: var(--text);
@@ -47,7 +47,7 @@
   gap: 0;
   /* 原来是 24px；翻倍后两行应用名和菜单项都有足够空间，平板触控也更好点 */
   height: 48px;
-  padding: 0 12px;
+  padding: 0 var(--s12);
   background: var(--bg1);
   border-bottom: 1px solid var(--line);
   flex: none;
@@ -62,9 +62,9 @@
   height: calc(var(--ctl-h) + 0.15em);
   width: calc(var(--ctl-h) + 0.7em);
   padding: 0;
-  margin-right: 10px;
+  margin-right: var(--s10);
   border: none;
-  border-radius: 8px;
+  border-radius: var(--r8);
   background: transparent;
   cursor: pointer;
   flex: none;
@@ -102,9 +102,9 @@
   border: none;
   background: transparent;
   height: 40px;
-  padding: 0 16px;
+  padding: 0 var(--s16);
   font-size: 0.867rem;
-  border-radius: 6px;
+  border-radius: var(--r6);
 }
 
 .menubar-item.open {
@@ -140,7 +140,7 @@
   flex-direction: column;
   background: var(--bg1);
   border: 1px solid var(--line-strong);
-  border-radius: 12px;
+  border-radius: var(--r12);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
   overflow: hidden;
 }
@@ -165,7 +165,7 @@
   width: 2.2em;
   height: 2.2em;
   padding: 0;
-  border-radius: 8px;
+  border-radius: var(--r8);
   cursor: pointer;
 }
 @media (hover: hover) {
@@ -199,14 +199,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  padding: 0 12px;
+  padding: 0 var(--s12);
 }
 
 /* ---- 基准菜单 | 快速功能区 的分隔线 ---- */
 .quick-divider {
   width: 2px;
   height: 28px;
-  margin: 0 10px;
+  margin: 0 var(--s10);
   background: var(--dim);
   border-radius: 1px;
   flex: none;
@@ -215,7 +215,7 @@
 .quick-sep {
   width: 1px;
   height: 18px;
-  margin: 0 4px;
+  margin: 0 var(--s4);
   background: var(--line);
   opacity: 0.6;
   flex: none;
@@ -226,9 +226,9 @@
   background: transparent;
   color: var(--fg);
   height: 40px;
-  padding: 0 12px;
+  padding: 0 var(--s12);
   font-size: 0.867rem;
-  border-radius: 6px;
+  border-radius: var(--r6);
   flex: none;
   cursor: pointer;
 }
@@ -271,7 +271,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0 12px;
+  padding: 0 var(--s12);
 }
 
 .quick-btn.icon svg {
@@ -298,7 +298,7 @@
   flex-direction: column;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r10);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }
@@ -322,7 +322,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 14px 16px;
+  padding: var(--s14) var(--s16);
   font-size: 0.933rem;
   font-weight: 600;
   border-bottom: 1px solid var(--line);
@@ -336,7 +336,7 @@
   line-height: 1;
   width: 32px;
   height: 32px;
-  border-radius: 6px;
+  border-radius: var(--r6);
   cursor: pointer;
 }
 @media (hover: hover) {
@@ -349,7 +349,7 @@
 
 
 .quick-cfg-hint {
-  padding: 10px 16px;
+  padding: var(--s10) var(--s16);
   color: var(--muted);
   font-size: 0.8rem;
   border-bottom: 1px solid var(--line);
@@ -357,7 +357,7 @@
 
 /* ---- 个性化里的分区标题 ---- */
 .quick-cfg-section {
-  padding: 12px 16px 8px;
+  padding: var(--s12) var(--s16) var(--s8);
   font-size: 0.733rem;
   font-weight: 600;
   color: var(--muted);
@@ -367,8 +367,8 @@
 /* ---- 主题选择 ---- */
 .quick-cfg-themes {
   display: flex;
-  gap: 10px;
-  padding: 0 16px 14px;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
   border-bottom: 1px solid var(--line);
 }
 
@@ -378,10 +378,10 @@
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
-  padding: 10px;
+  gap: var(--s5);
+  padding: var(--s10);
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--r8);
   background: var(--bg3);
   cursor: pointer;
   text-align: left;
@@ -402,7 +402,7 @@
 
 .quick-theme-swatch {
   height: 36px;
-  border-radius: 5px;
+  border-radius: var(--r5);
   border: 1px solid var(--line);
 }
 
@@ -432,8 +432,8 @@
 .quick-cfg-keys {
   display: flex;
   align-items: stretch;
-  gap: 10px;
-  padding: 0 16px 14px;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
   border-bottom: 1px solid var(--line);
 }
 
@@ -441,7 +441,7 @@
 .quick-cfg-seg {
   display: flex;
   flex: 1;
-  gap: 6px;
+  gap: var(--s6);
 }
 
 .quick-key {
@@ -450,12 +450,12 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
+  gap: var(--s3);
   height: auto;
   min-height: var(--ctl-h);
-  padding: 8px 10px;
+  padding: var(--s8) var(--s10);
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--r8);
   background: var(--bg3);
   cursor: pointer;
   font-family: inherit;
@@ -506,8 +506,8 @@
 }
 .quick-cfg-fonts {
   display: flex;
-  gap: 10px;
-  padding: 0 16px 14px;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
   border-bottom: 1px solid var(--line);
 }
 
@@ -517,10 +517,10 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 12px 8px;
+  gap: var(--s6);
+  padding: var(--s12) var(--s8);
   border: 1px solid var(--line-strong);
-  border-radius: 8px;
+  border-radius: var(--r8);
   background: var(--bg3);
   cursor: pointer;
 }
@@ -553,13 +553,13 @@
 
 /* ---- 个性化里的「测试」小节 ---- */
 .quick-cfg-test {
-  padding: 0 8px 12px;
+  padding: 0 var(--s8) var(--s12);
   border-bottom: 1px solid var(--line);
 }
 
 .quick-cfg-btn.log-open {
   width: 100%;
-  margin-top: 4px;
+  margin-top: var(--s4);
 }
 
 /* ---- 日志查看器 ---- */
@@ -570,7 +570,7 @@
   flex-direction: column;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r10);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }
@@ -589,8 +589,8 @@
 .log-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: var(--s8);
+  padding: var(--s8) var(--s12);
   border-bottom: 1px solid var(--line);
 }
 
@@ -600,8 +600,8 @@
   background: var(--bg3);
   color: var(--text);
   height: 30px;
-  padding: 0 12px;
-  border-radius: 6px;
+  padding: 0 var(--s12);
+  border-radius: var(--r6);
   font-size: 0.8rem;
   cursor: pointer;
 }
@@ -634,7 +634,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 6px 8px;
+  padding: var(--s6) var(--s8);
   font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   font-size: 0.733rem;
   line-height: 1.5;
@@ -643,7 +643,7 @@
 }
 
 .log-empty {
-  padding: 40px 16px;
+  padding: 40px var(--s16);
   text-align: center;
   color: var(--muted);
   font-family: -apple-system, sans-serif;
@@ -652,9 +652,9 @@
 
 .log-row {
   display: flex;
-  gap: 8px;
-  padding: 2px 6px;
-  border-radius: 3px;
+  gap: var(--s8);
+  padding: var(--s2) var(--s6);
+  border-radius: var(--r3);
 }
 @media (hover: hover) {
 
@@ -704,15 +704,15 @@
 .quick-cfg-list {
   /* 不再自己滚：外层 .quick-cfg-body 统一滚，避免两个滚动条打架 */
   overflow: visible;
-  padding: 8px 16px;
+  padding: var(--s8) var(--s16);
 }
 
 .quick-cfg-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 8px;
-  border-radius: 6px;
+  gap: var(--s10);
+  padding: 9px var(--s8);
+  border-radius: var(--r6);
   cursor: pointer;
 }
 @media (hover: hover) {
@@ -745,9 +745,9 @@
 
 .quick-cfg-foot {
   display: flex;
-  gap: 10px;
+  gap: var(--s10);
   justify-content: flex-end;
-  padding: 12px 16px;
+  padding: var(--s12) var(--s16);
   border-top: 1px solid var(--line);
 }
 
@@ -756,8 +756,8 @@
   background: var(--bg3);
   color: var(--fg);
   height: 34px;
-  padding: 0 16px;
-  border-radius: 6px;
+  padding: 0 var(--s16);
+  border-radius: var(--r6);
   font-size: 0.867rem;
   cursor: pointer;
 }
@@ -780,7 +780,7 @@
   position: fixed;
   z-index: 1000;
   min-width: 220px;
-  padding: 4px;
+  padding: var(--s4);
   background: var(--menu-bg);
   border: 1px solid var(--line-strong);
   border-radius: 7px;
@@ -854,14 +854,14 @@
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s6);
   border: none;
   background: transparent;
   text-align: left;
   /* 触摸版：24px → 38px，行距拉开后才好点 */
   height: 38px;
-  padding: 0 14px 0 10px;
-  border-radius: 6px;
+  padding: 0 var(--s14) 0 var(--s10);
+  border-radius: var(--r6);
   font-size: 0.933rem;
 }
 @media (hover: hover) {
@@ -902,7 +902,7 @@
 
 .menu-sep {
   height: 1px;
-  margin: 4px 6px;
+  margin: var(--s4) var(--s6);
   background: var(--line-strong);
 }
 
@@ -913,7 +913,7 @@
      按钮尺寸是 em，字号调大时整条按比例变高。 */
   flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--s8);
   min-height: calc(var(--ctl-h-lg) + 0.9em);
   padding: 0.3em 0.8em;
   background: linear-gradient(#2a2b30, #232428);
@@ -933,7 +933,7 @@
   min-width: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s8);
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
@@ -953,7 +953,7 @@
 .cb-group {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
 }
 
 .cb-group.right {
@@ -980,10 +980,10 @@
 .cb-label {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
   color: var(--muted);
   white-space: nowrap;
-  margin-left: 6px;
+  margin-left: var(--s6);
 }
 
 .transport button {
@@ -1035,7 +1035,7 @@ button.on.flex {
   align-items: stretch;
   /* 高度跟控件刻度走，字号调大时不会把字挤出去 */
   height: calc(var(--ctl-h-lg) - 0.2em);
-  border-radius: 6px;
+  border-radius: var(--r6);
   background: var(--lcd-bg);
   border: 1px solid var(--lcd-border);
   box-shadow: var(--lcd-inset);
@@ -1127,8 +1127,8 @@ button.on.flex {
   border-right: 1px solid #111;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px;
+  gap: var(--s6);
+  padding: 0 var(--s8);
 }
 
 .lane {
@@ -1188,14 +1188,14 @@ button.on.flex {
   position: absolute;
   top: 3px;
   display: flex;
-  gap: 3px;
+  gap: var(--s3);
   z-index: 3;
 }
 
 .tempo-sel-tools button {
-  padding: 1px 7px;
+  padding: var(--s1) 7px;
   font-size: 0.733rem;
-  border-radius: 3px;
+  border-radius: var(--r3);
   /* 颜色交给全局 button 规则（走主题变量），这里只管尺寸 */
 }
 @media (hover: hover) {
@@ -1217,7 +1217,7 @@ button.on.flex {
   position: absolute;
   top: 3px;
   height: 17px;
-  padding: 0 5px;
+  padding: 0 var(--s5);
   border-left: 2px solid var(--cycle);
   background: rgb(226 185 59 / 0.12);
   color: #f1dc9a;
@@ -1244,11 +1244,11 @@ button.on.flex {
   top: 1px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
   z-index: 5;
   background: var(--bg2);
-  padding-right: 6px;
-  border-radius: 3px;
+  padding-right: var(--s6);
+  border-radius: var(--r3);
   font-size: 0.733rem;
 }
 
@@ -1265,8 +1265,8 @@ button.on.flex {
 }
 
 .track-head {
-  gap: 6px;
-  padding: 0 6px 0 0;
+  gap: var(--s6);
+  padding: 0 var(--s6) 0 0;
   align-items: stretch;
 }
 
@@ -1289,7 +1289,7 @@ button.on.flex {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 5px;
+  gap: var(--s5);
 }
 
 .track-name {
@@ -1307,7 +1307,7 @@ button.on.flex {
 .track-controls {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--s3);
 }
 
 button.ms {
@@ -1343,8 +1343,8 @@ button.ms.solo-on {
   font-weight: 700;
   color: #2b1600;
   background: var(--flex);
-  border-radius: 3px;
-  padding: 0 4px;
+  border-radius: var(--r3);
+  padding: 0 var(--s4);
 }
 
 .flex-badge.busy {
@@ -1368,7 +1368,7 @@ button.ms.solo-on {
    * 这里用 margin 209 + border-left 1px 才能和它严丝合缝对上。
    */
   margin-left: 209px;
-  padding: 26px 20px;
+  padding: 26px var(--s20);
   border-left: 1px solid #111;
   /* 空状态就一句话，居中放在音轨区中间更好看 */
   text-align: center;
@@ -1432,7 +1432,7 @@ button.ms.solo-on {
 
 .hscroll::-webkit-scrollbar-thumb {
   background: var(--bg4);
-  border-radius: 5px;
+  border-radius: var(--r5);
 }
 
 .playhead {
@@ -1480,15 +1480,15 @@ button.ms.solo-on {
 }
 
 .editor-empty {
-  padding: 20px;
+  padding: var(--s20);
   color: var(--muted);
 }
 
 .editor-form {
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  padding: 8px 12px;
+  gap: var(--s2);
+  padding: var(--s8) var(--s12);
 }
 
 .editor-form.columns {
@@ -1503,7 +1503,7 @@ button.ms.solo-on {
 }
 
 .ed-section {
-  padding: 6px 0 8px;
+  padding: var(--s6) 0 var(--s8);
 }
 
 .ed-section + .ed-section {
@@ -1517,26 +1517,26 @@ button.ms.solo-on {
 }
 
 .ed-section h3 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--s8);
   font-size: 0.8rem;
   font-weight: 600;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s6);
 }
 
 .ed-row {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 6px;
+  gap: var(--s6);
+  margin-bottom: var(--s6);
 }
 
 .ed-row label {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: var(--s5);
 }
 
 .ed-row input[type='number'] {
@@ -1544,7 +1544,7 @@ button.ms.solo-on {
 }
 
 .ed-section p.hint {
-  margin: 4px 0 0;
+  margin: var(--s4) 0 0;
   max-width: 760px;
 }
 
@@ -1561,15 +1561,15 @@ button.ms.solo-on {
 }
 
 .seg button:first-child {
-  border-radius: 4px 0 0 4px;
+  border-radius: var(--r4) 0 0 var(--r4);
 }
 
 .seg button:last-child {
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--r4) var(--r4) 0;
 }
 
 .seg button + button {
-  margin-left: -1px;
+  margin-left: -var(--s1);
 }
 
 button.primary {
@@ -1610,8 +1610,8 @@ button.primary {
 .tag {
   font-size: 0.667rem;
   font-weight: 600;
-  padding: 1px 6px;
-  border-radius: 3px;
+  padding: var(--s1) var(--s6);
+  border-radius: var(--r3);
   background: var(--bg4);
 }
 
@@ -1628,7 +1628,7 @@ button.primary {
 .stats {
   display: flex;
   gap: 18px;
-  margin: 4px 0 8px;
+  margin: var(--s4) 0 var(--s8);
 }
 
 .stats > div {
@@ -1650,23 +1650,23 @@ button.primary {
 .mixer {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--s4);
   height: 100%;
-  padding: 6px 8px;
+  padding: var(--s6) var(--s8);
   overflow-x: auto;
 }
 
 .mixer-sep {
   width: 1px;
   background: var(--line-strong);
-  margin: 0 4px;
+  margin: 0 var(--s4);
   flex: none;
 }
 
 .mixer-empty {
   align-self: center;
   color: var(--muted);
-  padding: 0 20px;
+  padding: 0 var(--s20);
 }
 
 .strip {
@@ -1676,8 +1676,8 @@ button.primary {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  padding: 6px 6px 0;
+  gap: var(--s6);
+  padding: var(--s6) var(--s6) 0;
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -1714,7 +1714,7 @@ button.primary {
   min-height: 60px;
   display: flex;
   align-items: stretch;
-  gap: 6px;
+  gap: var(--s6);
 }
 
 .vfader {
@@ -1729,7 +1729,7 @@ button.primary {
   position: relative;
   width: 7px;
   background: #0f1012;
-  border-radius: 2px;
+  border-radius: var(--r2);
   overflow: hidden;
   --level: 0;
   --peak: 0;
@@ -1767,20 +1767,20 @@ button.primary {
 
 .strip-buttons {
   display: flex;
-  gap: 3px;
+  gap: var(--s3);
   min-height: 18px;
 }
 
 .strip-export {
   height: 18px;
   font-size: 0.667rem;
-  padding: 0 6px;
+  padding: 0 var(--s6);
 }
 
 .strip-name {
   align-self: stretch;
-  margin: 0 -4px;
-  padding: 3px 4px;
+  margin: 0 -var(--s4);
+  padding: var(--s3) var(--s4);
   border-top: 3px solid;
   text-align: center;
   /* 调音台通道名：和轨道名、检查器同一档 */
@@ -1789,7 +1789,7 @@ button.primary {
   text-overflow: ellipsis;
   white-space: nowrap;
   background: var(--bg1);
-  border-radius: 0 0 4px 4px;
+  border-radius: 0 0 var(--r4) var(--r4);
 }
 
 /* —— 和弦谱 —— */
@@ -1800,7 +1800,7 @@ button.primary {
 }
 
 .toolbar-row {
-  padding: 6px 10px;
+  padding: var(--s6) var(--s10);
   margin: 0;
   border-bottom: 1px solid var(--line);
   flex: none;
@@ -1812,7 +1812,7 @@ button.primary {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 0;
-  padding: 8px 10px;
+  padding: var(--s8) var(--s10);
   align-content: start;
 }
 
@@ -1840,7 +1840,7 @@ button.primary {
   position: absolute;
   inset: 13px 2px 3px;
   display: flex;
-  gap: 2px;
+  gap: var(--s2);
 }
 
 /* 每个和弦按在小节里占的长度分宽度，但至少能放下名字（短和弦不会被截成半个字） */
@@ -1848,11 +1848,11 @@ button.primary {
   display: flex;
   align-items: center;
   min-width: max-content;
-  padding: 0 5px;
+  padding: 0 var(--s5);
   font-size: 1rem;
   font-weight: 600;
   white-space: nowrap;
-  border-radius: 3px;
+  border-radius: var(--r3);
 }
 
 .chord-cell.continued {
@@ -1876,22 +1876,22 @@ button.primary {
 /* —— 节拍器 —— */
 .steps {
   display: flex;
-  gap: 3px;
+  gap: var(--s3);
   flex-wrap: wrap;
-  margin-top: 6px;
+  margin-top: var(--s6);
 }
 
 .step {
   width: 40px;
   height: 40px;
   padding: 0;
-  border-radius: 4px;
+  border-radius: var(--r4);
   font-size: 0.667rem;
   color: var(--muted);
 }
 
 .step.beat-start {
-  margin-left: 6px;
+  margin-left: var(--s6);
 }
 @media (hover: hover) {
 
@@ -1942,10 +1942,10 @@ button.primary {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--s12);
   /* 26px 太矮，里面的按钮只有 18px 高 */
   min-height: 2.4em;
-  padding: 0.2em 10px;
+  padding: 0.2em var(--s10);
   background: var(--bg2);
   border-top: 1px solid var(--line);
   flex: none;
@@ -1955,7 +1955,7 @@ button.primary {
 .status-text {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s8);
   min-width: 0;
   color: var(--muted);
 }
@@ -1998,7 +1998,7 @@ button.primary {
 .progress {
   width: 120px;
   height: 6px;
-  border-radius: 3px;
+  border-radius: var(--r3);
   background: var(--bg0);
   overflow: hidden;
   flex: none;
@@ -2013,14 +2013,14 @@ button.primary {
 .status-right {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--s12);
   flex: none;
 }
 
 .bar-select {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
   color: var(--muted);
 }
 
@@ -2069,11 +2069,11 @@ button.primary {
   overflow-y: auto;
   background: var(--bg1);
   border-right: 1px solid #0d0d0f;
-  padding: 4px 0;
+  padding: var(--s4) 0;
 }
 
 .insp-section {
-  padding: 6px 10px 8px;
+  padding: var(--s6) var(--s10) var(--s8);
   border-bottom: 1px solid var(--line);
 }
 
@@ -2084,7 +2084,7 @@ button.primary {
  * 现在内容用正文档（0.867rem），只有提示句保留小一档。
  */
 .insp-section h4 {
-  margin: 0 0 6px;
+  margin: 0 0 var(--s6);
   font-size: 0.867rem;
   color: var(--muted);
   font-weight: 600;
@@ -2094,7 +2094,7 @@ button.primary {
 }
 
 .insp-section p {
-  margin: 4px 0;
+  margin: var(--s4) 0;
   font-size: 0.8rem;
 }
 
@@ -2102,7 +2102,7 @@ button.primary {
   display: grid;
   /* 标签列加宽到 72px：“源内起止”“时间线”这类四字标签在 64px 下会折行 */
   grid-template-columns: 72px 1fr;
-  gap: 4px 6px;
+  gap: var(--s4) var(--s6);
   margin: 0;
   font-size: 0.867rem;
   align-items: center;
@@ -2127,18 +2127,18 @@ button.primary {
 .insp-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin: 4px 0;
+  gap: var(--s6);
+  margin: var(--s4) 0;
 }
 
 .insp-strip label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--s6);
   /* 和检查器其他内容同一档 */
   font-size: 0.867rem;
   color: var(--muted);
-  margin: 4px 0;
+  margin: var(--s4) 0;
 }
 
 .insp-strip input[type='range'] {
@@ -2154,7 +2154,7 @@ button.primary {
 .flex-toggle {
   height: 18px;
   font-size: 0.667rem;
-  padding: 0 5px;
+  padding: 0 var(--s5);
   font-weight: 700;
 }
 
@@ -2165,8 +2165,8 @@ button.primary {
 .tempo-readout {
   position: absolute;
   top: 2px;
-  padding: 1px 6px;
-  border-radius: 3px;
+  padding: var(--s1) var(--s6);
+  border-radius: var(--r3);
   background: #0f1a17;
   color: var(--lcd-text);
   font-size: 0.733rem;
@@ -2198,14 +2198,14 @@ button.primary {
   width: 1px;
   align-self: stretch;
   background: var(--line);
-  margin: 0 4px;
+  margin: 0 var(--s4);
 }
 
 .paste-box {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px 10px;
+  gap: var(--s6);
+  padding: var(--s8) var(--s10);
   border-bottom: 1px solid var(--line);
   flex: none;
 }
@@ -2217,22 +2217,22 @@ button.primary {
   color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  padding: 6px 8px;
+  border-radius: var(--r4);
+  padding: var(--s6) var(--s8);
 }
 
 .lyrics-list {
   flex: 1;
   overflow: auto;
-  padding: 4px 10px 10px;
+  padding: var(--s4) var(--s10) var(--s10);
 }
 
 .lyric-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 4px;
-  border-radius: 4px;
+  gap: var(--s6);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r4);
   user-select: none;
 }
 
@@ -2267,9 +2267,9 @@ button.primary {
   font: inherit;
   font-weight: 600;
   color: var(--text);
-  padding: 0 4px;
+  padding: 0 var(--s4);
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: var(--r3);
 }
 
 .lyric-num {
@@ -2281,7 +2281,7 @@ button.primary {
 
 .lyric-time {
   width: 74px;
-  padding: 2px 4px;
+  padding: var(--s2) var(--s4);
 }
 
 /* 输入框 + 注音预览的竖排容器 */
@@ -2290,7 +2290,7 @@ button.primary {
   min-width: 120px;
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--s1);
 }
 
 .lyric-text {
@@ -2308,7 +2308,7 @@ button.primary {
   line-height: 1.15;
   color: var(--text);
   opacity: 0.72;
-  padding: 0 6px 1px;
+  padding: 0 var(--s6) var(--s1);
   user-select: text;
   white-space: nowrap;
   overflow: hidden;
@@ -2342,11 +2342,11 @@ button.primary {
 .transpose {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--s2);
 }
 .transpose button {
   min-width: 26px;
-  padding: 2px 6px;
+  padding: var(--s2) var(--s6);
 }
 .transpose .transpose-value {
   min-width: 34px;
@@ -2363,11 +2363,11 @@ button.primary {
 .lcd-key-row {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: var(--s2);
 }
 .lcd-btn,
 .lcd-reset {
-  padding: 0 3px;
+  padding: 0 var(--s3);
   border: none;
   background: none;
   color: var(--lcd-label);
@@ -2403,7 +2403,7 @@ button.primary {
   font-size: inherit;
 }
 .lcd-cell.key-cell {
-  padding: 0 6px;
+  padding: 0 var(--s6);
 }
 .lcd-cell.shifted .lcd-value,
 .lcd-cell.shifted .lcd-label {
@@ -2443,12 +2443,12 @@ button.primary {
   width: 1px;
   align-self: stretch;
   background: var(--line);
-  margin: 0 4px;
+  margin: 0 var(--s4);
 }
 .pitch-editor .check {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
 }
 .pitch-editor .warn {
   color: var(--cycle-ink); /* 原来写死 #ffd27a，浅色底上几乎看不见 */
@@ -2482,7 +2482,7 @@ button.primary {
 .pitch-legend {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--s4);
   color: var(--muted);
   font-size: 0.733rem;
 }
@@ -2490,11 +2490,11 @@ button.primary {
   display: inline-block;
   width: 12px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--r2);
 }
 .pitch-legend .check {
-  gap: 4px;
-  margin-left: 4px;
+  gap: var(--s4);
+  margin-left: var(--s4);
   cursor: pointer;
 }
 .pitch-take-row {
@@ -2533,7 +2533,7 @@ button.primary {
   animation: rec-pulse 1s ease-in-out infinite;
 }
 .rec-btn.on span {
-  border-radius: 2px;
+  border-radius: var(--r2);
   width: 10px;
   height: 10px;
 }
@@ -2560,9 +2560,9 @@ button.primary {
   transform: translateY(-50%);
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 2px 4px 2px 8px;
-  border-radius: 4px;
+  gap: var(--s6);
+  padding: var(--s2) var(--s4) var(--s2) var(--s8);
+  border-radius: var(--r4);
   background: var(--menu-bg);
   cursor: default;
 }
@@ -2586,9 +2586,9 @@ button.primary {
 
 .ask-dialog {
   width: min(420px, calc(100vw - 32px));
-  padding: 18px 20px 16px;
+  padding: 18px var(--s20) var(--s16);
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--r10);
   background: var(--bg2);
   box-shadow: 0 18px 48px rgb(0 0 0 / 0.5);
 }
@@ -2596,27 +2596,27 @@ button.primary {
 .ask-title {
   font-size: 1rem;
   font-weight: 600;
-  margin-bottom: 8px;
+  margin-bottom: var(--s8);
 }
 
 .ask-message {
   color: var(--muted);
   font-size: 0.867rem;
   line-height: 1.55;
-  margin-bottom: 16px;
+  margin-bottom: var(--s16);
 }
 
 .ask-buttons {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--s8);
 }
 
 .ask-buttons button {
   min-width: 72px;
-  padding: 5px 14px;
+  padding: var(--s5) var(--s14);
   border: 1px solid var(--line-strong);
-  border-radius: 6px;
+  border-radius: var(--r6);
   background: var(--bg3);
   color: var(--text);
   font-size: 0.867rem;
@@ -2647,7 +2647,7 @@ button.primary {
 
 .menubar-title .unsaved {
   color: var(--accent); /* 未保存：用强调色，比暖色更不抢眼 */
-  margin-left: 6px;
+  margin-left: var(--s6);
 }
 
 /* ====================================================================
@@ -2712,7 +2712,7 @@ button.primary {
 .insp-src {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--s3);
   min-width: 0;
 }
 
@@ -2720,13 +2720,13 @@ button.primary {
   flex: 1 1 auto;
   width: 100%;
   min-width: 0;
-  padding: 2px 4px;
+  padding: var(--s2) var(--s4);
   font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
   font-size: 0.8rem;
   color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--r4);
   text-align: right;
   /* 触控最小高度：平板上 24px 点不准 */
   min-height: 30px;
@@ -2760,8 +2760,8 @@ button.primary {
 .insp-pan {
   display: flex;
   align-items: center;
-  gap: 6px;
-  margin-top: 8px;
+  gap: var(--s6);
+  margin-top: var(--s8);
   font-size: 0.8rem;
   color: var(--muted);
   /* 标签不能被滑块挤成竖排 */
@@ -2823,22 +2823,22 @@ button.primary {
   width: min(520px, calc(100vw - 32px));
   max-height: 46vh;
   overflow-y: auto;
-  padding: 10px 12px;
+  padding: var(--s10) var(--s12);
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r8);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
   text-align: left;
 }
 
 .editor-help-item + .editor-help-item {
-  margin-top: 10px;
-  padding-top: 10px;
+  margin-top: var(--s10);
+  padding-top: var(--s10);
   border-top: 1px solid var(--line);
 }
 
 .editor-help-item h5 {
-  margin: 0 0 4px;
+  margin: 0 0 var(--s4);
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--text);
@@ -2895,11 +2895,11 @@ button.primary {
 
 /* 展开的说明：左侧一条强调色，读起来像「附注」而不是正文 */
 .ed-help {
-  margin: 0 0 8px;
-  padding: 6px 10px;
+  margin: 0 0 var(--s8);
+  padding: var(--s6) var(--s10);
   background: var(--bg2);
   border-left: 3px solid var(--accent);
-  border-radius: 4px;
+  border-radius: var(--r4);
   font-size: 0.8rem;
   line-height: 1.55;
   color: var(--muted);
@@ -2908,7 +2908,7 @@ button.primary {
 
 .ed-help strong {
   display: block;
-  margin-bottom: 3px;
+  margin-bottom: var(--s3);
   font-weight: 600;
   color: var(--text);
 }
@@ -2918,20 +2918,20 @@ button.primary {
 }
 
 .ed-help p + p {
-  margin-top: 5px;
+  margin-top: var(--s5);
 }
 /* ===== 工程名重命名（双击标题 / 文件菜单）===== */
 .menubar-title-input {
   /* 和 .menubar-title 同一个位置和字号，切换时不跳动 */
   min-width: 240px;
   max-width: 60vw;
-  padding: 4px 10px;
+  padding: var(--s4) var(--s10);
   font-size: inherit;
   font-weight: 500;
   color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--r6);
   text-align: center;
   outline: none;
 }
@@ -2991,7 +2991,7 @@ button.primary {
   writing-mode: vertical-rl;
   letter-spacing: 0.06em;
   border-left: none;
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--r6) var(--r6) 0;
 }
 
 /* 底部横页签：贴底边、水平居中 */
@@ -3006,7 +3006,7 @@ button.primary {
   padding: 0 0.75rem;
   letter-spacing: 0;
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--r6) var(--r6) 0 0;
 }
 
 .side-tab.on {
@@ -3027,7 +3027,7 @@ button.primary {
   overflow-y: auto;
   background: var(--bg1);
   border-right: 1px solid var(--line);
-  padding: 4px 0;
+  padding: var(--s4) 0;
   animation: insp-expand 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
 }
 
@@ -3078,7 +3078,7 @@ button.primary {
   padding: 0;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: var(--r4);
   color: var(--muted);
   /*
    * 关键：不禁用触摸手势的话，安卓会把按住拖动当成在滚动编排区，
@@ -3182,11 +3182,11 @@ button.primary {
 .empty-hint .ed-help-btn {
   display: inline-grid;
   vertical-align: -3px;
-  margin-left: 8px;
+  margin-left: var(--s8);
 }
 
 .empty-hint .ed-help {
-  margin-top: 8px;
+  margin-top: var(--s8);
 }
 
 /* ==========================================================================
@@ -3432,7 +3432,7 @@ button.primary {
   right: 0;
   top: 4px;
   height: 3px;
-  border-radius: 2px;
+  border-radius: var(--r2);
   background: var(--line);
 }
 
@@ -3446,7 +3446,7 @@ button.primary {
   left: 0;
   top: 3px;
   height: 5px;
-  border-radius: 3px;
+  border-radius: var(--r3);
   background: var(--line-strong);
   /* 拖动时别让页面跟着滚 */
   touch-action: none;
@@ -3529,7 +3529,7 @@ button.primary {
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s2);
   overflow: auto;
 }
 
@@ -3537,8 +3537,8 @@ button.primary {
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 2px 4px;
-  border-radius: 5px;
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r5);
   background: var(--bg2);
   border: 1px solid transparent;
 }
@@ -3553,7 +3553,7 @@ button.primary {
   flex: none;
   font-size: 0.733rem;
   font-variant-numeric: tabular-nums;
-  padding: 0 5px;
+  padding: 0 var(--s5);
   min-width: 3.4rem;
   color: var(--muted);
 }
@@ -3563,7 +3563,7 @@ button.primary {
   min-width: 0;
   text-align: left;
   font-size: 0.733rem;
-  padding: 0 4px;
+  padding: 0 var(--s4);
   background: none;
   border: none;
   overflow: hidden;
@@ -3589,7 +3589,7 @@ button.primary {
 .sec-del {
   flex: none;
   font-size: 0.733rem;
-  padding: 0 5px;
+  padding: 0 var(--s5);
 }
 
 .sec-loop {
@@ -3603,7 +3603,7 @@ button.primary {
 .sec-now-body {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s2);
   font-size: 0.733rem;
   color: var(--muted);
 }
@@ -3674,7 +3674,7 @@ button.primary {
   max-height: min(88vh, 44rem);
   background: var(--bg1);
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--r10);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
   overflow: hidden;
 }
@@ -3692,7 +3692,7 @@ button.primary {
   place-items: center;
   width: 2.6rem;
   height: 2.6rem;
-  border-radius: 12px;
+  border-radius: var(--r12);
   background: linear-gradient(145deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #000));
   color: #fff;
   font-weight: 700;
@@ -3702,7 +3702,7 @@ button.primary {
 .about-title {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--s1);
 }
 
 .about-title strong {
@@ -3807,7 +3807,7 @@ button.primary {
   padding: 0 0 0.5rem;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: var(--s3);
 }
 
 .about-changes li {
@@ -3823,7 +3823,7 @@ button.primary {
 .about-kind {
   flex: none;
   padding: 0 0.3em;
-  border-radius: 3px;
+  border-radius: var(--r3);
   font-size: 0.667rem;
   line-height: 1.5;
   white-space: nowrap;
@@ -3854,7 +3854,7 @@ button.primary {
   display: inline-block;
   margin-left: 0.45em;
   padding: 0 0.4em;
-  border-radius: 3px;
+  border-radius: var(--r3);
   background: color-mix(in srgb, var(--flex) 22%, transparent);
   color: var(--flex);
   font-size: 0.667rem;
@@ -3873,7 +3873,7 @@ button.primary {
   padding: 0.4rem 0.6rem;
   border-left: 2px solid var(--flex);
   background: color-mix(in srgb, var(--flex) 10%, transparent);
-  border-radius: 0 4px 4px 0;
+  border-radius: 0 var(--r4) var(--r4) 0;
   font-size: 0.733rem;
   line-height: 1.55;
   color: var(--text);
@@ -3899,14 +3899,14 @@ button.primary {
   max-height: min(90vh, 46rem);
   background: var(--bg1);
   border: 1px solid var(--line-strong);
-  border-radius: 10px;
+  border-radius: var(--r10);
   box-shadow: 0 12px 40px rgb(0 0 0 / 0.35);
   overflow: hidden;
 }
 
 .lic-tabs {
   display: flex;
-  gap: 2px;
+  gap: var(--s2);
   padding: 0 0.9rem;
   border-bottom: 1px solid var(--line);
   background: var(--bg2);
@@ -3915,12 +3915,12 @@ button.primary {
 .lic-tab {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--s1);
   padding: 0.45rem 0.7rem;
   background: none;
   border: none;
   border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
+  margin-bottom: -var(--s1);
   font-size: 0.733rem;
   color: var(--muted);
   text-align: left;
@@ -4001,7 +4001,7 @@ button.primary {
   flex: none;
   width: 2.6rem;
   height: 2.6rem;
-  border-radius: 12px;
+  border-radius: var(--r12);
 }
 
 /* 个性化里的图标选项 */
@@ -4022,8 +4022,8 @@ button.primary {
   flex: none;
   font-size: 0.667rem;
   line-height: 1;
-  padding: 1px 4px;
-  border-radius: 3px;
+  padding: var(--s1) var(--s4);
+  border-radius: var(--r3);
   color: var(--dim);
   border: 1px solid var(--line-strong);
   user-select: none;
@@ -4044,7 +4044,7 @@ button.primary {
  * 尺寸用 rem，跟着「个性化 → 字号」一起缩放。
  */
 .mem-sec {
-  padding: 14px 16px;
+  padding: var(--s14) var(--s16);
   border-bottom: 1px solid var(--line);
 }
 .mem-sec:last-child {
@@ -4053,10 +4053,10 @@ button.primary {
 .mem-sec-title {
   font-size: 0.867rem;
   font-weight: 600;
-  margin-bottom: 6px;
+  margin-bottom: var(--s6);
 }
 .mem-sec-hint {
-  margin: 0 0 12px;
+  margin: 0 0 var(--s12);
   color: var(--muted);
   font-size: 0.8rem;
   line-height: 1.55;
@@ -4064,7 +4064,7 @@ button.primary {
 .mem-toggle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--s8);
   font-size: 0.867rem;
   cursor: pointer;
 }
@@ -4075,7 +4075,7 @@ button.primary {
   cursor: pointer;
 }
 .mem-field {
-  margin-top: 14px;
+  margin-top: var(--s14);
 }
 .mem-field.off {
   opacity: 0.45;
@@ -4085,7 +4085,7 @@ button.primary {
   align-items: baseline;
   justify-content: space-between;
   font-size: 0.867rem;
-  margin-bottom: 8px;
+  margin-bottom: var(--s8);
 }
 .mem-value {
   color: var(--accent);
@@ -4105,19 +4105,19 @@ button.primary {
   justify-content: space-between;
   color: var(--muted);
   font-size: 0.733rem;
-  margin-top: 2px;
+  margin-top: var(--s2);
 }
 .mem-actions {
-  margin-top: 10px;
+  margin-top: var(--s10);
 }
 .mem-actions .quick-cfg-btn {
   font-size: 0.8rem;
-  padding: 5px 10px;
+  padding: var(--s5) var(--s10);
 }
 .mem-grid {
   display: grid;
   grid-template-columns: auto 1fr;
-  gap: 5px 14px;
+  gap: var(--s5) var(--s14);
   font-size: 0.8rem;
 }
 .mem-grid > span:nth-child(odd) {
@@ -4132,7 +4132,7 @@ button.primary {
   font-weight: 600;
 }
 .mem-warn {
-  margin: 8px 0 0;
+  margin: var(--s8) 0 0;
   color: #ff7a7a;
   font-size: 0.8rem;
 }
@@ -4142,7 +4142,7 @@ button.primary {
   font-size: 0.8rem;
 }
 .mem-log {
-  margin: 6px 0 0;
+  margin: var(--s6) 0 0;
   padding-left: 18px;
   font-size: 0.78rem;
   color: var(--muted);
@@ -4181,7 +4181,7 @@ button.primary {
   flex-direction: column;
   background: var(--bg2);
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: var(--r10);
   box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
   overflow: hidden;
 }
@@ -4193,12 +4193,12 @@ button.primary {
 .settings-nav {
   width: 168px;
   flex: none;
-  padding: 10px 8px;
+  padding: var(--s10) var(--s8);
   border-right: 1px solid var(--line);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: var(--s2);
 }
 .settings-nav-item {
   display: flex;
@@ -4208,8 +4208,8 @@ button.primary {
   background: transparent;
   color: var(--fg, inherit);
   text-align: left;
-  padding: 8px 10px;
-  border-radius: 6px;
+  padding: var(--s8) var(--s10);
+  border-radius: var(--r6);
   font-size: 0.867rem;
   cursor: pointer;
 }
@@ -4245,17 +4245,17 @@ button.primary {
 .lang-list {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: var(--s4);
 }
 .lang-item {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--s10);
   border: 1px solid var(--line);
   background: var(--bg3);
   color: inherit;
   text-align: left;
-  padding: 9px 12px;
+  padding: 9px var(--s12);
   border-radius: 7px;
   font-size: 0.867rem;
   cursor: pointer;
@@ -4285,11 +4285,11 @@ button.primary {
   font-variant-numeric: tabular-nums;
 }
 .lang-pack-hint {
-  margin-top: 14px;
+  margin-top: var(--s14);
   margin-bottom: 0;
 }
 .mem-title-2 {
-  margin-top: 16px;
+  margin-top: var(--s16);
 }
 /* ---- RTL：时间与音频相关的区域固定左→右 ---- */
 /*
@@ -4314,8 +4314,8 @@ html[dir='rtl'] .statusbar {
 .lang-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  border-radius: 8px;
+  gap: var(--s4);
+  border-radius: var(--r8);
 }
 
 .lang-row.on {
@@ -4332,25 +4332,25 @@ html[dir='rtl'] .statusbar {
 }
 
 .lang-tag {
-  font-size: 10px;
-  padding: 1px 5px;
-  border-radius: 4px;
+  font-size: var(--f10);
+  padding: var(--s1) var(--s5);
+  border-radius: var(--r4);
   border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
   color: var(--text-dim, rgba(255, 255, 255, 0.55));
-  margin-left: 6px;
+  margin-left: var(--s6);
 }
 
 .lang-del {
   flex: none;
   width: 26px;
   height: 26px;
-  margin-right: 6px;
+  margin-right: var(--s6);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r6);
   background: transparent;
   color: var(--text-dim, rgba(255, 255, 255, 0.55));
   cursor: pointer;
-  font-size: 12px;
+  font-size: var(--f12);
   line-height: 1;
 }
 
@@ -4362,8 +4362,8 @@ html[dir='rtl'] .statusbar {
 .lang-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--s10);
+  margin-top: var(--s12);
   flex-wrap: wrap;
 }
 
@@ -4373,8 +4373,8 @@ html[dir='rtl'] .statusbar {
 }
 
 .lang-msg {
-  margin: 8px 0 0;
-  font-size: 12px;
+  margin: var(--s8) 0 0;
+  font-size: var(--f12);
 }
 
 .lang-msg.ok {

@@ -1,0 +1,91 @@
+/**
+ * 设计 token：尺寸刻度 + 语义别名。
+ *
+ * 颜色 token 在 `index.css` 的 `:root` 里（按语义命名，深浅主题靠覆盖它们）。
+ * 这里补的是**尺寸类** token —— 之前它们是散落在 `daw.css` 里的裸 px（238 处），
+ * 想做「紧凑密度 / 大字号」只能一个个改，不现实。
+ *
+ * 命名分两层：
+ *
+ *   1. 刻度层 `--sN` / `--rN` / `--fN` —— 名字里的数字就是像素值。
+ *      `--s8` = 8px 间距，`--r6` = 6px 圆角，`--f12` = 12px 字号。
+ *      批量换算时一对一替换，不容易看错。
+ *
+ *   2. 语义层 `--space-N` / `--radius-X` / `--font-X` —— 给新代码用，
+ *      表达「这是第几级间距」而不是「这是 8 像素」。
+ *
+ * 个性化的做法：给一套刻度重新赋值即可，例如
+ *
+ *   [data-density='compact'] {
+ *     --s6: 4px;  --s8: 6px;  --s10: 8px;  --s12: 10px;  --s16: 12px;
+ *   }
+ *
+ * 组件代码一个字都不用改。见 `ui/themes/`。
+ */
+
+:root {
+  /* ── 间距刻度 ── */
+  --s1: 1px;
+  --s2: 2px;
+  --s3: 3px;
+  --s4: 4px;
+  --s5: 5px;
+  --s6: 6px;
+  --s8: 8px;
+  --s10: 10px;
+  --s12: 12px;
+  --s14: 14px;
+  --s16: 16px;
+  --s20: 20px;
+  --s24: 24px;
+  --s32: 32px;
+
+  /* 语义别名：常规密度下的分级 */
+  --space-1: var(--s4);
+  --space-2: var(--s6);
+  --space-3: var(--s8);
+  --space-4: var(--s10);
+  --space-5: var(--s12);
+  --space-6: var(--s16);
+
+  /* ── 圆角刻度 ── */
+  --r2: 2px;
+  --r3: 3px;
+  --r4: 4px;
+  --r5: 5px;
+  --r6: 6px;
+  --r8: 8px;
+  --r10: 10px;
+  --r12: 12px;
+
+  --radius-sm: var(--r4);
+  --radius-md: var(--r6);
+  --radius-lg: var(--r8);
+
+  /* ── 字号刻度 ── */
+  --f10: 10px;
+  --f11: 11px;
+  --f12: 12px;
+  --f13: 13px;
+  --f14: 14px;
+  --f15: 15px;
+
+  --font-xs: var(--f11);
+  --font-sm: var(--f12);
+  --font-md: var(--f13);
+  --font-lg: var(--f15);
+
+  /* ── 控件尺寸 ── */
+  --row-label-w: 88px;
+
+  /* ── 状态色（之前只有 danger 有，ok / warn 是散落的裸色值）── */
+  --danger-soft: rgb(255 107 125 / 0.14);
+  --danger-line: rgb(255 107 125 / 0.42);
+  --warn: #e2b93b;
+
+  /* ── 字体栈 ── */
+  --font-ui:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans CJK SC',
+    sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+}

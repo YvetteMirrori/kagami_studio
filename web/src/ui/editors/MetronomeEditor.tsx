@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { engine } from '../../audio/engine'
 import { defaultPattern, type StepLevel } from '../../audio/metronome'
 import { useSession } from '../../daw/sessionContext'
-import { SectionHeading } from './SectionHeading'
+import { Panel } from '../controls'
 
 const SUBDIVISIONS = [
   { value: 1, label: '不细分' },
@@ -70,8 +70,7 @@ export default function MetronomeEditor() {
 
   return (
     <div className="editor-form">
-      <section className="ed-section">
-        <SectionHeading helpId="metronome.pattern">步进图案（{perBar}/{doc.beatUnit}）</SectionHeading>
+      <Panel title={<>步进图案（{perBar}/{doc.beatUnit}）</>} helpId="metronome.pattern">
         <div className="ed-row">
           <label>
             细分
@@ -107,9 +106,8 @@ export default function MetronomeEditor() {
             </button>
           ))}
         </div>
-      </section>
-      <section className="ed-section">
-        <SectionHeading helpId="metronome.latency">声音延迟</SectionHeading>
+      </Panel>
+      <Panel title="声音延迟" helpId="metronome.latency">
         <div className="ed-row">
           <input
             type="range"
@@ -137,7 +135,7 @@ export default function MetronomeEditor() {
             </button>
           )}
         </div>
-      </section>
+      </Panel>
     </div>
   )
 }

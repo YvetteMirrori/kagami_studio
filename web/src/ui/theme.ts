@@ -1,6 +1,8 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
 import { useCallback, useSyncExternalStore } from 'react'
 
+import { THEME_PACKS, applyThemePack, isLightTheme } from './themes'
+
 /**
  * 明暗主题。
  *
@@ -34,26 +36,31 @@ function applyNativeBars(t: Theme) {
 
 const STORAGE_KEY = 'kagami.theme'
 
-export type Theme = 'dark' | 'light'
+/** 主题 id。具体有哪些由 `ui/themes/packs/*.ts` 决定 —— 加一套主题只要放一个文件 */
+export type Theme = string
 
-export const THEMES: { id: Theme; label: string; hint: string }[] = [
-  { id: 'dark', label: '深色', hint: '原来的配色，适合暗环境' },
-  { id: 'light', label: '浅色', hint: '白底，适合亮环境或投影' },
-]
+export const THEMES: { id: Theme; label: string; hint: string }[] = THEME_PACKS.map((p) => ({
+  id: p.id,
+  label: p.label,
+  hint: p.hint,
+}))
 
 function readStored(): Theme {
   try {
-    return localStorage.getItem(STORAGE_KEY) === 'light' ? 'light' : 'dark'
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved && THEME_PACKS.some((p) => p.id === saved)) return saved
   } catch {
-    return 'dark'
+    /* 隐私模式读不到，走默认 */
   }
+  return 'dark'
 }
 
 let current: Theme = readStored()
 const listeners = new Set<() => void>()
 
+/** 应用主题：`data-theme` + 自定义主题的内联变量都由主题包注册表处理 */
 function apply(t: Theme) {
-  document.documentElement.dataset.theme = t
+  applyThemePack(t)
   applyNativeBars(t)
 }
 
@@ -69,6 +76,7 @@ export function getTheme(): Theme {
 
 export function setTheme(t: Theme) {
   if (current === t) return
+  if (!THEME_PACKS.some((p) => p.id === t)) return
   current = t
   apply(t)
   try {
@@ -224,6 +232,7 @@ export function useAppIcon() {
 
 /** 当前图标该用哪个文件。深浅主题 + 两版图标 = 4 种组合，只有 3 个文件。 */
 export function appIconSrc(icon: AppIcon, theme: Theme): string {
-  if (icon === 'crab') return theme === 'light' ? './logo-crab-light.png' : './logo.png'
-  return theme === 'light' ? './app-icon-light.png' : './app-icon-dark.png'
+  const light = isLightTheme(theme)
+  if (icon === 'crab') return light ? './logo-crab-light.png' : './logo.png'
+  return light ? './app-icon-light.png' : './app-icon-dark.png'
 }

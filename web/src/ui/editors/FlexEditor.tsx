@@ -3,9 +3,9 @@ import { activeMarkers, isMoved, resetFlex } from '../../audio/flex'
 import { isFollowing } from '../../daw/follow'
 import { currentGroup, detectFlex, quantizeFlex, setFlexOn, setFollow } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
+import { EmptyState, Panel } from '../controls'
 import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
-import { SectionHeading } from './SectionHeading'
 
 const MAX_THRESHOLD = 0.6
 const MIN_THRESHOLD = 0.02
@@ -28,7 +28,7 @@ export default function FlexEditor() {
   const g = currentGroup(s)
   const [grid, setGrid] = useState(1)
   const [amount, setAmount] = useState(100)
-  if (!g) return <div className="editor-empty">先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。</div>
+  if (!g) return <EmptyState>先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。</EmptyState>
   const flex = g.flex
   const active = flex ? activeMarkers(flex) : []
   const moved = active.filter(isMoved).length
@@ -36,9 +36,15 @@ export default function FlexEditor() {
 
   return (
     <div className="editor-form">
-      <section className="ed-section">
-        <SectionHeading helpId="flex.intro">Flex：<span className="accent-text">{g.name}</span>
-          {isFollowing(g) && <span className="tag ok">跟随速度</span>}</SectionHeading>
+      <Panel
+        title={
+          <>
+            Flex：<span className="accent-text">{g.name}</span>
+            {isFollowing(g) && <span className="tag ok">跟随速度</span>}
+          </>
+        }
+        helpId="flex.intro"
+      >
         <div className="ed-row">
           <button className={g.flexOn ? 'on flex' : ''} onClick={() => setFlexOn(s, g, !g.flexOn)} aria-pressed={g.flexOn}>
             Flex {g.flexOn ? '开' : '关'}
@@ -53,7 +59,7 @@ export default function FlexEditor() {
             </span>
           )}
         </div>
-      </section>
+      </Panel>
 
       {flex && (
         <section className="ed-section">
@@ -93,14 +99,13 @@ export default function FlexEditor() {
       )}
 
       {g.flexOn && (
-        <section className="ed-section">
-          <SectionHeading helpId="flex.follow">跟随项目速度（变速）</SectionHeading>
+        <Panel title="跟随项目速度（变速）" helpId="flex.follow">
           <div className="ed-row">
             <button className={isFollowing(g) ? 'on' : ''} aria-pressed={isFollowing(g)} onClick={() => setFollow(s, g, !isFollowing(g))}>
               {isFollowing(g) ? '跟随速度：开' : '跟随速度：关'}
             </button>
           </div>
-        </section>
+        </Panel>
       )}
     </div>
   )

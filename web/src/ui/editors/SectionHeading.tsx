@@ -10,7 +10,16 @@ import { sectionHelp, type HelpEntry } from './editorHelp'
  *
  * helpId 没注册时只渲染标题，不显示按钮。
  */
-export function SectionHeading({ children, helpId }: { children: ReactNode; helpId?: string }) {
+export function SectionHeading({
+  children,
+  helpId,
+  actions,
+}: {
+  children: ReactNode
+  helpId?: string
+  /** 标题右侧的操作按钮 */
+  actions?: ReactNode
+}) {
   const s = useSession()
   const [open, setOpen] = useState(false)
   const entry = helpId ? sectionHelp(helpId, s) : null
@@ -30,6 +39,7 @@ export function SectionHeading({ children, helpId }: { children: ReactNode; help
             ?
           </button>
         )}
+        {actions !== undefined && <span className="ed-head-actions">{actions}</span>}
       </h3>
       {entry && open && <HelpBody entry={entry} />}
     </>

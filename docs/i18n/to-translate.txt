@@ -109,7 +109,6 @@ A93	升降调	ui/TransposeControl.tsx:9	Transpose
 A94	半拍	ui/editors/FlexEditor.tsx:17	Half beat
 A95	原始音频	ui/editors/PitchEditor.tsx:387	Original audio
 A96	原始音频（没分轨，伴奏会干扰，先分轨会准很多）	daw/ops.ts:518	Original audio (no separation — the backing track interferes; separating first is much more accurate)
-A97	原来的配色，适合暗环境	ui/theme.ts:40	Original palette, suited to dark rooms
 A98	原调	ui/music.ts:25	Original key
 A99	原速	ui/editors/TempoEditor.tsx:30	Original tempo
 A100	双击修改速度	ui/ControlBar.tsx:158	Double-click to edit the tempo
@@ -781,3 +780,15 @@ D196	打开	ui/SideTab.tsx:25
 D197	{0}拍号 {1}/{2}	ui/tasks.ts:177	
 D198	，跟随速度	ui/TrackHeader.tsx:110	
 D199	音量 {0}（双击回到 0）	ui/TrackHeader.tsx:100	
+
+## D 段追加：新增文案（D200 起）
+
+D200	紧凑	ui/density.ts:47	
+D201	字号不变，间距收窄，一屏放更多内容	ui/density.ts:47	
+D202	常规	ui/density.ts:48	
+D203	默认间距	ui/density.ts:48	
+D204	宽松	ui/density.ts:49	
+D205	间距加大，点起来更从容	ui/density.ts:49	
+D206	默认配色，适合暗环境	ui/themes/packs/dark.ts:7	
+D207	樱花	ui/themes/packs/sakura.ts:14	
+D208	示例主题：粉紫浅底，演示「一个文件加一套主题」	ui/themes/packs/sakura.ts:15	

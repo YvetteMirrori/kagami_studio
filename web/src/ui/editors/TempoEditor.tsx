@@ -21,9 +21,9 @@ import {
   toTempoTrack,
 } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
+import { Panel, Stat, StatGrid } from '../controls'
 import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
-import { SectionHeading } from './SectionHeading'
 
 const FACTORS = [
   { value: 0.5, label: '÷2' },
@@ -60,8 +60,7 @@ export default function TempoEditor() {
 
   return (
     <div className="editor-form columns">
-      <section className="ed-section">
-        <SectionHeading helpId="tempo.detect">速度识别{g && <span className="accent-text">：{g.name}</span>}</SectionHeading>
+      <Panel title={<>速度识别{g && <span className="accent-text">：{g.name}</span>}</>} helpId="tempo.detect">
         <div className="ed-row">
           <button disabled={!g} onClick={() => g && void run(s, () => analyzeTempo(s, g))}>
             {a ? '重新识别' : '识别速度（Beat This!）'}
@@ -74,16 +73,10 @@ export default function TempoEditor() {
         </div>
         {a && (
           <>
-            <div className="stats">
-              <div>
-                <span className="stat-label">平均速度</span>
-                <span className="stat-value">{detected?.toFixed(1) ?? '—'}</span>
-              </div>
-              <div>
-                <span className="stat-label">估计拍号</span>
-                <span className="stat-value">{meterGuess ? `${meterGuess}/${doc.beatUnit}` : '—'}</span>
-              </div>
-            </div>
+            <StatGrid>
+              <Stat label="平均速度" value={detected?.toFixed(1) ?? '—'} />
+              <Stat label="估计拍号" value={meterGuess ? `${meterGuess}/${doc.beatUnit}` : '—'} />
+            </StatGrid>
             <div className="ed-row">
               <span className="label">速度倍数</span>
               <span className="seg">
@@ -110,10 +103,9 @@ export default function TempoEditor() {
             </div>
           </>
         )}
-      </section>
+      </Panel>
 
-      <section className="ed-section">
-        <SectionHeading helpId="tempo.manual">项目速度（手动）</SectionHeading>
+      <Panel title="项目速度（手动）" helpId="tempo.manual">
         <div className="ed-row">
           <span className="label">{isTrack ? '速度轨道（可变）' : '固定速度'}</span>
           {bpmDraft !== null ? (
@@ -162,10 +154,9 @@ export default function TempoEditor() {
             </button>
           )}
         </div>
-      </section>
+      </Panel>
 
-      <section className="ed-section">
-        <SectionHeading helpId="tempo.meter">拍号</SectionHeading>
+      <Panel title="拍号" helpId="tempo.meter">
         <div className="ed-row">
           <span className="label">基本拍号</span>
           <select
@@ -231,7 +222,7 @@ export default function TempoEditor() {
           <span>/{doc.beatUnit}</span>
           <button type="submit">添加拍号变化</button>
         </form>
-      </section>
+      </Panel>
     </div>
   )
 }

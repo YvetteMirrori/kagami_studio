@@ -22,7 +22,16 @@ const pack: LangPack = {
 
     // ---- 设置：一级菜单 ----
     'settings.title': '设置',
-    'settings.cat.language': '语言',
+    'settings.cat.appearance': '外观',
+  'appearance.theme': '主题',
+  'appearance.themeHint': '换配色，不改变布局。想加新主题只要往 ui/themes/packs/ 放一个文件。',
+  'appearance.density': '界面密度',
+  'appearance.densityHint': '只改间距，不改字号。紧凑适合小屏或想一次看到更多轨。',
+  'appearance.font': '字号',
+  'appearance.fontHint': '整体等比缩放，按钮和控件会跟着变大变小。',
+  'appearance.icon': '应用图标',
+  'appearance.iconHint': '左上角和窗口图标用哪一个。',
+  'settings.cat.language': '语言',
     'settings.cat.keys': '快捷键',
     'settings.cat.pitch': '音高模型',
     'settings.cat.memory': '内存',

@@ -1,21 +1,9 @@
-D179||Nueva versión {0} disponible{1}{2}
-D180||El tempo del proyecto sigue «{0}»{1}. Con Flex activado en esta pista, el audio sigue los cambios de tempo
-D181||aún sin guardar en un archivo
-D182||el último proyecto
-D183||Último proyecto restaurado. Hay cambios {0}
-D184||el proyecto
-D185||(proyecto antiguo, convertido)
-D186||Abriendo {0}…
-D187||Se abrió {0}{1}
-D188||(clic derecho para eliminar)
-D189||Tonalidad (detectada de los acordes). ♭ / ♯ Transportar: cambia el tono de toda la canción, no el tempo ni el metrónomo; la exportación también se transpone{0}
-D190||En la línea de tiempo {0} s, unos {1} compases{2}
-D191|| - bucle
-D192||mayor
-D193||menor
-D194||Subir
-D195||Bajar
-D196||Abrir
-D197||{0}métrica {1}/{2}
-D198||, sigue el tempo
-D199||Volumen {0} (doble clic para volver a 0)
+D200||Compacto
+D201||Mismo tamaño del texto, espaciado más ajustado y más contenido por pantalla
+D202||Normal
+D203||Espaciado predeterminado
+D204||Amplio
+D205||Más espaciado, más comodidad al pulsar
+D206||Paleta predeterminada, adecuada para salas oscuras
+D207||Sakura
+D208||Tema de ejemplo: fondo claro rosa púrpura; muestra «un archivo, un tema»

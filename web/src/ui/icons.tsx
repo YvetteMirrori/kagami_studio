@@ -199,3 +199,14 @@ export function IconGear({ size = 14 }: IconProps) {
     </svg>
   )
 }
+/** 外观：调色板。三滴颜料 + 一个拇指孔，比「画刷」在 14px 下更容易认 */
+export function IconPalette({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M8 1.6c3.5 0 6.4 2.6 6.4 5.8 0 1.6-1.2 2.6-2.7 2.6h-1.3c-.9 0-1.6.7-1.6 1.6 0 .5.2.9.5 1.3.3.4.4.8.4 1.2 0 .9-.7 1.5-1.7 1.5C4.5 15.6 1.6 12.6 1.6 8.6S4.5 1.6 8 1.6z" />
+      <circle cx="5.4" cy="6.4" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="8.6" cy="5.2" r="0.9" fill="currentColor" stroke="none" />
+      <circle cx="11.2" cy="7.4" r="0.9" fill="currentColor" stroke="none" />
+    </svg>
+  )
+}
