@@ -1,0 +1,277 @@
+/* 状态栏的小节选区（外框 / 步进 / 滚轮）与控制条横滑底边滑块。
+   顺序：.bar-step:active、.bar-wheel-item 的选中态等覆盖规则必须排在其基础规则之后。 */
+/* ==========================================================================
+   状态栏「按小节选区」：外框 + 步进箭头 + 滑块抽屉
+   --------------------------------------------------------------------------
+   原来是两个裸的 number 输入框，只能一个个敲数字。
+   现在：外框把「起 – 止」括成一个整体，每个数字带 ▾/▴ 按一下加减一，
+   右边的「滑块」按钮滑出一个抽屉，两个 range 一次拖到位。
+   ========================================================================== */
+
+.bar-label {
+  flex: none;
+}
+
+/* 还没导入音频：这一整块没有意义，压暗一档 */
+.bar-select.empty {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+/* 把「1 – 8」括起来的外框 */
+.bar-frame {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.1rem 0.3rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--bg2);
+}
+
+.bar-dash {
+  color: var(--muted);
+  padding: 0 0.1rem;
+}
+
+/* 数字 + 两个箭头 */
+.bar-spin {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.bar-spin input {
+  /* 覆盖 .bar-select input 的固定宽度：这里两侧有按钮了 */
+  width: 2.6rem !important;
+  border-radius: 0 !important;
+  border-left: none !important;
+  border-right: none !important;
+  text-align: center;
+  background: transparent;
+}
+
+.bar-step {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: var(--ctl-h-sm);
+  min-height: var(--ctl-h-sm);
+  padding: 0;
+  font-size: 0.6rem;
+  line-height: 1;
+  color: var(--muted);
+  background: var(--bg3);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  /* 连点加减别触发双击缩放 */
+  touch-action: manipulation;
+}
+
+.bar-spin .bar-step:first-child {
+  border-radius: 0.3rem 0 0 0.3rem;
+}
+
+.bar-spin .bar-step:last-child {
+  border-radius: 0 0.3rem 0.3rem 0;
+}
+
+@media (hover: hover) {
+  .bar-step:hover {
+    background: var(--bg4, var(--bg3));
+    color: var(--text);
+  }
+}
+
+.bar-step:active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+/* 「滑块」入口 */
+.bar-wheel-btn {
+  /* 符号按钮：只放一个 ⇕，不占文字宽度 */
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0;
+  font-size: 0.867rem;
+  line-height: 1;
+  color: var(--muted);
+}
+
+.bar-wheel-btn.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+
+/* ==========================================================================
+   小节滚轮：贴在外框正上方、同宽、向上弹出
+   --------------------------------------------------------------------------
+   两个竖滚轮各管一个数字（起始 / 结束）。中间那一格是当前值，用强调色；
+   上下几格变淡，靠一层 mask 渐隐，看着像真的滚筒。
+   ========================================================================== */
+
+.bar-wheel-catch {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  /* 不压暗：弹出框就贴在手边，压暗反而挡住外框 */
+  background: transparent;
+}
+
+.bar-wheel-pop {
+  position: fixed;
+  z-index: 61;
+  display: flex;
+  align-items: stretch;
+  /* 外框那一条的上下内边距 */
+  padding: 0.2rem 0.3rem;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 0.45rem;
+  box-shadow: 0 -8px 24px rgb(0 0 0 / 0.28);
+  animation: bar-wheel-up 0.16s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes bar-wheel-up {
+  from {
+    transform: translateY(0.4rem) scaleY(0.9);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0) scaleY(1);
+    opacity: 1;
+  }
+}
+
+.bar-wheel {
+  flex: 1;
+  min-width: 0;
+  /* 三格高：上下两格露一半，中间那格是选中的 */
+  height: calc(3 * 32px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  /* 靠近上下边缘的字渐隐，像滚筒 */
+  mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 28%, #000 72%, transparent 100%);
+}
+
+.bar-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+/* 上下垫的那一格，让首尾也能滚到中间 */
+.bar-wheel-pad {
+  height: 32px;
+}
+
+.bar-wheel-item {
+  height: 32px;
+  display: grid;
+  place-items: center;
+  scroll-snap-align: center;
+  font-size: 0.867rem;
+  line-height: 1;
+  color: var(--muted);
+  opacity: 0.4;
+  transition: opacity 0.12s, color 0.12s;
+  /* 数字别被长按选中 */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 中间那格：强调色 + 加粗 + 不透明 */
+.bar-wheel-item.on {
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 1rem;
+  opacity: 1;
+}
+
+.bar-wheel-sep {
+  flex: none;
+  align-self: center;
+  padding: 0 0.15rem;
+  color: var(--muted);
+  font-size: 0.867rem;
+}
+
+/* ==========================================================================
+   控制条中间那段：可横滑 + 底边拖动条
+   --------------------------------------------------------------------------
+   原来只有 overflow-x: auto（滚动条还藏了），字号调大后按钮放不下，
+   用户看不到「还能往右滑」的提示。现在底边有一条可拖的滑块，只在溢出时出现。
+   ========================================================================== */
+
+.cb-scroll-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+/* 底边那条轨道：平时不存在，溢出时出现 */
+.cb-hbar {
+  position: absolute;
+  left: 0.3rem;
+  right: 0.3rem;
+  /* 控制条按钮区下面还有一条空白，滑块放在那里，别压在按钮上 */
+  bottom: -10px;
+  /* 10px 是手指的命中区，真正画出来的轨道只有 3px（见 ::before） */
+  height: 10px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.cb-hbar::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 3px;
+  border-radius: var(--r2);
+  background: var(--line);
+}
+
+.cb-hbar.on {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.cb-hbar-thumb {
+  position: absolute;
+  left: 0;
+  top: 3px;
+  height: 5px;
+  border-radius: var(--r3);
+  background: var(--line-strong);
+  /* 拖动时别让页面跟着滚 */
+  touch-action: none;
+  cursor: grab;
+}
+
+.cb-hbar-thumb:active {
+  background: var(--accent);
+  cursor: grabbing;
+}
+
+@media (hover: hover) {
+  .cb-hbar.on:hover .cb-hbar-thumb {
+    background: var(--muted);
+  }
+}
+

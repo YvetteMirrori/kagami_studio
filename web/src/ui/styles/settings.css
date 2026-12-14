@@ -1,0 +1,348 @@
+/* 设置：内存墙、菜单图标与二级菜单、二级面板、语言列表与 RTL 修正。
+   顺序：文件末尾的 RTL 覆盖依赖前面的尺寸 / 布局规则，必须保持最后。 */
+/* ---- 设置：内存墙 ---- */
+/*
+ * 复用 .quick-cfg 的外壳（遮罩 / 头部 / 滚动区 / 底部按钮），这里只加内容部分的样式。
+ * 尺寸用 rem，跟着「个性化 → 字号」一起缩放。
+ */
+.mem-sec {
+  padding: var(--s14) var(--s16);
+  border-bottom: 1px solid var(--line);
+}
+.mem-sec:last-child {
+  border-bottom: none;
+}
+.mem-sec-title {
+  font-size: 0.867rem;
+  font-weight: 600;
+  margin-bottom: var(--s6);
+}
+.mem-sec-hint {
+  margin: 0 0 var(--s12);
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.55;
+}
+.mem-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.mem-toggle input {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mem-field {
+  margin-top: var(--s14);
+}
+.mem-field.off {
+  opacity: 0.45;
+}
+.mem-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  font-size: 0.867rem;
+  margin-bottom: var(--s8);
+}
+.mem-value {
+  color: var(--accent);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.mem-field input[type='range'] {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.mem-field input[type='range']:disabled {
+  cursor: default;
+}
+.mem-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 0.733rem;
+  margin-top: var(--s2);
+}
+.mem-actions {
+  margin-top: var(--s10);
+}
+.mem-actions .quick-cfg-btn {
+  font-size: 0.8rem;
+  padding: var(--s5) var(--s10);
+}
+.mem-grid {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--s5) var(--s14);
+  font-size: 0.8rem;
+}
+.mem-grid > span:nth-child(odd) {
+  color: var(--muted);
+}
+.mem-grid > span:nth-child(even) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mem-over {
+  color: #ff7a7a;
+  font-weight: 600;
+}
+.mem-warn {
+  margin: var(--s8) 0 0;
+  color: #ff7a7a;
+  font-size: 0.8rem;
+}
+.mem-err {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.mem-log {
+  margin: var(--s6) 0 0;
+  padding-left: 18px;
+  font-size: 0.78rem;
+  color: var(--muted);
+  line-height: 1.6;
+}
+/* ---- 菜单：图标与二级菜单 ---- */
+.menu-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  color: var(--muted);
+}
+.menu-item:hover:not(:disabled) .menu-icon {
+  color: inherit;
+}
+.menu-arrow {
+  display: inline-flex;
+  align-items: center;
+  color: var(--shortcut);
+}
+.menu-item.has-sub:hover:not(:disabled) .menu-arrow {
+  color: inherit;
+}
+/* 二级菜单继承 .menu 的定位与外观，只补一条左边框表示从属关系 */
+.menu-sub {
+  min-width: 180px;
+  animation-duration: 90ms;
+}
+
+/* ---- 设置：二级面板 ---- */
+.settings {
+  width: min(760px, 92vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r10);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+.settings-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
+.settings-nav {
+  width: 168px;
+  flex: none;
+  padding: var(--s10) var(--s8);
+  border-right: 1px solid var(--line);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+}
+.settings-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: none;
+  background: transparent;
+  color: var(--fg, inherit);
+  text-align: left;
+  padding: var(--s8) var(--s10);
+  border-radius: var(--r6);
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.settings-nav-item:hover {
+  background: var(--bg3);
+}
+.settings-nav-item.on {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.settings-nav-icon {
+  display: inline-flex;
+  align-items: center;
+  color: var(--muted);
+}
+.settings-nav-item.on .settings-nav-icon {
+  color: var(--accent);
+}
+.settings-nav-label {
+  flex: 1;
+}
+.settings-panel {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.settings-panel .mem-sec {
+  border-bottom: none;
+}
+
+/* ---- 设置：语言列表 ---- */
+.lang-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+.lang-item {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: inherit;
+  text-align: left;
+  padding: 9px var(--s12);
+  border-radius: 7px;
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+.lang-item:hover {
+  border-color: var(--line-strong);
+}
+.lang-item.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.lang-check {
+  width: 14px;
+  color: var(--accent);
+}
+.lang-native {
+  font-weight: 600;
+}
+.lang-english {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.lang-code {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.733rem;
+  font-variant-numeric: tabular-nums;
+}
+.lang-pack-hint {
+  margin-top: var(--s14);
+  margin-bottom: 0;
+}
+.mem-title-2 {
+  margin-top: var(--s16);
+}
+/* ---- RTL：时间与音频相关的区域固定左→右 ---- */
+/*
+ * 阿拉伯语 / 希伯来语这类 RTL 语言，浏览器会把整页镜像（文本右对齐、flex 主轴反向、
+ * grid 列序反向）。这对菜单、设置、对话框是对的，但对 DAW 不合适：
+ * 时间轴在哪个语言下都是左→右推进的，Logic / Ableton 在 RTL 语言下也不镜像时间轴。
+ *
+ * 所以这里只把「时间与音频」相关的几块拉回 LTR，纯文字区域继续跟随 rtl：
+ *   · .control-bar —— 走带按钮组、显示屏（物理顺序 = 时间顺序，不能反）
+ *   · .arrange     —— 标尺 + 轨道头 + 画布（画布内容本来就是左→右画的）
+ *   · .statusbar   —— 小节 / 拍 的位置读数
+ * direction 会继承，所以里面的子元素跟着一起回到 LTR。
+ */
+html[dir='rtl'] .control-bar,
+html[dir='rtl'] .arrange,
+html[dir='rtl'] .statusbar {
+  direction: ltr;
+}
+/* ---- 语言：导入语言包 / 自定义标记 ---- */
+/* 每行 = 语言项 + 可选的删除按钮。行本身负责高亮背景，里面的 button 透明，
+   这样「删除」不会跟着整行点击一起触发。 */
+.lang-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  border-radius: var(--r8);
+}
+
+.lang-row.on {
+  background: var(--accent-dim, rgba(120, 130, 255, 0.16));
+}
+
+.lang-row .lang-item {
+  flex: 1;
+  background: transparent;
+}
+
+.lang-row.on .lang-item {
+  background: transparent;
+}
+
+.lang-tag {
+  font-size: var(--f10);
+  padding: var(--s1) var(--s5);
+  border-radius: var(--r4);
+  border: 1px solid var(--line, rgba(255, 255, 255, 0.16));
+  color: var(--text-dim, rgba(255, 255, 255, 0.55));
+  margin-left: var(--s6);
+}
+
+.lang-del {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  margin-right: var(--s6);
+  border: 1px solid transparent;
+  border-radius: var(--r6);
+  background: transparent;
+  color: var(--text-dim, rgba(255, 255, 255, 0.55));
+  cursor: pointer;
+  font-size: var(--f12);
+  line-height: 1;
+}
+
+.lang-del:hover {
+  color: #ff6b6b;
+  border-color: rgba(255, 107, 107, 0.4);
+}
+
+.lang-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  margin-top: var(--s12);
+  flex-wrap: wrap;
+}
+
+.lang-actions-hint {
+  font-size: 11.5px;
+  color: var(--text-dim, rgba(255, 255, 255, 0.5));
+}
+
+.lang-msg {
+  margin: var(--s8) 0 0;
+  font-size: var(--f12);
+}
+
+.lang-msg.ok {
+  color: #4ade80;
+}
+
+.lang-msg.err {
+  color: #ff6b6b;
+}

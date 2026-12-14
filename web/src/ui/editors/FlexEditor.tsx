@@ -3,7 +3,7 @@ import { activeMarkers, isMoved, resetFlex } from '../../audio/flex'
 import { isFollowing } from '../../daw/follow'
 import { currentGroup, detectFlex, quantizeFlex, setFlexOn, setFollow } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
-import { EmptyState, Panel } from '../controls'
+import { EditorForm, EditorRow, EmptyState, Panel } from '../controls'
 import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
 
@@ -35,7 +35,7 @@ export default function FlexEditor() {
   const patch = (p: Partial<typeof g>, coalesce?: string) => s.dispatch({ type: 'group', id: g.id, patch: p, coalesce })
 
   return (
-    <div className="editor-form">
+    <EditorForm>
       <Panel
         title={
           <>
@@ -45,7 +45,7 @@ export default function FlexEditor() {
         }
         helpId="flex.intro"
       >
-        <div className="ed-row">
+        <EditorRow>
           <button className={g.flexOn ? 'on flex' : ''} onClick={() => setFlexOn(s, g, !g.flexOn)} aria-pressed={g.flexOn}>
             Flex {g.flexOn ? '开' : '关'}
           </button>
@@ -58,13 +58,13 @@ export default function FlexEditor() {
               {active.length} 个标记 · {moved} 个已移动
             </span>
           )}
-        </div>
+        </EditorRow>
       </Panel>
 
       {flex && (
         <section className="ed-section">
           <h3>灵敏度与量化</h3>
-          <div className="ed-row">
+          <EditorRow>
             <label>
               灵敏度
               <input
@@ -94,19 +94,19 @@ export default function FlexEditor() {
             <button disabled={!moved} onClick={() => patch({ flex: resetFlex(flex) })}>
               复原
             </button>
-          </div>
+          </EditorRow>
         </section>
       )}
 
       {g.flexOn && (
         <Panel title="跟随项目速度（变速）" helpId="flex.follow">
-          <div className="ed-row">
+          <EditorRow>
             <button className={isFollowing(g) ? 'on' : ''} aria-pressed={isFollowing(g)} onClick={() => setFollow(s, g, !isFollowing(g))}>
               {isFollowing(g) ? '跟随速度：开' : '跟随速度：关'}
             </button>
-          </div>
+          </EditorRow>
         </Panel>
       )}
-    </div>
+    </EditorForm>
   )
 }

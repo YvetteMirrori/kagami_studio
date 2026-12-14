@@ -5,6 +5,7 @@ import { MAX_DB, MIN_DB } from '../../audio/mixer'
 import { bounce } from '../../daw/bounce'
 import { projectEnd } from '../../daw/regions'
 import { useSession } from '../../daw/sessionContext'
+import { EmptyState } from '../controls'
 
 /** 调音台：每条轨一条通道（声像、推子、电平表、静音 / 独奏、导出），加节拍器和主通道 */
 export default function Mixer() {
@@ -71,7 +72,7 @@ export default function Mixer() {
           }
         />
       ))}
-      {doc.tracks.length === 0 && <div className="mixer-empty">导入音频后，每条轨会在这里有一条通道</div>}
+      {doc.tracks.length === 0 && <EmptyState variant="mixer">导入音频后，每条轨会在这里有一条通道</EmptyState>}
       <div className="mixer-sep" />
       <Strip
         name="主输出"

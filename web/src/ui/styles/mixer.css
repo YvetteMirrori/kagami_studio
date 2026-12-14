@@ -1,0 +1,147 @@
+/* 调音台：通道条、推子、电平表与导出按钮。 */
+/* —— 调音台 —— */
+.mixer {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s4);
+  height: 100%;
+  padding: var(--s6) var(--s8);
+  overflow-x: auto;
+}
+
+.mixer-sep {
+  width: 1px;
+  background: var(--line-strong);
+  margin: 0 var(--s4);
+  flex: none;
+}
+
+.mixer-empty {
+  align-self: center;
+  color: var(--muted);
+  padding: 0 var(--s20);
+}
+
+.strip {
+  /* 触摸版：74px → 94px，推子和按钮都更好点 */
+  width: 94px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s6);
+  padding: var(--s6) var(--s6) 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  min-height: 240px;
+}
+
+.strip.current {
+  border-color: var(--accent);
+}
+
+.strip.master {
+  background: #2b2a30;
+}
+
+.strip-pan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  height: 30px;
+  justify-content: center;
+}
+
+.strip-pan input {
+  width: 60px;
+}
+
+.strip-small {
+  font-size: 0.6rem;
+  color: var(--muted);
+}
+
+.strip-fader {
+  flex: 1;
+  min-height: 60px;
+  display: flex;
+  align-items: stretch;
+  gap: var(--s6);
+}
+
+.vfader {
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 22px;
+  height: 100%;
+  margin: 0;
+}
+
+.meter {
+  position: relative;
+  width: 7px;
+  background: #0f1012;
+  border-radius: var(--r2);
+  overflow: hidden;
+  --level: 0;
+  --peak: 0;
+}
+
+.meter-fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--level) * 100%);
+  background: linear-gradient(to top, #39c58a 0%, #39c58a 70%, #e5c14a 88%, #ff5b6b 100%);
+  background-size: 100% calc(100% / max(var(--level), 0.0001));
+  background-position: bottom;
+}
+
+.meter-peak {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  bottom: calc(var(--peak) * 100%);
+  background: #f2f3f5;
+  opacity: 0.8;
+}
+
+.meter.clip {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+
+.strip-db {
+  font-size: 0.667rem;
+  color: var(--muted);
+}
+
+.strip-buttons {
+  display: flex;
+  gap: var(--s3);
+  min-height: 18px;
+}
+
+.strip-export {
+  height: 18px;
+  font-size: 0.667rem;
+  padding: 0 var(--s6);
+}
+
+.strip-name {
+  align-self: stretch;
+  margin: 0 -var(--s4);
+  padding: var(--s3) var(--s4);
+  border-top: 3px solid;
+  text-align: center;
+  /* 调音台通道名：和轨道名、检查器同一档 */
+  font-size: 0.867rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  background: var(--bg1);
+  border-radius: 0 0 var(--r4) var(--r4);
+}
+

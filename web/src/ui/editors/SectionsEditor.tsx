@@ -15,7 +15,7 @@ import {
 } from '../../daw/markers'
 import { useSession } from '../../daw/sessionContext'
 import type { Doc } from '../../daw/types'
-import { InlineHelp } from './SectionHeading'
+import { Block, EmptyState } from '../controls'
 
 /**
  * 「段落」页：标记 + 命名循环。
@@ -34,17 +34,18 @@ export default function SectionsEditor() {
 
   return (
     <div className="sections-editor">
-      <section className="sec-block">
-        <header className="sec-head">
-          <h3>段落标记</h3>
-          <span className="hint">{markers.length ? `${markers.length} 个` : '还没有'}</span>
-          <InlineHelp helpId="sections.markers" />
+      <Block
+        title="段落标记"
+        hint={markers.length ? `${markers.length} 个` : '还没有'}
+        helpId="sections.markers"
+        actions={
           <button className="sec-add" onClick={() => addMarkerAtPlayhead(s)} title="在播放头位置加一个标记">
             + 在播放头加
           </button>
-        </header>
+        }
+      >
         {markers.length === 0 ? (
-          <p className="sec-empty">把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。</p>
+          <EmptyState variant="section">把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。</EmptyState>
         ) : (
           <ul className="sec-list">
             {markers.map((m) => {
@@ -84,19 +85,20 @@ export default function SectionsEditor() {
             })}
           </ul>
         )}
-      </section>
+      </Block>
 
-      <section className="sec-block">
-        <header className="sec-head">
-          <h3>循环</h3>
-          <span className="hint">{doc.loops.length ? `${doc.loops.length} 条` : '还没有'}</span>
-          <InlineHelp helpId="sections.loops" />
+      <Block
+        title="循环"
+        hint={doc.loops.length ? `${doc.loops.length} 条` : '还没有'}
+        helpId="sections.loops"
+        actions={
           <button className="sec-add" onClick={() => addLoopFromRange(s)} disabled={!ui.range} title="把编排区里的选区存成一条循环">
             + 存选区
           </button>
-        </header>
+        }
+      >
         {doc.loops.length === 0 ? (
-          <p className="sec-empty">在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。</p>
+          <EmptyState variant="section">在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。</EmptyState>
         ) : (
           <ul className="sec-list">
             {doc.loops.map((l) => {
@@ -134,12 +136,9 @@ export default function SectionsEditor() {
             })}
           </ul>
         )}
-      </section>
+      </Block>
 
-      <section className="sec-block sec-now">
-        <header className="sec-head">
-          <h3>现在</h3>
-        </header>
+      <Block title="现在" className="sec-now">
         <div className="sec-now-body">
           <span>
             当前段落：<b>{markerAt(doc.markers, ui.cycle?.start ?? 0)?.name ?? '（未标记）'}</b>
@@ -149,7 +148,7 @@ export default function SectionsEditor() {
             <b>{ui.cycleOn && ui.cycle ? `${formatBarBeat(doc.meters, ui.cycle.start)} – ${formatBarBeat(doc.meters, ui.cycle.end)}` : '关'}</b>
           </span>
         </div>
-      </section>
+      </Block>
     </div>
   )
 }

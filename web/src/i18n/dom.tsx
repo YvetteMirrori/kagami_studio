@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { installCanvasI18n, setCanvasTranslator } from './canvas'
 
 import { useLang } from './index'
+import { compile, fill } from './template'
 
 /**
  * 把界面上的中文原文替换成当前语言。
@@ -24,37 +25,6 @@ import { useLang } from './index'
 
 const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'] as const
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CANVAS', 'CODE'])
-
-/**
- * 把「已选择 {0} 个片段」这类模板原文编成正则，捕获组按顺序填进译文。
- *
- * 注意键的形式：源码里写的是模板字符串 `${...}`，但清单和译文表在生成时
- * 已经统一规范化成 `{0} {1}`（见 tools/make-i18n-list.py 的 canonical()）。
- * 所以这里必须按 `{n}` 切 —— 早先按 `${...}` 切，导致**所有模板键在运行时
- * 都不生效**（139 条），界面上「剪切选中的片段（Ctrl+X）」这类提示一直是中文。
- */
-function compile(key: string): { re: RegExp; slots: number; literals: number } | null {
-  if (!/\{\d+\}/.test(key)) return null
-  let slots = 0
-  let literals = 0
-  const parts = key.split(/\{\d+\}/)
-  let src = '^'
-  parts.forEach((part, i) => {
-    // 字面部分的总长度：用来判断这个模板是否过于宽松（`{0}{1}` 这种等于万能通配）
-    literals += part.trim().length
-    src += part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    if (i < parts.length - 1) {
-      src += '([\\s\\S]*?)'
-      slots += 1
-    }
-  })
-  src += '$'
-  return { re: new RegExp(src), slots, literals }
-}
-
-function fill(output: string, groups: string[]): string {
-  return output.replace(/\{(\d+)\}/g, (_, i: string) => groups[Number(i)] ?? '')
-}
 
 // 原文记录放在模块级：跨语言切换必须复用同一份，否则切过去以后会把
 // 「上一次的译文」当成原文，界面就停在上一种语言不动了（实测过）。

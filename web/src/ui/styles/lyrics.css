@@ -1,0 +1,402 @@
+/* 歌词：编辑区、粘贴框、歌词行、升降调与时间轴人声音高线。
+   顺序：.lyric-row.playing.selected / .lyric-row.selected button 等覆盖规则必须排在其基础规则之后。 */
+/* ============================== 歌词 ============================== */
+
+.global.lyrics-row {
+  height: 28px;
+}
+
+.lyrics-lane {
+  cursor: pointer;
+}
+
+.lane-input.wide {
+  width: 320px;
+}
+
+.lyrics-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.lyrics-editor .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 var(--s4);
+}
+
+.paste-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+  padding: var(--s8) var(--s10);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.paste-box textarea {
+  height: 120px;
+  resize: vertical;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r4);
+  padding: var(--s6) var(--s8);
+}
+
+.lyrics-list {
+  flex: 1;
+  overflow: auto;
+  padding: var(--s4) var(--s10) var(--s10);
+}
+
+.lyric-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r4);
+  user-select: none;
+}
+
+.lyric-row.playing {
+  background: rgb(224 112 138 / 0.14);
+}
+
+.lyric-row.selected {
+  outline: 1px solid #e0708a;
+  background: rgb(224 112 138 / 0.22);
+}
+
+.lyric-row.playing.selected {
+  background: rgb(224 112 138 / 0.3);
+}
+
+.lyrics-list:focus {
+  outline: none;
+}
+
+.lyrics-hint {
+  margin-left: auto;
+  color: var(--dim);
+  font-size: 0.733rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+
+.lyrics-hint kbd {
+  font: inherit;
+  font-weight: 600;
+  color: var(--text);
+  padding: 0 var(--s4);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r3);
+}
+
+.lyric-num {
+  width: 26px;
+  text-align: right;
+  color: var(--dim);
+  font-size: 0.733rem;
+}
+
+.lyric-time {
+  width: 74px;
+  padding: var(--s2) var(--s4);
+}
+
+/* 输入框 + 注音预览的竖排容器 */
+.lyric-text-col {
+  flex: 1;
+  min-width: 120px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s1);
+}
+
+.lyric-text {
+  flex: none;
+  width: 100%;
+  /* 跟着元素的 dir 走：ltr 左对齐，RTL（阿拉伯语/希伯来语）右对齐。
+     配合 input 上的 dir="auto"，RTL 歌词就会贴着右边显示。 */
+  text-align: start;
+}
+
+/* 注音预览：正文 + 上方小字。
+   和 canvas 里画的是同一份解析结果，用来确认输入的括号写法被认对了。 */
+.lyric-ruby {
+  font-size: 0.8rem;
+  line-height: 1.15;
+  color: var(--text);
+  opacity: 0.72;
+  padding: 0 var(--s6) var(--s1);
+  user-select: text;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.lyric-ruby rt {
+  font-size: 0.62rem;
+  color: var(--dim);
+  letter-spacing: 0.02em;
+}
+
+.lyric-row button:not(.lyric-time) {
+  opacity: 0.55;
+}
+
+.lyric-row.selected button {
+  opacity: 1;
+}
+
+@media (hover: hover) {
+
+
+.lyric-row:hover button {
+  opacity: 1;
+}
+}
+
+
+/* —— 升降调 —— */
+.transpose {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.transpose button {
+  min-width: 26px;
+  padding: var(--s2) var(--s6);
+}
+.transpose .transpose-value {
+  min-width: 34px;
+  text-align: center;
+}
+.transpose .transpose-value:disabled {
+  opacity: 1;
+  color: var(--muted);
+}
+.transpose.shifted .transpose-value {
+  color: var(--cycle-ink); /* 原来写死 #ffd27a，浅色底上几乎看不见 */
+  border-color: var(--cycle);
+}
+.lcd-key-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.lcd-btn,
+.lcd-reset {
+  padding: 0 var(--s3);
+  border: none;
+  background: none;
+  color: var(--lcd-label);
+  font-size: 0.867rem;
+  line-height: 1.1;
+  /* 用 rem：这里的 font-size 是 0.867rem，em 会按 15.6px 算，偏小 */
+  min-width: 1.4rem;
+  /* 和 .lcd-cell 的值区一样高（1.55rem），否则调性那一行会把标签顶下去 */
+  min-height: 1.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: auto;
+}
+@media (hover: hover) {
+
+.lcd-btn:hover:not(:disabled),
+.lcd-reset:hover:not(:disabled) {
+  background: var(--lcd-divider);
+  color: var(--lcd-text);
+}
+}
+
+/*
+ * .lcd-reset 一般跟着所在行的字号走；但移调那行同时带 .lcd-label，
+ * 必须跟标签一样是 0.6rem。
+ *
+ * 原来这里无条件写 font-size: inherit，会盖掉 .lcd-label 的 0.6rem
+ * （同优先级、后写为准），继承 .lcd-cell 的 1rem —— 比旁边的「调」
+ * 「拍号」「BPM」大了 67%，所以一移调那行字看着格外大。
+ */
+.lcd-reset:not(.lcd-label) {
+  font-size: inherit;
+}
+.lcd-cell.key-cell {
+  padding: 0 var(--s6);
+}
+.lcd-cell.shifted .lcd-value,
+.lcd-cell.shifted .lcd-label {
+  color: var(--cycle-ink);
+}
+
+/*
+ * LCD 里的 ♭ / ♯ 现在是内联 SVG（原来用 U+266D / U+266F 字符，
+ * 各系统字体的形状和粗细不同）。尺寸跟着按钮字号走。
+ */
+.lcd-btn svg {
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+
+/* 「关于」里的折叠箭头同理（原来是 ▾ / ▸）。.about-caret 自身宽度是 0.9em，别撑破 */
+.about-caret svg {
+  display: block;
+  width: 0.9em;
+  height: 0.9em;
+}
+
+/*
+ * 以前这里按屏幕宽度隐藏缩放滑块、压缩 LCD 内边距。
+ * 现在控制条中间是横向滑动区，溢出会自己滑，不需要再靠媒体查询硬塞，
+ * 所以整段删掉了。
+ */
+
+/* —— 人声音高线 —— */
+.pitch-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+.pitch-editor .sep {
+  width: 1px;
+  align-self: stretch;
+  background: var(--line);
+  margin: 0 var(--s4);
+}
+.pitch-editor .check {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+.pitch-editor .warn {
+  color: var(--cycle-ink); /* 原来写死 #ffd27a，浅色底上几乎看不见 */
+}
+.pitch-readout {
+  margin-left: auto;
+  color: var(--muted);
+  min-width: 190px;
+  text-align: right;
+}
+.pitch-canvas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.pitch-canvas canvas {
+  position: absolute;
+  inset: 0;
+}
+.pitch-empty {
+  position: absolute;
+  left: 60px;
+  right: 20px;
+  top: 40px;
+  color: var(--muted);
+  line-height: 1.7;
+  pointer-events: none;
+}
+.pitch-legend {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  color: var(--muted);
+  font-size: 0.733rem;
+}
+.pitch-legend i {
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  border-radius: var(--r2);
+}
+.pitch-legend .check {
+  gap: var(--s4);
+  margin-left: var(--s4);
+  cursor: pointer;
+}
+.pitch-take-row {
+  display: flex;
+  flex: none;
+  height: 40px;
+  border-top: 1px solid var(--line);
+}
+.pitch-rec-cell {
+  width: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg2); /* 原来写死深色，浅色主题下是块黑 */
+  border-right: 1px solid var(--line);
+}
+.rec-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.rec-btn span {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e5484d;
+}
+.rec-btn.on {
+  border-color: #e5484d;
+  background: rgb(229 72 77 / 0.18);
+  animation: rec-pulse 1s ease-in-out infinite;
+}
+.rec-btn.on span {
+  border-radius: var(--r2);
+  width: 10px;
+  height: 10px;
+}
+@keyframes rec-pulse {
+  50% {
+    box-shadow: 0 0 0 3px rgb(229 72 77 / 0.3);
+  }
+}
+.pitch-take {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.pitch-take canvas {
+  position: absolute;
+  inset: 0;
+}
+.pitch-take-bar {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  padding: var(--s2) var(--s4) var(--s2) var(--s8);
+  border-radius: var(--r4);
+  background: var(--menu-bg);
+  cursor: default;
+}
+.pitch-take-bar .warn {
+  color: var(--cycle-ink);
+}
+.rec-live {
+  color: var(--danger);
+  font-weight: 600;
+}
+

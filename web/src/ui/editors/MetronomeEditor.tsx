@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { engine } from '../../audio/engine'
 import { defaultPattern, type StepLevel } from '../../audio/metronome'
 import { useSession } from '../../daw/sessionContext'
-import { Panel } from '../controls'
+import { EditorForm, EditorRow, Panel } from '../controls'
 
 const SUBDIVISIONS = [
   { value: 1, label: '不细分' },
@@ -69,9 +69,9 @@ export default function MetronomeEditor() {
   }
 
   return (
-    <div className="editor-form">
+    <EditorForm>
       <Panel title={<>步进图案（{perBar}/{doc.beatUnit}）</>} helpId="metronome.pattern">
-        <div className="ed-row">
+        <EditorRow>
           <label>
             细分
             <select value={sub} onChange={(e) => setSub(Number(e.target.value))} aria-label="细分">
@@ -92,7 +92,7 @@ export default function MetronomeEditor() {
           <button onClick={() => s.dispatch({ type: 'patch', patch: { pattern: defaultPattern({ beatsPerBar: perBar, beatUnit: doc.beatUnit, subdivision: sub }) } })}>
             恢复默认
           </button>
-        </div>
+        </EditorRow>
         <div className="steps" role="group" aria-label="步进音序器">
           {doc.pattern.map((level, i) => (
             <button
@@ -108,7 +108,7 @@ export default function MetronomeEditor() {
         </div>
       </Panel>
       <Panel title="声音延迟" helpId="metronome.latency">
-        <div className="ed-row">
+        <EditorRow>
           <input
             type="range"
             min={0}
@@ -134,8 +134,8 @@ export default function MetronomeEditor() {
               跟着节拍器敲这里（{taps.length}/{MEASURE_TAPS}）
             </button>
           )}
-        </div>
+        </EditorRow>
       </Panel>
-    </div>
+    </EditorForm>
   )
 }

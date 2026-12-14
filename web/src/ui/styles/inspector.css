@@ -1,0 +1,124 @@
+/* 检查器：.main-row 主行布局、属性网格、声像 / Flex 控件与工具按钮。 */
+/* ============================== 检查器、工具、Flex 开关 ============================== */
+.main-row {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main-row .arrange {
+  flex: 1;
+  min-width: 0;
+}
+
+.inspector {
+  width: 220px;
+  flex: none;
+  overflow-y: auto;
+  background: var(--bg1);
+  border-right: 1px solid #0d0d0f;
+  padding: var(--s4) 0;
+}
+
+.insp-section {
+  padding: var(--s6) var(--s10) var(--s8);
+  border-bottom: 1px solid var(--line);
+}
+
+/*
+ * 检查器（左侧面板）的字号统一到「正文」这一档。
+ *
+ * 原来这三处都是 0.733rem，而菜单栏和控制栏是 0.867rem，左边看起来就小一号。
+ * 现在内容用正文档（0.867rem），只有提示句保留小一档。
+ */
+.insp-section h4 {
+  margin: 0 0 var(--s6);
+  font-size: 0.867rem;
+  color: var(--muted);
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insp-section p {
+  margin: var(--s4) 0;
+  font-size: 0.8rem;
+}
+
+.insp-grid {
+  display: grid;
+  /* 标签列加宽到 72px：“源内起止”“时间线”这类四字标签在 64px 下会折行 */
+  grid-template-columns: 72px 1fr;
+  gap: var(--s4) var(--s6);
+  margin: 0;
+  font-size: 0.867rem;
+  align-items: center;
+}
+
+.insp-grid dt {
+  color: var(--muted);
+}
+
+.insp-grid dd {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insp-grid select {
+  width: 100%;
+  font-size: 0.867rem;
+}
+
+.insp-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  margin: var(--s4) 0;
+}
+
+.insp-strip label {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  /* 和检查器其他内容同一档 */
+  font-size: 0.867rem;
+  color: var(--muted);
+  margin: var(--s4) 0;
+}
+
+.insp-strip input[type='range'] {
+  flex: 1;
+  min-width: 0;
+}
+
+.tool-btn {
+  width: 26px;
+  padding: 0;
+}
+
+.flex-toggle {
+  height: 18px;
+  font-size: 0.667rem;
+  padding: 0 var(--s5);
+  font-weight: 700;
+}
+
+.flex-toggle.busy {
+  animation: blink 0.8s infinite alternate;
+}
+
+.tempo-readout {
+  position: absolute;
+  top: 2px;
+  padding: var(--s1) var(--s6);
+  border-radius: var(--r3);
+  background: #0f1a17;
+  color: var(--lcd-text);
+  font-size: 0.733rem;
+  pointer-events: none;
+  z-index: 3;
+}
+

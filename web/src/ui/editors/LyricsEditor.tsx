@@ -4,7 +4,7 @@ import { classifyLyrics, deleteLyrics, hasRuby, insertLyric, langOf, lrcTime, ly
 import type { LyricLine } from '../../daw/types'
 import { useSession, type Session } from '../../daw/sessionContext'
 import { importLyricsText } from '../lyricsImport'
-import { EmptyState } from '../controls'
+import { EditorRow, EmptyState } from '../controls'
 import { closestFrom, isTypingTarget } from '../dom'
 
 /** 一路打点的快捷键：把播放头的时间给选中的那句，然后选到下一句 */
@@ -118,7 +118,7 @@ export default function LyricsEditor() {
 
   return (
     <div className="lyrics-editor">
-      <div className="ed-row toolbar-row">
+      <EditorRow className="toolbar-row">
         <button className={paste !== null ? 'on' : ''} onClick={() => setPaste(paste === null ? '' : null)}>
           粘贴歌词
         </button>
@@ -167,7 +167,7 @@ export default function LyricsEditor() {
           {hiddenCount > 0 && <span className="lyrics-hidden">已隐藏 {hiddenCount} 句 · </span>}
           <kbd>{TAP_KEY.toUpperCase()}</kbd> 打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选
         </span>
-      </div>
+      </EditorRow>
 
       {paste !== null && (
         <div className="paste-box">
@@ -180,7 +180,7 @@ export default function LyricsEditor() {
             placeholder={'一行一句。也可以直接粘贴 LRC（[00:12.34]歌词），会带上时间'}
             aria-label="粘贴歌词"
           />
-          <div className="ed-row">
+          <EditorRow>
             <button className="primary" disabled={!paste.trim()} onClick={() => doImport(paste, true) && setPaste(null)}>
               {lines.length ? '替换现有歌词' : '导入'}
             </button>
@@ -190,7 +190,7 @@ export default function LyricsEditor() {
               </button>
             )}
             <button onClick={() => setPaste(null)}>取消</button>
-          </div>
+          </EditorRow>
         </div>
       )}
 

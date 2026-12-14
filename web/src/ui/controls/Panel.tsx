@@ -51,9 +51,33 @@ export function Stat({ label, value }: { label: ReactNode; value: ReactNode }) {
   )
 }
 
+export type EmptyStateVariant = 'editor' | 'mixer' | 'pitch' | 'section'
+
+/**
+ * 空态的标签和 class。
+ *
+ * 三个编辑器历史上各用一套独立 class（mixer-empty / pitch-empty / sec-empty），
+ * 它们不是 `.editor-empty` 的修饰类，直接加过去会带上默认的 padding；段落页的
+ * `.sec-empty` 还是 `<p>`（行高和外边距依赖这个标签）。所以按变体写死，保证
+ * 迁移后渲染出的标签和 class 与手写时完全一致。
+ */
+const EMPTY_STATE: Record<EmptyStateVariant, { as: 'div' | 'p'; className: string }> = {
+  editor: { as: 'div', className: 'editor-empty' },
+  mixer: { as: 'div', className: 'mixer-empty' },
+  pitch: { as: 'div', className: 'pitch-empty' },
+  section: { as: 'p', className: 'sec-empty' },
+}
+
+export interface EmptyStateProps {
+  children: ReactNode
+  /** 空态样式变体；默认是编辑器通用的 `.editor-empty` */
+  variant?: EmptyStateVariant
+}
+
 /** 面板里的空态：还没有数据时给一句「点哪里能出数据」 */
-export function EmptyState({ children }: { children: ReactNode }) {
-  return <div className="editor-empty">{children}</div>
+export function EmptyState({ children, variant = 'editor' }: EmptyStateProps) {
+  const { as: Tag, className } = EMPTY_STATE[variant]
+  return <Tag className={className}>{children}</Tag>
 }
 
 /** 行内说明文字 */

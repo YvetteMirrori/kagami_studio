@@ -21,7 +21,7 @@ import {
   toTempoTrack,
 } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
-import { Panel, Stat, StatGrid } from '../controls'
+import { EditorForm, EditorRow, Panel, Stat, StatGrid } from '../controls'
 import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
 
@@ -59,9 +59,9 @@ export default function TempoEditor() {
   const playheadBar = Math.max(0, barAtBeat(doc.meters, beatOf(doc, engine.seconds)).bar)
 
   return (
-    <div className="editor-form columns">
+    <EditorForm columns>
       <Panel title={<>速度识别{g && <span className="accent-text">：{g.name}</span>}</>} helpId="tempo.detect">
-        <div className="ed-row">
+        <EditorRow>
           <button disabled={!g} onClick={() => g && void run(s, () => analyzeTempo(s, g))}>
             {a ? '重新识别' : '识别速度（Beat This!）'}
           </button>
@@ -70,14 +70,14 @@ export default function TempoEditor() {
               {a.beats.length} 拍 · {a.device === 'cuda' ? '显卡' : 'CPU'} {a.elapsed.toFixed(1)} 秒
             </span>
           )}
-        </div>
+        </EditorRow>
         {a && (
           <>
             <StatGrid>
               <Stat label="平均速度" value={detected?.toFixed(1) ?? '—'} />
               <Stat label="估计拍号" value={meterGuess ? `${meterGuess}/${doc.beatUnit}` : '—'} />
             </StatGrid>
-            <div className="ed-row">
+            <EditorRow>
               <span className="label">速度倍数</span>
               <span className="seg">
                 {FACTORS.map((f) => (
@@ -86,13 +86,13 @@ export default function TempoEditor() {
                   </button>
                 ))}
               </span>
-            </div>
-            <div className="ed-row">
+            </EditorRow>
+            <EditorRow>
               <button className="primary" onClick={() => g && applyDetectedTempo(s, g, factor)}>
                 应用为速度轨道（跟随这首歌）
               </button>
-            </div>
-            <div className="ed-row">
+            </EditorRow>
+            <EditorRow>
               <button className="primary" onClick={() => g && alignToGrid(s, g, factor, round)}>
                 用平均速度对齐（{detected ? (round ? Math.round(detected) : detected.toFixed(1)) : '—'} BPM）
               </button>
@@ -100,13 +100,13 @@ export default function TempoEditor() {
                 <input type="checkbox" checked={round} onChange={(e) => setRound(e.target.checked)} />
                 取整
               </label>
-            </div>
+            </EditorRow>
           </>
         )}
       </Panel>
 
       <Panel title="项目速度（手动）" helpId="tempo.manual">
-        <div className="ed-row">
+        <EditorRow>
           <span className="label">{isTrack ? '速度轨道（可变）' : '固定速度'}</span>
           {bpmDraft !== null ? (
             <input
@@ -127,8 +127,8 @@ export default function TempoEditor() {
               {averageBpm(doc).toFixed(2)} BPM{isTrack ? '（平均）' : ''}
             </button>
           )}
-        </div>
-        <div className="ed-row">
+        </EditorRow>
+        <EditorRow>
           <button onClick={() => scaleTempo(s, 2)} title="速度翻倍：每拍变成两拍">
             速度 ×2
           </button>
@@ -141,8 +141,8 @@ export default function TempoEditor() {
           <button onClick={() => shiftGrid(s, 1)} title="小节线整体往后挪一拍">
             网格挪 1 拍 →
           </button>
-        </div>
-        <div className="ed-row">
+        </EditorRow>
+        <EditorRow>
           <button onClick={() => setDownbeatAt(s, engine.seconds)} title="播放头附近的那一拍当成小节的第 1 拍（重拍）">
             把播放头处设为小节首拍
           </button>
@@ -153,11 +153,11 @@ export default function TempoEditor() {
               转为速度轨道（逐拍调整）
             </button>
           )}
-        </div>
+        </EditorRow>
       </Panel>
 
       <Panel title="拍号" helpId="tempo.meter">
-        <div className="ed-row">
+        <EditorRow>
           <span className="label">基本拍号</span>
           <select
             value={doc.meters[0].beatsPerBar}
@@ -182,10 +182,10 @@ export default function TempoEditor() {
               </option>
             ))}
           </select>
-        </div>
+        </EditorRow>
         <div className="meter-list">
           {doc.meters.slice(1).map((m) => (
-            <div className="ed-row" key={m.bar}>
+            <EditorRow key={m.bar}>
               <span className="mono">第 {m.bar + 1} 小节起</span>
               <select value={m.beatsPerBar} aria-label={`第 ${m.bar + 1} 小节的拍数`} onChange={(e) => setMeterAt(s, m.bar, Number(e.target.value))}>
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
@@ -195,7 +195,7 @@ export default function TempoEditor() {
                 ))}
               </select>
               <button onClick={() => removeMeterAt(s, m.bar)}>删除</button>
-            </div>
+            </EditorRow>
           ))}
         </div>
         <form
@@ -223,6 +223,6 @@ export default function TempoEditor() {
           <button type="submit">添加拍号变化</button>
         </form>
       </Panel>
-    </div>
+    </EditorForm>
   )
 }

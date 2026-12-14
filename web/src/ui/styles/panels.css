@@ -1,0 +1,250 @@
+/* 面板外框：边缘页签、侧栏轨道、拖动手柄与下方页签排。
+   顺序：.side-tab.on / .bottom-tabs 等状态与补充规则必须排在各自基础规则之后。 */
+/* ==========================================================================
+   边缘小页签 + 弹出面板（检查器 / 调音台）
+   --------------------------------------------------------------------------
+   这两块原来常驻占位：检查器挤掉左边 220px，调音台挤掉下方一大块。
+   平板上编排区本来就紧，所以改成「边缘留个小页签，点开浮在上面」。
+   ========================================================================== */
+
+.main-row {
+  /* 页签和浮层都相对这一块定位 */
+  position: relative;
+}
+
+.side-tab {
+  position: absolute;
+  z-index: 42;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  /*
+   * 字号跟按钮同一档（0.867rem）。
+   * 原先抄成了 0.733rem —— 那是 .hint / 分组小标题这类**次要文字**的尺寸，
+   * 页签是可点击控件，不该用那一档，否则比旁边所有按钮都小一圈。
+   */
+  font-size: 0.867rem;
+  font-weight: 500;
+  line-height: 1;
+  transition: background 0.12s, color 0.12s;
+}
+
+.side-tab span {
+  white-space: nowrap;
+}
+
+/* 左侧竖页签：贴左边缘、垂直居中 */
+.side-tab.side-left {
+  /*
+   * 竖页签。尺寸用 rem，跟着「个性化 → 字号」一起缩放；
+   * 位置交给外面的 .side-rail 管（页签 + 下面的拖动手柄竖着排）。
+   * 竖排中文加一点字距才透气（横排那排不用）。
+   */
+  position: static;
+  flex: none;
+  width: 100%;
+  height: 6.4rem;
+  writing-mode: vertical-rl;
+  letter-spacing: 0.06em;
+  border-left: none;
+  border-radius: 0 var(--r6) var(--r6) 0;
+}
+
+/* 底部横页签：贴底边、水平居中 */
+.side-tab.side-bottom {
+  /*
+   * 横页签：高度给到 1.75rem（≈26px），比原来的 1.55rem 高一点，方便手指点；
+   * 字号跟其他按钮一致（0.867rem），横排不需要额外字距。
+   */
+  position: static;
+  flex: none;
+  height: 1.75rem;
+  padding: 0 0.75rem;
+  letter-spacing: 0;
+  border-bottom: none;
+  border-radius: var(--r6) var(--r6) 0 0;
+}
+
+.side-tab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+
+/* 检查器：从左边浮出来，不再挤走编排区宽度 */
+.inspector {
+  /*
+   * 流式面板：真的占 240px，打开时把中间的编排区压窄（不是浮在上面盖住）。
+   * 宽度从 0 展开，看起来像从左边「挤」出来的。
+   */
+  flex: none;
+  width: var(--insp-w, 240px);
+  overflow-y: auto;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  padding: var(--s4) 0;
+  animation: insp-expand 0.2s cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+
+@keyframes insp-expand {
+  from {
+    width: 0;
+    opacity: 0.4;
+  }
+  to {
+    width: var(--insp-w, 240px);
+    opacity: 1;
+  }
+}
+
+
+/* 调音台：底部浮层，盖在编排区下沿（页签留出来，方便再点一下收起） */
+
+
+
+
+
+
+/* ==========================================================================
+   侧栏轨道（页签 + 拖动手柄）与拖动手柄
+   ========================================================================== */
+
+.side-rail {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+/* 左侧：竖着排，宽度跟着字号走（页签里的字是竖排的，太窄会挤） */
+.side-rail-left {
+  flex-direction: column;
+  align-items: stretch;
+  width: 1.72rem;
+  padding-top: 0.4rem;
+}
+
+/* 底部：横着排，贴在编排区下沿中间 */
+
+.resize-grip {
+  flex: none;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  color: var(--muted);
+  /*
+   * 关键：不禁用触摸手势的话，安卓会把按住拖动当成在滚动编排区，
+   * 手柄收到 pointercancel，拖到一半就断。
+   */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* 横向拖（改检查器宽度）：竖着的一条 */
+.resize-grip.grip-x {
+  width: 100%;
+  height: 2.8rem;
+  cursor: col-resize;
+}
+
+/* 纵向拖（改调音台高度）：横着的一条 */
+.resize-grip.grip-y {
+  width: 2.8rem;
+  height: 1.55rem;
+  cursor: row-resize;
+}
+
+.resize-grip-dots {
+  display: block;
+  background: currentColor;
+  opacity: 0.7;
+  border-radius: 1px;
+}
+
+.grip-x .resize-grip-dots {
+  width: 2px;
+  height: 1.1rem;
+}
+
+.grip-y .resize-grip-dots {
+  width: 1.1rem;
+  height: 2px;
+}
+
+.resize-grip:active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+@media (hover: hover) {
+  .resize-grip:hover {
+    background: var(--bg3);
+    color: var(--text);
+  }
+}
+
+/* ==========================================================================
+   下方页签排
+   --------------------------------------------------------------------------
+   所有下方面板（调音台 / Flex 编辑 / 速度与拍子 / 和弦 / 歌词 / 音高线 / 节拍器）
+   都在这一排里切换，外观和原来那个单独的「调音台」页签一致：
+   贴在编排区下沿的小圆角片，当前那个是紫底白字。
+   ========================================================================== */
+
+.bottom-tabs {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 43;
+  display: flex;
+  align-items: stretch;
+  gap: 0.3rem;
+  max-width: calc(100% - 1.5rem);
+}
+
+/*
+ * 页签列表单独一层：放不下时只横滑这一层，
+ * 右边那个拖动手柄在滚动区外面，永远不会被滑走。
+ */
+.bottom-tab-list {
+  display: flex;
+  align-items: stretch;
+  gap: 0.22rem;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.bottom-tab-list::-webkit-scrollbar {
+  display: none;
+}
+
+.bottom-tabs .resize-grip {
+  align-self: flex-end;
+}
+
+/*
+ * 空状态里的「?」：.ed-help-btn 原本是给 flex 标题行用的
+ * （display:grid + margin-left:auto 把按钮推到行尾）。
+ * 放进 .empty-hint 这种普通块里就会变成块级、独占一行并靠右，
+ * 所以这里改回行内，紧贴在文字后面。
+ */
+.empty-hint .ed-help-btn {
+  display: inline-grid;
+  vertical-align: -3px;
+  margin-left: var(--s8);
+}
+
+.empty-hint .ed-help {
+  margin-top: var(--s8);
+}
+

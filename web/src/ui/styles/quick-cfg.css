@@ -1,0 +1,498 @@
+/* 个性化面板（主题 / 字号 / 快捷键）与日志查看器；末尾是设置面板同样复用的列表行外壳。
+   顺序：.quick-key.auto.on / .quick-font.on 等状态类覆盖前面同名的非状态样式，必须排在其后。 */
+/* ---- 个性化对话框 ---- */
+.quick-cfg-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.quick-cfg {
+  width: min(520px, 88vw);
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r10);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+/*
+ * 中间可滚动区。
+ * 之前所有段（字号 / 主题 / 快捷键 / 音高模型 / 测试 / 快速功能区）都是
+ * .quick-cfg 的直接子元素，而 .quick-cfg 是 overflow:hidden + max-height:82vh，
+ * 只有最下面的列表能滚 —— 上面的内容把面板撑满后，下面的段直接看不见，
+ * 表现就是「划不动、找不到设置」。现在统一放进这个容器里滚。
+ */
+.quick-cfg-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+
+.quick-cfg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s14) var(--s16);
+  font-size: 0.933rem;
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-cfg-x {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.333rem;
+  line-height: 1;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--r6);
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-x:hover {
+  background: var(--bg3);
+}
+}
+
+
+.quick-cfg-hint {
+  padding: var(--s10) var(--s16);
+  color: var(--muted);
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* ---- 个性化里的分区标题 ---- */
+.quick-cfg-section {
+  padding: var(--s12) var(--s16) var(--s8);
+  font-size: 0.733rem;
+  font-weight: 600;
+  color: var(--muted);
+  letter-spacing: 0.06em;
+}
+
+/* ---- 主题选择 ---- */
+.quick-cfg-themes {
+  display: flex;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-theme {
+  flex: 1;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--s5);
+  padding: var(--s10);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  background: var(--bg3);
+  cursor: pointer;
+  text-align: left;
+}
+@media (hover: hover) {
+
+
+.quick-theme:hover {
+  background: var(--bg4);
+}
+}
+
+
+.quick-theme.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-theme-swatch {
+  height: 36px;
+  border-radius: var(--r5);
+  border: 1px solid var(--line);
+}
+
+/* 两个小色板直接画出对应主题的底和面板色，一眼能选 */
+.quick-theme-swatch.dark {
+  background: linear-gradient(135deg, #17181b 0 50%, #313238 50% 100%);
+}
+
+.quick-theme-swatch.light {
+  background: linear-gradient(135deg, #ffffff 0 50%, #e6e9ee 50% 100%);
+}
+
+.quick-theme-label {
+  font-size: 0.867rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quick-theme-hint {
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+/* ---- 字号选择 ---- */
+/* ---- 个性化：快捷键平台 ---- */
+.quick-cfg-keys {
+  display: flex;
+  align-items: stretch;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
+  border-bottom: 1px solid var(--line);
+}
+
+/* 左边：Win / Mac 一对，等分 */
+.quick-cfg-seg {
+  display: flex;
+  flex: 1;
+  gap: var(--s6);
+}
+
+.quick-key {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s3);
+  height: auto;
+  min-height: var(--ctl-h);
+  padding: var(--s8) var(--s10);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  background: var(--bg3);
+  cursor: pointer;
+  font-family: inherit;
+  color: var(--text);
+}
+
+.quick-key .quick-key-main {
+  font-size: 0.867rem;
+  font-weight: 600;
+  line-height: 1.1;
+  /* 必须显式写颜色：index.css 里有条全局的 button.on { color: #fff }，
+     选中时会把文字染白，而我们的选中底色是很浅的 --accent-soft，白字看不见 */
+  color: var(--text);
+}
+
+/* 按钮里直接用真实写法做样例，一眼看出区别 */
+.quick-key .quick-key-sample {
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+.quick-key.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.quick-key.on .quick-key-sample {
+  color: var(--accent);
+}
+
+/* 自动打开时，手动那两个不能点 */
+.quick-key:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* 右边：自动，独立一块 */
+.quick-key.auto {
+  flex: 0 0 auto;
+  min-width: 7.2em;
+  border-style: dashed;
+}
+
+.quick-key.auto.on {
+  border-style: solid;
+}
+.quick-cfg-fonts {
+  display: flex;
+  gap: var(--s10);
+  padding: 0 var(--s16) var(--s14);
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-font {
+  flex: 1;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s6);
+  padding: var(--s12) var(--s8);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  background: var(--bg3);
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-font:hover {
+  background: var(--bg4);
+}
+}
+
+
+.quick-font.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+/* 用真实字号画出样例，一眼能看出差别 */
+.quick-font-sample {
+  color: var(--text);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.quick-font-label {
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+/* ---- 个性化里的「测试」小节 ---- */
+.quick-cfg-test {
+  padding: 0 var(--s8) var(--s12);
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-cfg-btn.log-open {
+  width: 100%;
+  margin-top: var(--s4);
+}
+
+/* ---- 日志查看器 ---- */
+.log-panel {
+  width: min(1000px, 94vw);
+  height: min(80vh, 720px);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r10);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+  overflow: hidden;
+}
+
+.log-count {
+  color: var(--muted);
+  font-weight: 400;
+  font-size: 0.8rem;
+}
+
+.log-err-count {
+  color: var(--danger);
+  font-size: 0.8rem;
+}
+
+.log-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  padding: var(--s8) var(--s12);
+  border-bottom: 1px solid var(--line);
+}
+
+.log-tab,
+.log-btn {
+  border: 1px solid var(--line-strong);
+  background: var(--bg3);
+  color: var(--text);
+  height: 30px;
+  padding: 0 var(--s12);
+  border-radius: var(--r6);
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.log-tab.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+
+
+.log-btn:hover,
+.log-tab:hover:not(.on) {
+  background: var(--bg4);
+}
+}
+
+
+.log-btn.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 40%, var(--line-strong));
+}
+
+.log-spacer {
+  flex: 1;
+}
+
+.log-list {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: var(--s6) var(--s8);
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 0.733rem;
+  line-height: 1.5;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.log-empty {
+  padding: 40px var(--s16);
+  text-align: center;
+  color: var(--muted);
+  font-family: -apple-system, sans-serif;
+  font-size: 0.8rem;
+}
+
+.log-row {
+  display: flex;
+  gap: var(--s8);
+  padding: var(--s2) var(--s6);
+  border-radius: var(--r3);
+}
+@media (hover: hover) {
+
+
+.log-row:hover {
+  background: var(--bg3);
+}
+}
+
+
+.log-row.error {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+.log-row.warn {
+  background: color-mix(in srgb, var(--cycle) 10%, transparent);
+}
+
+.log-time {
+  color: var(--dim);
+  flex: none;
+}
+
+.log-level {
+  flex: none;
+  width: 38px;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.log-row.error .log-level {
+  color: var(--danger);
+  font-weight: 700;
+}
+
+.log-row.warn .log-level {
+  color: var(--cycle-ink);
+  font-weight: 700;
+}
+
+.log-msg {
+  flex: 1;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.quick-cfg-list {
+  /* 不再自己滚：外层 .quick-cfg-body 统一滚，避免两个滚动条打架 */
+  overflow: visible;
+  padding: var(--s8) var(--s16);
+}
+
+.quick-cfg-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  padding: 9px var(--s8);
+  border-radius: var(--r6);
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-row:hover {
+  background: var(--bg3);
+}
+}
+
+
+.quick-cfg-row input {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  accent-color: var(--accent, #8b6cff);
+}
+
+.quick-cfg-label {
+  font-size: 0.867rem;
+  flex: none;
+}
+
+.quick-cfg-title {
+  font-size: 0.733rem;
+  color: var(--muted);
+  margin-left: auto;
+  text-align: right;
+}
+
+.quick-cfg-foot {
+  display: flex;
+  gap: var(--s10);
+  justify-content: flex-end;
+  padding: var(--s12) var(--s16);
+  border-top: 1px solid var(--line);
+}
+
+.quick-cfg-btn {
+  border: 1px solid var(--line);
+  background: var(--bg3);
+  color: var(--fg);
+  height: 34px;
+  padding: 0 var(--s16);
+  border-radius: var(--r6);
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-cfg-btn:hover {
+  background: var(--bg4, var(--bg3));
+}
+}
+
+
+.quick-cfg-btn.primary {
+  background: var(--accent, #8b6cff);
+  border-color: transparent;
+  color: #fff;
+}
+

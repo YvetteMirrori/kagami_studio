@@ -1,0 +1,147 @@
+/* 编辑器下方面板：和弦谱与节拍器。
+   顺序：.chord-cell.continued.playing / .step.current 等状态规则依赖前面的基础样式。 */
+/* —— 和弦谱 —— */
+.chord-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.toolbar-row {
+  padding: var(--s6) var(--s10);
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.chord-grid {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0;
+  padding: var(--s8) var(--s10);
+  align-content: start;
+}
+
+.chord-bar {
+  position: relative;
+  height: 44px;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.chord-bar.current {
+  background: rgb(143 116 255 / 0.1);
+}
+
+.chord-bar-num {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-size: 0.6rem;
+  color: var(--dim);
+}
+
+.chord-bar-body {
+  position: absolute;
+  inset: 13px 2px 3px;
+  display: flex;
+  gap: var(--s2);
+}
+
+/* 每个和弦按在小节里占的长度分宽度，但至少能放下名字（短和弦不会被截成半个字） */
+.chord-cell {
+  display: flex;
+  align-items: center;
+  min-width: max-content;
+  padding: 0 var(--s5);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--r3);
+}
+
+.chord-cell.continued {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.chord-cell.playing {
+  background: var(--accent);
+  color: #fff;
+}
+
+.chord-cell.continued.playing {
+  background: rgb(143 116 255 / 0.4);
+}
+
+.chord-cell.none {
+  color: var(--dim);
+}
+
+/* —— 节拍器 —— */
+.steps {
+  display: flex;
+  gap: var(--s3);
+  flex-wrap: wrap;
+  margin-top: var(--s6);
+}
+
+.step {
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: var(--r4);
+  font-size: 0.667rem;
+  color: var(--muted);
+}
+
+.step.beat-start {
+  margin-left: var(--s6);
+}
+@media (hover: hover) {
+
+
+/* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
+.steps .step.level-0 {
+  background: var(--bg2);
+}
+}
+
+
+.steps .step.level-1 {
+  background: #3a3352;
+}
+
+.steps .step.level-2 {
+  background: #5a4a99;
+  color: #ddd;
+}
+
+.steps .step.level-3 {
+  background: #8f74ff;
+  color: #fff;
+}
+@media (hover: hover) {
+
+
+/* 悬停只稍微提亮，不换颜色 */
+.steps .step:hover:not(:disabled) {
+  filter: brightness(1.2);
+  border-color: var(--muted);
+}
+}
+
+
+.step.current {
+  box-shadow: 0 0 0 2px var(--lcd-text);
+}
+
+.tap-pad {
+  height: 40px;
+  padding: 0 18px;
+  background: var(--accent-soft);
+}
+

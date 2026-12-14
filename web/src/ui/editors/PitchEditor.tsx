@@ -7,6 +7,7 @@ import { addRecording, analyzePitch, pitchSource, RECORDING_TRACK_NAME, songGrou
 import { useSession } from '../../daw/sessionContext'
 import { RECORDING_COLOR } from '../../daw/store'
 import { useCanvas, useSize } from '../canvas'
+import { EditorRow, EmptyState } from '../controls'
 import { cssVar } from '../theme'
 import { drawLyric } from '../lyricText'
 import { noteName, usesFlats } from '../music'
@@ -424,7 +425,7 @@ export default function PitchEditor() {
 
   return (
     <div className="pitch-editor">
-      <div className="ed-row toolbar-row">
+      <EditorRow className="toolbar-row">
         <button
           className="primary"
           disabled={!g || !!s.status?.busy || recording}
@@ -465,7 +466,7 @@ export default function PitchEditor() {
           <span className="muted">人声按移调 {doc.transpose > 0 ? `+${doc.transpose}` : doc.transpose} 显示</span>
         )}
         <span className="pitch-readout mono">{readout ?? ''}</span>
-      </div>
+      </EditorRow>
       <div
         className="pitch-canvas"
         ref={boxRef}
@@ -497,11 +498,11 @@ export default function PitchEditor() {
       >
         <canvas ref={ref} />
         {!pitch && !recLines.length && !take && (
-          <div className="pitch-empty">
+          <EmptyState variant="pitch">
             还没有音高线。点「识别人声音高线」：先分轨（或者一键扒歌）再识别会准很多。橙色的线是歌里人声的音高，方块是按半音归好的音。
             <br />
             也可以按左下角的 ● 跟着伴奏唱一段，青色的线是你自己唱的音高，和原唱对比着练。
-          </div>
+          </EmptyState>
         )}
       </div>
       <div className="pitch-take-row">

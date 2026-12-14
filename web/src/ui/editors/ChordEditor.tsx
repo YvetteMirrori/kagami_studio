@@ -4,7 +4,7 @@ import { barAtBeat, barStart, beatOf, timeOf } from '../../daw/grid'
 import { analyzeChords, currentGroup } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
 import type { ChordSegment, KeyInfo } from '../../daw/types'
-import { EmptyState } from '../controls'
+import { EditorRow, EmptyState } from '../controls'
 import { run } from '../tasks'
 import { chordDegree, chordName, keyName, noteName, transposeText } from '../music'
 import TransposeControl from '../TransposeControl'
@@ -57,7 +57,7 @@ export default function ChordEditor() {
 
   return (
     <div className="chord-editor">
-      <div className="ed-row toolbar-row">
+      <EditorRow className="toolbar-row">
         <button className="primary" disabled={!g} onClick={() => g && void run(s, () => analyzeChords(s, g))}>
           {doc.chords.length ? '重新识别和弦' : '识别和弦'}
         </button>
@@ -80,7 +80,7 @@ export default function ChordEditor() {
           对齐到拍
         </button>
         <InlineHelp helpId="chords.detect" />
-      </div>
+      </EditorRow>
       {bars.length === 0 ? (
         <EmptyState>还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。</EmptyState>
       ) : (

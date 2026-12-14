@@ -1,0 +1,77 @@
+/* 通用对话框：保存更改确认框与未保存标记。 */
+/* ============================== 对话框（保存更改？） ============================== */
+.ask-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: rgb(0 0 0 / 0.45);
+}
+
+.ask-dialog {
+  width: min(420px, calc(100vw - 32px));
+  padding: 18px var(--s20) var(--s16);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r10);
+  background: var(--bg2);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.5);
+}
+
+.ask-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: var(--s8);
+}
+
+.ask-message {
+  color: var(--muted);
+  font-size: 0.867rem;
+  line-height: 1.55;
+  margin-bottom: var(--s16);
+}
+
+.ask-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--s8);
+}
+
+.ask-buttons button {
+  min-width: 72px;
+  padding: var(--s5) var(--s14);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r6);
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 0.867rem;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.ask-buttons button:hover {
+  background: var(--bg4);
+}
+}
+
+
+.ask-buttons button.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+
+
+.ask-buttons button.primary:hover {
+  filter: brightness(1.1);
+}
+}
+
+
+.menubar-title .unsaved {
+  color: var(--accent); /* 未保存：用强调色，比暖色更不抢眼 */
+  margin-left: var(--s6);
+}
+

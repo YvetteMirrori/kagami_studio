@@ -1,0 +1,200 @@
+/* 段落页（标记 / 命名循环）与个性化面板的可折叠分区。 */
+/* ==========================================================================
+   段落页：标记 + 命名循环
+   ========================================================================== */
+
+.sections-editor {
+  display: flex;
+  gap: 1.2rem;
+  height: 100%;
+  padding: 0.6rem 0.9rem;
+  overflow: auto;
+  align-items: flex-start;
+}
+
+.sec-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 0;
+  max-width: 26rem;
+}
+
+.sec-block.sec-now {
+  flex: 0 0 auto;
+  max-width: none;
+}
+
+.sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.sec-head h3 {
+  margin: 0;
+  font-size: 0.867rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.sec-head .hint {
+  font-size: 0.733rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sec-add {
+  margin-left: auto;
+  font-size: 0.733rem;
+  white-space: nowrap;
+}
+
+.sec-empty {
+  margin: 0;
+  font-size: 0.733rem;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.sec-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  overflow: auto;
+}
+
+.sec-item {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: var(--s2) var(--s4);
+  border-radius: var(--r5);
+  background: var(--bg2);
+  border: 1px solid transparent;
+}
+
+/* 当前正在用的那一条 */
+.sec-item.on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg2));
+}
+
+.sec-jump {
+  flex: none;
+  font-size: 0.733rem;
+  font-variant-numeric: tabular-nums;
+  padding: 0 var(--s5);
+  min-width: 3.4rem;
+  color: var(--muted);
+}
+
+.sec-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  font-size: 0.733rem;
+  padding: 0 var(--s4);
+  background: none;
+  border: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sec-name-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.733rem;
+  height: 1.5rem;
+}
+
+.sec-len {
+  flex: none;
+  font-size: 0.733rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.sec-loop,
+.sec-del {
+  flex: none;
+  font-size: 0.733rem;
+  padding: 0 var(--s5);
+}
+
+.sec-loop {
+  color: var(--cycle-ink);
+}
+
+.sec-del {
+  color: var(--muted);
+}
+
+.sec-now-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+.sec-now-body b {
+  color: var(--text);
+  font-weight: 600;
+}
+/* ==========================================================================
+   个性化面板：可折叠分区
+   --------------------------------------------------------------------------
+   原来是一整条长列表，快速功能区那 16 个勾选框把字号 / 主题挤到很下面。
+   现在每块都能折叠，最长的默认收起。
+   ========================================================================== */
+
+.quick-sec {
+  border-bottom: 1px solid var(--line);
+}
+
+.quick-sec:last-child {
+  border-bottom: none;
+}
+
+.quick-sec-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.45rem 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.quick-sec-caret {
+  flex: none;
+  width: 0.9em;
+  color: var(--muted);
+  font-size: 0.733rem;
+}
+
+.quick-sec-title {
+  flex: 1 1 auto;
+}
+
+.quick-sec-count {
+  flex: none;
+  font-size: 0.733rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.quick-sec-body {
+  padding-bottom: 0.6rem;
+}
+
