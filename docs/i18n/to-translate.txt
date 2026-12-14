@@ -536,10 +536,6 @@ B120	预备 {0} 小节后开始录音（在「节拍器」里改）	ui/editors/P
 B121	（约 {0} MB）	app/update.ts:21	
 
 
-# 以下 3 条来自 feature/ncm-import（NCM 导入），本分支已预留 en/ja 译文
-B122	正在将「{0}」转换为 MP3…	web/src/daw/ops.ts:35	Converting “{0}” to MP3…
-B123	无法将「{0}」转换为 MP3，请检查 NCM 文件是否完整或换用其他音频格式。	web/src/audio/ncm.ts:15	Cannot convert “{0}” to MP3. Check the NCM file is intact, or use another audio format.
-B124	仅支持单声道和立体声	web/src/audio/ncm.ts:22	Only mono and stereo are supported
 
 ## C 段：界面骨架键（C1–C58，只在新增语言时需要）
 

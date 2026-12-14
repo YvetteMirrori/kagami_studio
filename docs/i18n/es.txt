@@ -516,9 +516,6 @@ B118||El tempo del proyecto sigue «{0}»${built.beatsPerBar ?
 B119||Tempo del proyecto cambiado a fijo {0} BPM (era una pista de tempo, se puede deshacer)
 B120||La grabación empieza tras {0} compases de cuenta (se cambia en «Metrónomo»)
 B121||(unos {0} MB)
-B122||Convirtiendo «{0}» a MP3…
-B123||No se puede convertir «{0}» a MP3. Comprueba que el archivo NCM esté íntegro o usa otro formato de audio.
-B124||Solo se admiten mono y estéreo
 C1||Archivo
 C2||Edición
 C3||Pista
