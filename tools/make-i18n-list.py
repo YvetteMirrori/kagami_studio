@@ -1,24 +1,27 @@
 #!/usr/bin/env python3
 """维护界面翻译清单 docs/i18n/to-translate.txt。
 
-界面上的中文有两种来源，**两种都要扫**：
+界面上的中文有三种来源，**三种都要扫**：
 
   1. 字符串字面量     `say(s, '正在导入…')`、`title="保存"`、`` `分轨（${x}）` ``
   2. JSX 文本节点     `请在下方「歌词」里粘贴` —— 直接写在标签之间的文案
+  3. 跨行 / 嵌套模板  `` `${a ? `原调 ${b}` : ''}` `` —— 正则处理不了，要用词法器
 
-第二类容易漏（本项目最初就漏了 200 多处，译文覆盖率虚高，阿拉伯语界面里还夹着中文）。
+第 2、3 类容易漏（本项目最初就漏了 200 多处，导致译文覆盖率虚高，
+阿拉伯语界面里还夹着中文）。
 
 **重要：编号是稳定契约。** 翻译方回填的是「编号||译文」，编号一移，
 所有已完成的翻译就会错位。所以这个脚本只做增量：
 
   · 已有的 A/B/C/D 条目原样保留（编号、顺序都不动）
-  · 新发现的文案追加到 D 段末尾（D 段专用于 JSX 文本，但也可以接新增字面量）
-  · 源码里删掉的文案保留在清单里，标成 `[已从源码移除]`，方便人工清理
+  · 新发现的文案追加到 D 段末尾
+  · 源码里删掉的文案保留在清单里，方便人工清理
   · 不做任何重排
 
 用法：
     python tools/make-i18n-list.py            # 增量更新
     python tools/make-i18n-list.py --check    # 只报告差异，不写文件
+    python tools/make-i18n-list.py --rebuild-d  # 重建 D 段（D 段还没有译文时才用）
 """
 
 from __future__ import annotations
@@ -34,66 +37,107 @@ ZH_PACK = SRC / "i18n" / "packs" / "zh-CN.ts"
 EN_UI = SRC / "i18n" / "ui" / "en.ts"
 
 HAN = re.compile(r"[\u4e00-\u9fff]")
-LIT = re.compile(r"'([^'\n]*)'|\"([^\"\n]*)\"|`([^`\n]*)`")
-QUOTED = re.compile(r"'[^'\n]*'|\"[^\"\n]*\"|`[^`]*`")
-PLACEHOLDER = re.compile(r"\$\{[^}]*\}")
+#: 逐行扫的普通字符串字面量。反引号不在这里收 —— 模板字符串统一交给
+#: template_literals()，否则遇到嵌套模板时逐行正则会在内层反引号处截断，
+#: 产出「项目速度已跟随「{0}」{1}」这种残缺键。
+LIT = re.compile(r"'([^'\n]*)'|\"([^\"\n]*)\"")
 ID = re.compile(r"^([ABCD])(\d+)$")
 JUNK_PREFIX = (" : ", "}")
 JSX_EXT = {".tsx"}
 
 
-def canonical(s: str) -> str:
-    """${...} → {0} {1}……，与清单、译文表保持一致"""
-    n = 0
+def _skip_string(text: str, i: int) -> int:
+    """i 指向引号（' " `），返回闭合引号之后的下标。"""
+    quote = text[i]
+    j = i + 1
+    while j < len(text):
+        c = text[j]
+        if c == "\\":
+            j += 2
+            continue
+        if c == quote:
+            return j + 1
+        j += 1
+    return j
 
-    def rep(_m: re.Match[str]) -> str:
-        nonlocal n
-        out = "{%d}" % n
-        n += 1
-        return out
 
-    return PLACEHOLDER.sub(rep, s)
+def _skip_expression(text: str, i: int) -> int:
+    """i 指向 `${`，返回匹配的 `}` 之后的下标。
 
-
-def jsx_text_key(segment: str) -> str | None:
-    """把一段 JSX 文本（已去掉标签）变成可以查表的键。
-
-    JSX 里的表达式要变回占位符：`{n} 条轨` 渲染出来是「3 条轨」，
-    对应的键是 `{0} 条轨`。直接删掉表达式会得到「条轨」，永远匹配不上。
+    表达式里可能有字符串、嵌套模板、嵌套花括号，逐个跳过。
     """
-    if not HAN.search(segment):
-        return None
+    j = i + 2
+    depth = 1
+    while j < len(text) and depth > 0:
+        c = text[j]
+        if c in "\"'`":
+            j = _skip_string(text, j)
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        j += 1
+    return j
 
+
+def template_literals(text: str) -> list[tuple[int, str]]:
+    """扫出文件里所有模板字符串，返回 [(起始下标, 内容)]。
+
+    正则做不到的两件事：
+      · 跨行模板（闭合反引号在几行之后）
+      · `${...}` 里嵌套模板（`` `${a ? `原调 ${b}` : ''}` ``）
+    """
+    out: list[tuple[int, str]] = []
+    i, n = 0, len(text)
+    while i < n:
+        if text[i] != "`":
+            i += 1
+            continue
+        start = i
+        j = i + 1
+        while j < n:
+            c = text[j]
+            if c == "\\":
+                j += 2
+                continue
+            if c == "`":
+                break
+            if c == "$" and j + 1 < n and text[j + 1] == "{":
+                j = _skip_expression(text, j)
+                continue
+            j += 1
+        if j < n:
+            out.append((start, text[start + 1 : j]))
+        i = j + 1
+    return out
+
+
+def canonical(s: str) -> str:
+    """${...} → {0} {1}……，与清单、译文表保持一致。
+
+    用词法器跳表达式而不是正则：表达式里可能有嵌套花括号或嵌套模板，
+    `$\\{[^}]*\\}` 会在第一个 `}` 处截断，把后半截留进键里
+    （实测产出过 `发现新版本 {0}{1}{2}` : ''}` 这种垃圾键）。
+    """
+    out: list[str] = []
     n = 0
-
-    def rep(_m: re.Match[str]) -> str:
-        nonlocal n
-        out = "{%d}" % n
-        n += 1
-        return out
-
-    # {表达式} → 占位符（不允许嵌套，JSX 文本里极少出现嵌套）
-    text = re.sub(r"\{[^{}]*\}", rep, segment)
-    text = text.strip()
-    if not text or not HAN.search(text):
-        return None
-    # 混进代码的片段不要（表达式已经被换成占位符，剩下的括号/等号就是代码）
-    # 这些字符说明这段是代码（三元、箭头函数、模板字符串、对象字面量），
-    # 不是标签之间的界面文案。跨行匹配 >...< 时很容易把它们卷进来。
-    # 先摘掉占位符再检查，否则 {0} 里的花括号会被自己的规则误杀
-    probe = re.sub(r"\{\d+\}", "", text)
-    if re.search(r"[()=;\[\]!<>`\'\"?$&|{}]", probe):
-        return None
-    if text.startswith(("/*", "*", "//")):
-        return None
-    return canonical(text)
+    i = 0
+    while i < len(s):
+        if s[i] == "$" and i + 1 < len(s) and s[i + 1] == "{":
+            i = _skip_expression(s, i)
+            out.append("{%d}" % n)
+            n += 1
+            continue
+        out.append(s[i])
+        i += 1
+    return "".join(out)
 
 
 def strip_comments(text: str) -> str:
     """去掉 JSX 注释 {/* ... */} 与普通块注释 /* ... */，保留原有行数。
 
-    不处理会漏进半截注释被当成界面文案（实测出现过
-    「{/* 图标用内联 SVG 而不是」和「放大到能看清时又显得单薄… */」）。
+    不处理会漏进半截注释被当成界面文案，也会把注释里的示例当成真文案。
     替换成等量换行，行号才不会错位。
     """
 
@@ -116,68 +160,66 @@ def jsx_text_key(segment: str) -> str | None:
     if not HAN.search(segment):
         return None
 
-    n = 0
-
-    def rep(_m: re.Match[str]) -> str:
-        nonlocal n
-        out = "{%d}" % n
-        n += 1
-        return out
-
-    text = re.sub(r"\{[^{}]*\}", rep, segment, flags=re.S)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = re.sub(r"\s+", " ", canonical(segment)).strip()
     if not text or not HAN.search(text):
         return None
-    # 这些字符说明这段是代码（三元、箭头函数、模板字符串、对象字面量），
-    # 不是标签之间的界面文案。跨行匹配 >...< 时很容易把它们卷进来。
-    # 先摘掉占位符再检查，否则 {0} 里的花括号会被自己的规则误杀
+    # 表达式已换成占位符，剩下这些字符说明是代码而不是界面文案
     probe = re.sub(r"\{\d+\}", "", text)
-    if re.search(r"[()=;\[\]!<>`\'\"?$&|{}]", probe):
+    if re.search(r"[()=;\[\]!<>`'\"?$&|{}]", probe):
         return None
     if text.startswith(("/*", "*", "//")):
         return None
-    return canonical(text)
+    return text
 
 
 def scan_sources() -> dict[str, str]:
     """扫出所有可能是界面文案的中文，返回 {规范化文本: 首次出现位置}。"""
     found: dict[str, str] = {}
+
     for p in sorted(SRC.rglob("*.ts*")):
         if "i18n" in p.parts or p.name == "changelog.ts":
             continue
         rel = p.relative_to(SRC).as_posix()
         raw = p.read_text(encoding="utf-8")
         is_jsx = p.suffix in JSX_EXT
-        text = strip_comments(raw) if is_jsx else raw
+        # 注释里的中文是给开发者看的，不是界面文案
+        text = strip_comments(raw)
 
-        # 1) 字符串字面量（逐行，顺带跳过整行注释）
+        # 1) 逐行的字符串字面量
         for i, line in enumerate(text.splitlines(), 1):
             s = line.strip()
             if s.startswith("//") or s.startswith("*"):
                 continue
             code = re.sub(r"//.*$", "", line)
             for m in LIT.finditer(code):
-                lit = m.group(1) or m.group(2) or m.group(3) or ""
+                lit = m.group(1) or m.group(2) or ""
                 if HAN.search(lit) and not lit.startswith(JUNK_PREFIX):
                     found.setdefault(canonical(lit), f"{rel}:{i}")
 
-        # 2) JSX 文本节点：跨行匹配 > ... <，多行写的文案才不会被切成碎片
-        #
-        # 注意：JSX 里的 {表达式} 在 DOM 里是**独立文本节点**，
-        # `<span>{n} 条轨</span>` 会渲染成 "3" 和 " 条轨" 两个节点。
-        # 而翻译层是按文本节点查表的，所以除了「{0} 条轨」这种整段形式，
-        # 还要把每个字面片段（「条轨」）单独收进来，否则界面上那半截永远是中文。
+        # 2) 模板字符串（跨行、可嵌套）—— 逐行扫看不到跨行模板的闭合反引号
+        for start, lit in template_literals(text):
+            if not HAN.search(lit) or lit.startswith(JUNK_PREFIX):
+                continue
+            key = canonical(lit)
+            if not key:
+                continue
+            found.setdefault(key, f"{rel}:{text.count(chr(10), 0, start) + 1}")
+
+        # 3) JSX 文本节点：跨行匹配 > ... <，多行写的文案才不会被切成碎片
         if is_jsx:
             for m in re.finditer(r">([^<>]*?)<", text, re.S):
                 line_no = text.count(chr(10), 0, m.start()) + 1
-                where = f"{rel}:{line_no}"
-                whole = jsx_text_key(m.group(1))
-                if whole:
-                    found.setdefault(whole, where)
+                key = jsx_text_key(m.group(1))
+                if key:
+                    found.setdefault(key, f"{rel}:{line_no}")
+                # JSX 里的 {表达式} 在 DOM 里是**独立文本节点**，
+                # `<span>{n} 条轨</span>` 会渲染成 "3" 和 " 条轨" 两个节点。
+                # 翻译层按文本节点查表，所以每个字面片段也要单独收。
                 for run in re.split(r"\{[^{}]*\}", m.group(1), flags=re.S):
                     frag = jsx_text_key(run)
                     if frag:
-                        found.setdefault(frag, where)
+                        found.setdefault(frag, f"{rel}:{line_no}")
+
     return found
 
 
@@ -198,7 +240,9 @@ def load_existing() -> tuple[list[str], dict[str, tuple[str, str]]]:
 
 
 def load_chrome() -> list[tuple[str, str]]:
-    return re.findall(r"^\s{4}'([\w.]+)':\s*'((?:[^'\\]|\\.)*)',\s*$", ZH_PACK.read_text(encoding="utf-8"), re.M)
+    return re.findall(
+        r"^\s{4}'([\w.]+)':\s*'((?:[^'\\]|\\.)*)',\s*$", ZH_PACK.read_text(encoding="utf-8"), re.M
+    )
 
 
 def load_en() -> dict[str, str]:
@@ -220,10 +264,8 @@ def main() -> int:
     chrome = load_chrome()
 
     if rebuild_d:
-        # D 段还没有任何译文，整体重建是安全的（A/B/C 保持不动）
+        # D 段还没有任何译文时才用：整体重建，A/B/C 保持不动
         existing = {k: v for k, v in existing.items() if not k.startswith("D")}
-        # 真正把旧 D 行从原文件里剔除，否则会和新 D 段重复
-        old_lines = [ln for ln in old_lines if not ID.match(ln.split("\t")[0].strip() or "") or not ln.startswith("D")]
         old_lines = [ln for ln in old_lines if not (ln[:1] == "D" and "\t" in ln)]
         while old_lines and old_lines[-1].strip() == "":
             old_lines.pop()
@@ -246,7 +288,11 @@ def main() -> int:
         known.add(key)
         next_id += 1
 
-    missing_from_src = [ident for ident, (key, _) in existing.items() if not ID.match(ident).group(1) == "C" and key not in scanned]
+    missing_from_src = [
+        ident
+        for ident, (key, _) in existing.items()
+        if ID.match(ident).group(1) != "C" and key not in scanned
+    ]
     new_chrome = [(k, v) for k, v in chrome if k not in known_chrome]
 
     print(f"  源码里扫到文案 : {len(scanned)}")
@@ -257,7 +303,7 @@ def main() -> int:
 
     if check_only:
         for ident, key, where in added[:20]:
-            print(f"    + {ident}  {key[:50]}   ({where})")
+            print(f"    + {ident}  {key[:60]}   ({where})")
         return 0
 
     if not added and not new_chrome:
@@ -266,7 +312,7 @@ def main() -> int:
 
     lines = list(old_lines)
     if added:
-        lines += ["", f"## D 段追加：新增文案（D{added[0][0][1:]} 起）", ""]
+        lines += ["", f"## D 段追加：新增文案（{added[0][0]} 起）", ""]
         for ident, key, where in added:
             lines.append(f"{ident}\t{key}\t{where}\t{en.get(key, '')}")
     if new_chrome:

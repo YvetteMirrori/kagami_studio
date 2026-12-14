@@ -27,3 +27,24 @@ D175||License texts were not bundled with this build. See the
 D176||file in the install folder, or
 D177||items
 D178||errors
+D179||New version {0} available{1}{2}
+D180||Project tempo now follows “{0}”{1}. Turn on Flex for this track and the audio follows tempo changes
+D181||unsaved
+D182||the last project
+D183||Restored the last project. There are {0} changes
+D184||project
+D185|| (older project, converted)
+D186||Opening {0}…
+D187||Opened {0}{1}
+D188|| (right-click to delete)
+D189||Key (from chord detection). ♭ / ♯ transpose: the whole song changes pitch, tempo and metronome stay the same, and exports are transposed too{0}
+D190||Timeline {0} s, about {1} bars{2}
+D191|| - Loop
+D192||major
+D193||minor
+D194||Up
+D195||Down
+D196||Open
+D197||{0}meter {1}/{2}
+D198||, follows tempo
+D199||Volume {0} (double-click to reset to 0)

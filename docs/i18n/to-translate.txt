@@ -433,7 +433,6 @@ B17	Flex 开{0}（点一下关掉；同一首歌的分轨一起）	ui/TrackHeade
 B18	Flex 开（{0} 显示 Flex 按钮）	ui/TrackHeader.tsx:120	
 B19	app-name {0}	ui/MenuBar.tsx:182	
 B20	muted {0}	ui/editors/PitchEditor.tsx:436	
-B21	。原调 {0}，现在{1}	ui/ControlBar.tsx:189	
 B22	「{0}」有没保存到文件的更改。{1}之前要保存吗？	project/document.ts:196	
 B23	「{0}」Flex 关：播放原始音频	daw/ops.ts:421	
 B24	「{0}」Flex 开，跟随速度：改速度轨里的速度，这首歌会跟着变快变慢（音高不变）	daw/ops.ts:427	
@@ -453,7 +452,6 @@ B37	分轨：{0}	ui/MenuBar.tsx:123
 B38	分轨：{0}	ui/tasks.ts:152	
 B39	删除选中的片段（{0}）	ui/quickActions.tsx:172	
 B40	剪切选中的片段（{0}）	ui/quickActions.tsx:126	
-B41	发现新版本 {0}{1}${u.notes ? 	app/update.ts:63	
 B42	发现新版本 {0}，这次改动了 Python / PyTorch 等运行环境，需要重新下载完整包{1}	app/update.ts:82	
 B43	合并了 {0} 个片段	daw/ops.ts:686	
 B44	和弦识别完成：{0} 个和弦，调性 {1}（用时 {2} 秒）	daw/ops.ts:502	
@@ -471,8 +469,6 @@ B55	已保存到「{0}」（{1} MB）	project/document.ts:181
 B56	已导入「{0}」（{1} 秒）	daw/ops.ts:68	
 B57	已导出「{0}」	ui/MenuBar.tsx:346	
 B58	已恢复「{0}」	project/autosave.ts:111	
-B59	已恢复上次的工程。有${meta.name ? 	project/autosave.ts:104	
-B60	已打开${file.name ? 	project/projectFile.ts:141	
 B61	已把{0}（{1} 秒）放进「{2}」轨	daw/ops.ts:621	
 B62	已用平均速度 {0} BPM 对齐「{1}」：每一拍都拉到网格上，之后改速度音频会跟着变	daw/ops.ts:409	
 B63	录音 {0}	daw/ops.ts:569	
@@ -492,7 +488,6 @@ B76	收起{0}	App.tsx:280
 B77	放进编排区的「{0}」轨（在人声轨下面），和那里已有的重叠部分会被盖掉	ui/editors/PitchEditor.tsx:548	
 B78	新版本 {0} 已经下载好，重启软件就换上（工程会自动保存）	app/update.ts:73	
 B79	无法打开「{0}」	App.tsx:217	
-B80	时间线上 {0} 秒，约 {1} 小节${regionGroup?.flexOn ? 	ui/Inspector.tsx:102	
 B81	显示 Flex（{0}）：轨道头上出现 Flex 开关，片段上显示瞬变标记	ui/ControlBar.tsx:241	
 B82	更新没下载成功：{0}	app/update.ts:62	
 B83	本机分轨完成：{0}（主轨已静音）	platform/nativeStems.ts:235	
@@ -502,7 +497,6 @@ B86	检测到 {0} 个瞬变	daw/ops.ts:457
 B87	横向缩放（{0} + 滚轮，或双指捏合）	ui/ControlBar.tsx:259	
 B88	正在下载新版本 {0}…	app/update.ts:94	
 B89	正在导入「{0}」…	daw/ops.ts:34	
-B90	正在打开${file.name ? 	project/projectFile.ts:131	
 B91	正在识别人声音高（用{0}）…	daw/ops.ts:520	
 B92	没成功：{0}	ui/tasks.ts:183	
 B93	独奏 {0}	ui/editors/Mixer.tsx:157	
@@ -528,9 +522,7 @@ B112	重启失败：{0}	app/update.ts:111
 B113	重复选中的片段（{0}）	ui/quickActions.tsx:186	
 B114	静音 {0}	ui/editors/Mixer.tsx:152	
 B115	静音 {0}	ui/TrackHeader.tsx:78	
-B116	音量 ${track.volume <= MIN_DB ? '静音' : 	ui/TrackHeader.tsx:100	
 B117	音高线识别完成（用{0}，{1}，{2} 秒有人声，用时 {3} 秒）	daw/ops.ts:535	
-B118	项目速度已跟随「{0}」${built.beatsPerBar ? 	daw/ops.ts:154	
 B119	项目速度改成固定 {0} BPM（原来是速度轨道，可以撤销）	ui/ControlBar.tsx:98	
 B120	预备 {0} 小节后开始录音（在「节拍器」里改）	ui/editors/PitchEditor.tsx:521	
 B121	（约 {0} MB）	app/update.ts:21	
@@ -613,23 +605,17 @@ C58	common.reset	恢复默认
 ## D 段追加：新增文案（D1 起）
 
 D1	连不上分析后端，无法解码这个格式	audio/clip.ts:32	
-D2	分:秒.毫秒	audio/clip.ts:68	
-D3	停	audio/engine.ts:70	
 D4	实时变速出错	audio/engine.ts:375	
 D5	找不到通道的原生输入	audio/engine.ts:684	
-D6	不再显示	audio/flex.ts:143	
 D7	分轨失败	audio/stems.ts:114	
 D8	下载「{0}」失败（HTTP {1}）	audio/stems.ts:125	
-D9	小节.拍	audio/tempoModel.ts:69	
 D10	页面出错	components/ErrorBoundary.tsx:19	
 D11	页面出错了	components/ErrorBoundary.tsx:34	
 D12	播放已经停止。把下面的出错信息复制给开发者，可以帮忙找到原因；点「重新加载」回到页面（载入的音频需要重新拖进来）。	components/ErrorBoundary.tsx:35	
 D13	重新加载	components/ErrorBoundary.tsx:39	
 D14	复制出错信息	components/ErrorBoundary.tsx:42	
-D15	小节.拍.细分	daw/grid.ts:122	
 D16	找不到这一组的原始音频	daw/ops.ts:91	
 D17	找不到这一组的音频	daw/ops.ts:517	
-D18	歌	daw/ops.ts:552	
 D19	会话还没准备好	daw/Session.tsx:136	
 D20	useSession 必须在 SessionProvider 里用	daw/sessionContext.ts:85	
 D21	小角色加载失败	mascots/MascotStage.tsx:24	
@@ -648,78 +634,61 @@ D33	工程文件损坏：工程描述不完整	project/projectFile.ts:184
 D34	工程里的音频「{0}」解码失败	project/projectFile.ts:198	
 D35	工程文件损坏：缺少速度或拍号	project/projectFile.ts:215	
 D36	关于	ui/About.tsx:45	
-D37	版本 {0}	ui/About.tsx:55	
 D38	这是内部测试版本，功能和数据格式仍可能变动。请勿用于正式交付。	ui/About.tsx:63	
 D39	给主唱 / 唱见的扒歌工作台。分轨、变速、变调、和弦、人声音高线都在本机完成。	ui/About.tsx:66	
 D40	同时提供 Windows 桌面版和安卓平板版，两边共用同一份界面。	ui/About.tsx:68	
 D41	源码（GitHub）	ui/About.tsx:73	
 D42	AGPL-3.0 / 商业许可	ui/About.tsx:77	
 D43	更新日志	ui/About.tsx:82	
-D44	{0} 条轨	ui/Arrange.tsx:291	
 D45	速度	ui/Arrange.tsx:306	
 D46	把音频拖进窗口，或用「文件 → 导入音频」	ui/Arrange.tsx:326	
 D47	取平均	ui/Arrange.tsx:1015	
 D48	渐变	ui/Arrange.tsx:1018	
-D49	/{0} 起于第 {1} 小节	ui/Arrange.tsx:1087	
 D50	敲击测速	ui/ControlBar.tsx:232	
 D51	和弦名	ui/editors/ChordEditor.tsx:64	
 D52	级数	ui/editors/ChordEditor.tsx:67	
 D53	移调	ui/editors/ChordEditor.tsx:71	
-D54	现在是 {0}（{1}）	ui/editors/ChordEditor.tsx:77	
 D55	对齐到拍	ui/editors/ChordEditor.tsx:78	
 D56	还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。	ui/editors/ChordEditor.tsx:84	
 D57	未知	ui/editors/ChordEditor.tsx:136	
 D58	先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。	ui/editors/FlexEditor.tsx:31	
 D59	在片段上显示标记	ui/editors/FlexEditor.tsx:47	
-D60	{0} 个标记 · {1} 个已移动	ui/editors/FlexEditor.tsx:51	
 D61	灵敏度与量化	ui/editors/FlexEditor.tsx:60	
-D62	强度 {0}%	ui/editors/FlexEditor.tsx:82	
 D63	量化到网格	ui/editors/FlexEditor.tsx:87	
 D64	复原	ui/editors/FlexEditor.tsx:88	
 D65	跟随项目速度（变速）	ui/editors/FlexEditor.tsx:97	
-D66	选中 {0} 句	ui/editors/LyricsEditor.tsx:125	
 D67	提前 0.1 秒	ui/editors/LyricsEditor.tsx:126	
 D68	推后 0.1 秒	ui/editors/LyricsEditor.tsx:129	
 D69	原文	ui/editors/LyricsEditor.tsx:141	
 D70	译文	ui/editors/LyricsEditor.tsx:148	
 D71	注音	ui/editors/LyricsEditor.tsx:155	
 D72	清空	ui/editors/LyricsEditor.tsx:162	
-D73	已隐藏 {0} 句 ·	ui/editors/LyricsEditor.tsx:166	
 D74	打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选	ui/editors/LyricsEditor.tsx:167	
 D75	接在后面	ui/editors/LyricsEditor.tsx:187	
-D76	还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下{0} {1}，就对好时间了。	ui/editors/LyricsEditor.tsx:198	
 D77	译	ui/editors/LyricsEditor.tsx:257	
 D78	设到播放头	ui/editors/LyricsEditor.tsx:305	
-D79	步进图案（{0}/{1}）	ui/editors/MetronomeEditor.tsx:74	
 D80	踩在拍上	ui/editors/MetronomeEditor.tsx:89	
 D81	提前一拍	ui/editors/MetronomeEditor.tsx:90	
 D82	恢复默认	ui/editors/MetronomeEditor.tsx:93	
-D83	跟着节拍器敲这里（{0}/{1}）	ui/editors/MetronomeEditor.tsx:135	
 D84	导入音频后，每条轨会在这里有一条通道	ui/editors/Mixer.tsx:74	
 D85	导出	ui/editors/Mixer.tsx:163	
-D86	用{0}	ui/editors/PitchEditor.tsx:436	
 D87	音符块	ui/editors/PitchEditor.tsx:439	
 D88	跟随播放	ui/editors/PitchEditor.tsx:443	
 D89	还没有音高线。点「识别人声音高线」：先分轨（或者一键扒歌）再识别会准很多。橙色的线是歌里人声的音高，方块是按半音归好的音。	ui/editors/PitchEditor.tsx:500	
 D90	也可以按左下角的 ● 跟着伴奏唱一段，青色的线是你自己唱的音高，和原唱对比着练。	ui/editors/PitchEditor.tsx:502	
-D91	预备录音 {0} 秒	ui/editors/PitchEditor.tsx:541	
-D92	并入「{0}」轨	ui/editors/PitchEditor.tsx:549	
 D93	● 从播放头开始跟着伴奏录，再按一下停	ui/editors/PitchEditor.tsx:555	
 D94	段落标记	ui/editors/SectionsEditor.tsx:39	
 D95	+ 在播放头加	ui/editors/SectionsEditor.tsx:42	
 D96	把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。	ui/editors/SectionsEditor.tsx:47	
 D97	+ 存选区	ui/editors/SectionsEditor.tsx:94	
 D98	在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。	ui/editors/SectionsEditor.tsx:99	
-D99	{0} 小节	ui/editors/SectionsEditor.tsx:128	
 D100	现在	ui/editors/SectionsEditor.tsx:141	
 D101	当前段落：	ui/editors/SectionsEditor.tsx:144	
 D102	循环：	ui/editors/SectionsEditor.tsx:147	
-D103	{0} 拍 · {1} {2} 秒	ui/editors/TempoEditor.tsx:70	
 D104	平均速度	ui/editors/TempoEditor.tsx:79	
 D105	估计拍号	ui/editors/TempoEditor.tsx:83	
 D106	速度倍数	ui/editors/TempoEditor.tsx:88	
 D107	应用为速度轨道（跟随这首歌）	ui/editors/TempoEditor.tsx:98	
-D108	用平均速度对齐（{0} BPM）	ui/editors/TempoEditor.tsx:103	
 D109	取整	ui/editors/TempoEditor.tsx:107	
 D110	项目速度（手动）	ui/editors/TempoEditor.tsx:116	
 D111	← 网格挪 1 拍	ui/editors/TempoEditor.tsx:146	
@@ -728,7 +697,6 @@ D113	把播放头处设为小节首拍	ui/editors/TempoEditor.tsx:154
 D114	转为固定速度（平均，取整）	ui/editors/TempoEditor.tsx:158	
 D115	转为速度轨道（逐拍调整）	ui/editors/TempoEditor.tsx:160	
 D116	基本拍号	ui/editors/TempoEditor.tsx:170	
-D117	第 {0} 小节起	ui/editors/TempoEditor.tsx:198	
 D118	从第	ui/editors/TempoEditor.tsx:220	
 D119	小节起换成	ui/editors/TempoEditor.tsx:229	
 D120	添加拍号变化	ui/editors/TempoEditor.tsx:232	
@@ -738,22 +706,18 @@ D123	秒	ui/Inspector.tsx:82
 D124	源内终点	ui/Inspector.tsx:85	
 D125	时长	ui/Inspector.tsx:101	
 D126	时间线	ui/Inspector.tsx:109	
-D127	轨道：{0}	ui/Inspector.tsx:121	
 D128	声像	ui/Inspector.tsx:130	
 D129	点一条轨	ui/Inspector.tsx:146	
 D130	许可证	ui/LicenseView.tsx:20	
 D131	本项目的许可证	ui/LicenseView.tsx:27	
 D132	第三方组件声明	ui/LicenseView.tsx:34	
 D133	模型 / 依赖	ui/LicenseView.tsx:36	
-D134	许可证文本没有随构建一起打包。完整内容见安装目录下的 {0} 文件，或	ui/LicenseView.tsx:44	
 D135	项目仓库	ui/LicenseView.tsx:48	
 D136	日志	ui/LogViewer.tsx:73	
-D137	· {0} 个错误	ui/LogViewer.tsx:75	
 D138	全部	ui/LogViewer.tsx:86	
 D139	只看错误	ui/LogViewer.tsx:92	
 D140	导出文件	ui/LogViewer.tsx:99	
 D141	● 未保存	ui/MenuBar.tsx:251	
-D142	升 2 个半音	ui/music.ts:24	
 D143	个性化	ui/quickActions.tsx:360	
 D144	勾选的按钮会出现在菜单栏右侧，竖线	ui/quickActions.tsx:368	
 D145	之后。	ui/quickActions.tsx:369	
@@ -793,3 +757,27 @@ D175	许可证文本没有随构建一起打包。完整内容见安装目录下
 D176	文件，或	ui/LicenseView.tsx:44	
 D177	条	ui/LogViewer.tsx:74	
 D178	个错误	ui/LogViewer.tsx:75	
+
+## D 段追加：新增文案（D179 起）
+
+D179	发现新版本 {0}{1}{2}	app/update.ts:63	
+D180	项目速度已跟随「{0}」{1}。打开这条轨的 Flex 后，改速度音频会跟着变	daw/ops.ts:157	
+D181	还没保存成文件的	project/autosave.ts:104	
+D182	上次的工程	project/autosave.ts:111	
+D183	已恢复上次的工程。有{0}更改	project/autosave.ts:104	
+D184	工程	project/projectFile.ts:131	
+D185	（旧版工程，已转换）	project/projectFile.ts:141	
+D186	正在打开{0}…	project/projectFile.ts:131	
+D187	已打开{0}{1}	project/projectFile.ts:141	
+D188	（右键删除）	ui/Arrange.tsx:1061	
+D189	调性（和弦识别得出）。♭ / ♯ 升降调：整首歌的音高变、速度不变，节拍器不变，导出也会移调{0}	ui/ControlBar.tsx:188	
+D190	时间线上 {0} 秒，约 {1} 小节{2}	ui/Inspector.tsx:102	
+D191	 - 循环	ui/MenuBar.tsx:344	
+D192	大调	ui/music.ts:21	
+D193	小调	ui/music.ts:21	
+D194	升	ui/music.ts:25	
+D195	降	ui/music.ts:25	
+D196	打开	ui/SideTab.tsx:25	
+D197	{0}拍号 {1}/{2}	ui/tasks.ts:177	
+D198	，跟随速度	ui/TrackHeader.tsx:110	
+D199	音量 {0}（双击回到 0）	ui/TrackHeader.tsx:100	

@@ -25,13 +25,23 @@ import { useLang } from './index'
 const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'] as const
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'TEXTAREA', 'CANVAS', 'CODE'])
 
-/** 把「已选择 ${n} 个片段」这类模板原文编成正则，捕获组按顺序填进译文 */
-function compile(key: string): { re: RegExp; slots: number } | null {
-  if (!key.includes('${')) return null
+/**
+ * 把「已选择 {0} 个片段」这类模板原文编成正则，捕获组按顺序填进译文。
+ *
+ * 注意键的形式：源码里写的是模板字符串 `${...}`，但清单和译文表在生成时
+ * 已经统一规范化成 `{0} {1}`（见 tools/make-i18n-list.py 的 canonical()）。
+ * 所以这里必须按 `{n}` 切 —— 早先按 `${...}` 切，导致**所有模板键在运行时
+ * 都不生效**（139 条），界面上「剪切选中的片段（Ctrl+X）」这类提示一直是中文。
+ */
+function compile(key: string): { re: RegExp; slots: number; literals: number } | null {
+  if (!/\{\d+\}/.test(key)) return null
   let slots = 0
-  const parts = key.split(/\$\{[^}]*\}/)
+  let literals = 0
+  const parts = key.split(/\{\d+\}/)
   let src = '^'
   parts.forEach((part, i) => {
+    // 字面部分的总长度：用来判断这个模板是否过于宽松（`{0}{1}` 这种等于万能通配）
+    literals += part.trim().length
     src += part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
     if (i < parts.length - 1) {
       src += '([\\s\\S]*?)'
@@ -39,7 +49,7 @@ function compile(key: string): { re: RegExp; slots: number } | null {
     }
   })
   src += '$'
-  return { re: new RegExp(src), slots }
+  return { re: new RegExp(src), slots, literals }
 }
 
 function fill(output: string, groups: string[]): string {
@@ -79,6 +89,7 @@ export function TranslateDom() {
   const { lang, packs } = useLang()
 
   useEffect(() => {
+
     const pack = packs.find((p) => p.code === lang)
     const ui = pack?.ui
 
@@ -123,12 +134,20 @@ export function TranslateDom() {
     }
 
     const exact = new Map<string, string>()
-    const patterns: { re: RegExp; output: string }[] = []
+    const patterns: { re: RegExp; output: string; literals: number }[] = []
     for (const [key, out] of Object.entries(ui)) {
       const compiled = compile(key)
-      if (compiled) patterns.push({ re: compiled.re, output: out })
-      else exact.set(key, out)
+      // 字面部分太短的模板（`{0}{1}`、`{0} {1}`）等于万能通配，会把后面所有
+      // 更具体的键吃掉，而且它们自己的译文通常也是 `{0}{1}`（等于原文），
+      // 匹配上等于没翻译。直接不进正则表。
+      if (compiled && compiled.literals >= 2) {
+        patterns.push({ re: compiled.re, output: out, literals: compiled.literals })
+      } else {
+        exact.set(key, out)
+      }
     }
+    // 具体的键优先：否则「{0} 条轨」会被更宽松的模板抢先匹配
+    patterns.sort((a, b) => b.literals - a.literals)
 
     /** 翻译一段文本；翻不了返回 null（保留原文） */
     const translate = (raw: string): string | null => {
@@ -140,7 +159,13 @@ export function TranslateDom() {
       if (hit !== undefined) return lead + hit + tail
       for (const p of patterns) {
         const m = p.re.exec(core)
-        if (m) return lead + fill(p.output, m.slice(1)) + tail
+        if (m) {
+          // 占位符里的值本身可能也是界面文案：`打开{0}` + `检查器` →
+          // 只翻前缀会得到 "Open 检查器"。这里对捕获到的每一段再做一次
+          // **精确**查表（不递归走模板，避免自我循环）。
+          const groups = m.slice(1).map((g) => exact.get(g) ?? g)
+          return lead + fill(p.output, groups) + tail
+        }
       }
       return null
     }
@@ -238,6 +263,7 @@ export function TranslateDom() {
         if (mine.get(name) !== cur) store.set(name, cur)
         const src = store.get(name) ?? cur
         const out = translate(src)
+        
         if (out !== null && out !== cur) {
           el.setAttribute(name, out)
           mine.set(name, out)
@@ -272,10 +298,25 @@ export function TranslateDom() {
           doText(rec.target as Text)
         } else if (rec.type === 'childList') {
           rec.addedNodes.forEach(walk)
+        } else if (rec.type === 'attributes' && rec.target.nodeType === Node.ELEMENT_NODE) {
+          // 属性也要跟着变：React 重渲染时会把 title 改回中文（例如选中状态变了、
+          // 快捷键前缀变了），只监听 childList 的话这些提示就永远停在原文。
+          // 实测：走带/工具栏上「剪切选中的片段（Ctrl+X）」这类 22 条提示一直是中文。
+          const el = rec.target as Element
+          const name = rec.attributeName ?? ''
+          // 我们自己写进去的值也会触发这条记录，跳过，否则会无限循环
+          if (writtenAttrs.get(el)?.get(name) === el.getAttribute(name)) continue
+          doAttrs(el)
         }
       }
     })
-    obs.observe(document.body, { childList: true, characterData: true, subtree: true })
+    obs.observe(document.body, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['title', 'placeholder', 'aria-label', 'alt'],
+    })
 
     return () => {
       obs.disconnect()
