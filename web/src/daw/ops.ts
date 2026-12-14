@@ -29,9 +29,11 @@ export function selectBars(s: Session, from: number, to: number): void {
 
 /* ============================== 导入 ============================== */
 
-export async function importAudio(s: Session, file: File): Promise<void> {
-  say(s, `正在导入「${file.name}」…`, { busy: true })
-  const clip = await decodeAudioFile(file)
+export async function importAudio(s: Session, input: File): Promise<void> {
+  const ncm = /\.ncm$/i.test(input.name)
+  say(s, ncm ? `正在将「${input.name}」转换为 MP3…` : `正在导入「${input.name}」…`, { busy: true })
+  const clip = ncm ? await (await import('../audio/ncm')).decodeNcm(input) : await decodeAudioFile(input)
+  const { file } = clip
   const doc = s.doc
   const ids = idMaker(doc)
   const sourceId = ids.next()
