@@ -53,6 +53,15 @@ const originalAttrs = new WeakMap<Element, Map<string, string>>()
 /** 我们最后一次写进节点的值，用来区分「React 改了文本」和「还是我们写的」 */
 const written = new WeakMap<Node, string>()
 
+/**
+ * 属性版的 written：元素 → (属性名 → 我们写进去的值)。
+ *
+ * 不能像文本节点那样「一个元素一个槽」：同一个按钮经常同时有 title 和 aria-label，
+ * 两个属性会在同一个槽里互相覆盖，还原时就只有一个能还原回去，
+ * 另一个永远停在旧语言（实测：切回中文后，带 aria-label 的走带按钮提示仍是阿拉伯语）。
+ */
+const writtenAttrs = new WeakMap<Element, Map<string, string>>()
+
 installCanvasI18n()
 
 /**
@@ -94,13 +103,15 @@ export function TranslateDom() {
       }
       document.body.querySelectorAll('[title],[placeholder],[aria-label],[alt]').forEach((el) => {
         const store = originalAttrs.get(el)
-        if (!store) return
-        const mine = written.get(el)
-        if (mine === undefined) return
-        store.forEach((v, k) => {
-          if (el.getAttribute(k) === mine) el.setAttribute(k, v)
+        const mine = writtenAttrs.get(el)
+        if (!store || !mine) return
+        // 逐个属性判断：只有「当前值确实是我们写的」才还原，React 写的不动
+        mine.forEach((writtenValue, name) => {
+          if (el.getAttribute(name) !== writtenValue) return
+          const orig = store.get(name)
+          if (orig !== undefined) el.setAttribute(name, orig)
         })
-        written.delete(el)
+        writtenAttrs.delete(el)
       })
     }
 
@@ -215,16 +226,21 @@ export function TranslateDom() {
         store = new Map()
         originalAttrs.set(el, store)
       }
+      let mine = writtenAttrs.get(el)
+      if (!mine) {
+        mine = new Map()
+        writtenAttrs.set(el, mine)
+      }
       for (const name of ATTRS) {
         const cur = el.getAttribute(name)
         if (cur === null) continue
         // 同理：值被 React 改过就更新原文；还是我们写的那份就沿用原记录
-        if (written.get(el) !== cur) store.set(name, cur)
+        if (mine.get(name) !== cur) store.set(name, cur)
         const src = store.get(name) ?? cur
         const out = translate(src)
         if (out !== null && out !== cur) {
           el.setAttribute(name, out)
-          written.set(el, out)
+          mine.set(name, out)
         }
       }
     }
