@@ -1,6 +1,7 @@
 import * as Tone from 'tone'
 
 import { apiUrl } from '../apiBase'
+import { decoderFor, type DecodeContext } from './decoders'
 import { saveToDevice } from '../platform/saveFile'
 
 /** 导入的音频片段。buffer 是完整采样率的解码结果，后面的速度分析、Flex、分轨都用它 */
@@ -44,7 +45,11 @@ async function transcodeOnBackend(file: File): Promise<ArrayBuffer> {
   return await res.arrayBuffer()
 }
 
-export async function decodeAudioFile(file: File): Promise<AudioClip> {
+export async function decodeAudioFile(file: File, ctx?: DecodeContext): Promise<AudioClip> {
+  // 加密容器（.ncm 等）先走注册的解码器：它们要先解密出真正的 mp3/flac 再回来
+  const custom = decoderFor(file.name)
+  if (custom) return custom(file, ctx)
+
   const data = await file.arrayBuffer()
   // 用 Tone.js 的同一个 AudioContext 解码，采样率和播放端一致
   const raw = Tone.getContext().rawContext

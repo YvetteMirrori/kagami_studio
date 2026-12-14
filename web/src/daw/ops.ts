@@ -32,7 +32,10 @@ export function selectBars(s: Session, from: number, to: number): void {
 
 export async function importAudio(s: Session, file: File): Promise<void> {
   say(s, `正在导入「${file.name}」…`, { busy: true })
-  const clip = await decodeAudioFile(file)
+  // 自定义解码器（加密格式等）可以通过 report 更新状态栏
+  const clip = await decodeAudioFile(file, {
+    report: (text) => say(s, text, { busy: true }),
+  })
   const doc = s.doc
   const ids = idMaker(doc)
   const sourceId = ids.next()

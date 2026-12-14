@@ -23,6 +23,7 @@ import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
 import { documentName, isDirty, newProject, openProject, save, saveAs, useDocFile } from '../project/document'
 import { PROJECT_EXT } from '../project/projectFile'
+import { audioAccept } from '../audio/decoders'
 import ContextMenu, { type MenuItem } from './ContextMenu'
 import { sc, useKeyPlatform } from './keys'
 import { exportLyrics, importLyricsFile } from './lyricsImport'
@@ -288,7 +289,7 @@ export default function MenuBar() {
       <input
         ref={setAudioInput}
         type="file"
-        accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac,.ape,.wma,.aiff,.aif,.dsf,.dff,.opus,.amr,.caf,.wv,.tta,.mpc"
+        accept={audioAccept()}
         multiple
         hidden
         onChange={(e) => {
