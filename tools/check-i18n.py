@@ -31,8 +31,28 @@ PAIR = re.compile(r"'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)'", re.S)
 JUNK_PREFIX = (" : ", "}")
 
 
+PH = re.compile(r"\$\{[^}]*\}")
+
+
+def canonical(s: str) -> str:
+    """把源码里的 ${...} 规范成 {0} {1}……
+
+    清单和译文表用的都是规范化后的形式（B 段），源码里是模板字符串原文。
+    不统一就没法比对 —— 之前误报过 110 条「键不一致」。
+    """
+    n = 0
+
+    def rep(_m: re.Match[str]) -> str:
+        nonlocal n
+        out = "{%d}" % n
+        n += 1
+        return out
+
+    return PH.sub(rep, s)
+
+
 def source_strings() -> set[str]:
-    """界面上可能出现的中文文案（去重）。"""
+    """界面上可能出现的中文文案（去重、已规范化）。"""
     found: set[str] = set()
     for p in sorted(SRC.rglob("*.ts*")):
         if "i18n" in p.parts or p.name == "changelog.ts":
@@ -48,7 +68,7 @@ def source_strings() -> set[str]:
                     continue
                 if lit.startswith(JUNK_PREFIX):
                     continue
-                found.add(lit)
+                found.add(canonical(lit))
     return found
 
 
@@ -58,10 +78,17 @@ def load_table(path: Path) -> dict[str, str]:
     text = re.sub(r"^\s*//.*$", "", text, flags=re.M)
     out: dict[str, str] = {}
     for m in PAIR.finditer(text):
-        key = m.group(1).replace("\\'", "'")
-        val = m.group(2).replace("\\'", "'")
-        out[key] = val
+        out[unescape(m.group(1))] = unescape(m.group(2))
     return out
+
+
+def unescape(s: str) -> str:
+    """把 TS 源码里的转义还原成实际字符。
+
+    译文表里 `\\n` 表示一个反斜杠加 n（源码字符串里就是这么写的），
+    而源码侧按原文比对时用的是单个反斜杠 —— 不还原就会误报「键不一致」。
+    """
+    return s.replace("\\\\", "\x00").replace("\\'", "'").replace("\x00", "\\")
 
 
 def placeholders(s: str) -> int:

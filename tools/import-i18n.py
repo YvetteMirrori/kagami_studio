@@ -96,11 +96,37 @@ def write_ts(code: str, ui: dict[str, str], dry: bool) -> Path | None:
     return path
 
 
+def write_pack(code: str, native: str, english: str, chrome: dict[str, str], dry: bool) -> Path | None:
+    """把 C 段（骨架文案）写成语言包，ui 从生成好的 ui/<code>.ts 里引。"""
+    path = ROOT / "web" / "src" / "i18n" / "packs" / f"{code}.ts"
+    lines = [
+        "/** 由 tools/import-i18n.py 生成：language pack。 */",
+        "import type { LangPack } from '../index'",
+        f"import ui from '../ui/{code}'",
+        "",
+        "const pack: LangPack = {",
+        f"  code: '{code}',",
+        f"  nativeName: '{esc(native)}',",
+        f"  englishName: '{esc(english)}',",
+        "  messages: {",
+    ]
+    for k in sorted(chrome):
+        lines.append(f"    '{esc(k)}': '{esc(chrome[k])}',")
+    lines += ["  },", "  ui,", "}", "", "export default pack"]
+    body = "\n".join(lines) + "\n"
+    if not dry:
+        path.write_text(body, encoding="utf-8")
+    return path
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="导入纯文本翻译结果")
     ap.add_argument("code", help="语言代码，如 ja / ru")
     ap.add_argument("files", nargs="+", help="翻译结果文本文件")
     ap.add_argument("--dry-run", action="store_true", help="只统计，不写文件")
+    ap.add_argument("--write-pack", action="store_true", help="把 C 段写成 packs/<code>.ts")
+    ap.add_argument("--native", default="", help="语言自称，如 日本語")
+    ap.add_argument("--english", default="", help="英文名，如 Japanese")
     args = ap.parse_args()
 
     ids = load_ids()
@@ -135,8 +161,16 @@ def main() -> int:
     if path:
         print(("  将写出: " if args.dry_run else "  已写出: ") + str(path.relative_to(ROOT)) + f"（{len(ui)} 条）")
 
-    if chrome:
-        print(f"  另有 {len(chrome)} 条骨架文案（C 段）—— 这些要合并进 packs/{args.code}.ts 的 messages")
+    if chrome and args.write_pack:
+        pack = write_pack(args.code, args.native or args.code, args.english or args.code, chrome, args.dry_run)
+        if pack:
+            print(
+                ("  将写出: " if args.dry_run else "  已写出: ")
+                + str(pack.relative_to(ROOT))
+                + f"（{len(chrome)} 条骨架文案）"
+            )
+    elif chrome:
+        print(f"  另有 {len(chrome)} 条骨架文案（C 段）—— 加 --write-pack 可一并生成语言包")
         for k, v in list(chrome.items())[:5]:
             print(f"    '{k}': '{v}',")
 
