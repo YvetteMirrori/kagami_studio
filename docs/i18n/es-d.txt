@@ -1,0 +1,149 @@
+D1||No se puede conectar con el backend de análisis ni decodificar este formato
+D2||min:seg.ms
+D3||Detener
+D4||Error al cambiar el tempo en tiempo real
+D5||No se encuentra la entrada nativa del canal
+D6||No volver a mostrar
+D7||Error en la separación de stems
+D8||Error al descargar «{0}» (HTTP {1})
+D9||compás.pulso
+D10||Error en la página
+D11||La página ha fallado
+D12||La reproducción se ha detenido. Copia la información de error de abajo para el desarrollador: ayuda a encontrar la causa; pulsa «Recargar» para volver a la página (el audio cargado hay que arrastrarlo de nuevo).
+D13||Recargar
+D14||Copiar información del error
+D15||compás.pulso.subdivisión
+D16||No se encuentra el audio original de este grupo
+D17||No se encuentra el audio de este grupo
+D18||canción
+D19||La sesión aún no está lista
+D20||useSession debe usarse dentro de SessionProvider
+D21||Error al cargar las mascotas
+D22||Error al leer los stems (HTTP {0})
+D23||Cancelado
+D24||La separación local no produjo ninguna pista
+D25||Error al leer el guardado automático
+D26||Error en el guardado automático
+D27||No se puede abrir este archivo: no es un proyecto Kagami válido (.kagami)
+D28||Esto no es un proyecto Kagami: no contiene project.json
+D29||Archivo de proyecto dañado: project.json no es JSON válido
+D30||Esto no es un proyecto Kagami
+D31||Este proyecto lo guardó una versión más reciente de Kagami Studio (versión de formato {0}); actualiza primero
+D32||Archivo de proyecto incompleto: falta {0}
+D33||Archivo de proyecto dañado: descripción del proyecto incompleta
+D34||Error al decodificar el audio «{0}» del proyecto
+D35||Archivo de proyecto dañado: falta el tempo o la métrica
+D36||Acerca de
+D37||Versión {0}
+D38||Versión de prueba interna: las funciones y el formato de datos aún pueden cambiar. No usar para entregas definitivas.
+D39||Banco de trabajo de transcripción para cantantes y utaite. Separación de stems, cambio de tempo y de tono, acordes y línea de tono vocal, todo en local.
+D40||También hay versión de escritorio para Windows y versión para tableta Android, con la misma interfaz en ambas.
+D41||Código fuente (GitHub)
+D42||AGPL-3.0 / Licencia comercial
+D43||Registro de cambios
+D44||{0} pistas
+D45||Tempo
+D46||Arrastra audio a la ventana o usa «Archivo → Importar audio»
+D47||Promediar
+D48||Rampa
+D49||/{0} empieza en el compás {1}
+D50||Medir tocando
+D51||Nombre del acorde
+D52||Grado
+D53||Transportar
+D54||Ahora {0} ({1})
+D55||Alinear al pulso
+D56||Aún no hay acordes. Pulsa «Detectar acordes»: el resultado se ordena por compás aquí y también aparece en la pista de acordes sobre la disposición.
+D57||Desconocido
+D58||Importa audio primero. Flex trabaja por grupo de audio: la pista principal y sus stems comparten el mismo Flex.
+D59||Mostrar marcadores en las regiones
+D60||{0} marcadores · {1} movidos
+D61||Sensibilidad y cuantización
+D62||Fuerza {0}%
+D63||Cuantizar a la cuadrícula
+D64||Restablecer
+D65||Seguir el tempo del proyecto (cambio de tempo)
+D66||{0} líneas seleccionadas
+D67||Adelantar 0,1 s
+D68||Retrasar 0,1 s
+D69||Original
+D70||Traducción
+D71||Furigana
+D72||Vaciar
+D73||{0} líneas ocultas ·
+D74||Marcar: asigna el tiempo del cabezal a la línea seleccionada y pasa a la siguiente; sigue pulsando · Ctrl / Shift clic para seleccionar varias
+D75||Añadir al final
+D76||Aún no hay letra. Pulsa «Pegar letra» o usa «Archivo → Importar letra» para importar LRC / TXT. Con letra de texto plano, selecciona la primera línea tras importar, pon la canción y pulsa {0} {1} al empezar cada línea: ya está sincronizada.
+D77||Trad.
+D78||Fijar en el cabezal
+D79||Patrón de pasos ({0}/{1})
+D80||En el pulso
+D81||Un pulso antes
+D82||Restablecer
+D83||Toca aquí siguiendo el metrónomo ({0}/{1})
+D84||Tras importar audio, cada pista tendrá un canal aquí
+D85||Exportar
+D86||Con {0}
+D87||Bloques de notas
+D88||Seguir la reproducción
+D89||Aún no hay línea de tono. Pulsa «Detectar tono vocal»: separar los stems primero (o el análisis automático) lo hace mucho más preciso. La línea naranja es el tono de la voz de la canción; los cuadros son las notas agrupadas por semitonos.
+D90||También puedes pulsar ● abajo a la izquierda y cantar un tramo sobre el acompañamiento: la línea cian es tu propio tono, para practicar comparando con la voz original.
+D91||Cuenta de {0} s antes de grabar
+D92||Unir a la pista «{0}»
+D93||● Graba desde el cabezal siguiendo el acompañamiento; pulsa otra vez para detener
+D94||Marcadores de sección
+D95||+ Añadir en el cabezal
+D96||Pon el cabezal donde empiezan la estrofa y el estribillo y pulsa «+ Añadir en el cabezal». Una vez marcados, haz clic en el nombre en la regla para saltar allí.
+D97||+ Guardar selección
+D98||Selecciona un tramo en la disposición (o usa la selección de compases de abajo) y pulsa «+ Guardar selección»; después podrás alternar entre esos bucles.
+D99||{0} compases
+D100||Ahora
+D101||Sección actual:
+D102||Bucle:
+D103||{0} pulsos · {1} {2} s
+D104||Tempo medio
+D105||Estimar métrica
+D106||Multiplicador de tempo
+D107||Aplicar como pista de tempo (seguir esta canción)
+D108||Alinear al tempo medio ({0} BPM)
+D109||Redondear
+D110||Tempo del proyecto (manual)
+D111||← Mover la cuadrícula un pulso
+D112||Mover la cuadrícula un pulso →
+D113||Fijar el primer pulso del compás en el cabezal
+D114||Convertir a tempo fijo (media, redondeado)
+D115||Convertir a pista de tempo (ajuste pulso a pulso)
+D116||Métrica base
+D117||Desde el compás {0}
+D118||Desde el compás
+D119||cambiar a
+D120||Añadir cambio de métrica
+D121||Región
+D122||Inicio en origen
+D123||s
+D124||Fin en origen
+D125||Duración
+D126||Línea de tiempo
+D127||Pista: {0}
+D128||Paneo
+D129||Haz clic en una pista
+D130||Licencia
+D131||Licencia de este proyecto
+D132||Avisos de componentes de terceros
+D133||Modelos / dependencias
+D134||El texto de la licencia no se incluyó en la compilación. El contenido completo está en el archivo {0} del directorio de instalación, o
+D135||Repositorio del proyecto
+D136||Registro
+D137||· {0} errores
+D138||Todo
+D139||Solo errores
+D140||Exportar archivo
+D141||● Sin guardar
+D142||Subir 2 semitonos
+D143||Personalización
+D144||Los botones marcados aparecen a la derecha de la barra de menús, después de la línea vertical
+D145||de separación.
+D146||Compás 1.1.1
+D147||Este icono se usa en la esquina superior izquierda de la barra de menús, al principio del menú «Archivo» y en «Acerca de»; en tableta también se sincroniza como icono del escritorio. El cangrejo cambia a azul violeta en el tema claro. Al cambiar el icono del escritorio, el sistema vuelve brevemente al escritorio; pulsa el icono para volver a abrir la app.
+D148||Hecho
+D149||No se encuentra esta canción

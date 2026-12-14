@@ -1,0 +1,29 @@
+D150||Version
+D151||pistes
+D152||dès la mesure
+D153||· Réinitialiser
+D154||Actuel :
+D155||marqueurs ·
+D156||déplacés
+D157||Force
+D158||Sélection :
+D159||lignes
+D160||Masquées :
+D161||lignes ·
+D162||Pas encore de paroles. Cliquez sur 「Coller les paroles」 ou utilisez 「Fichier → Importer des paroles」 pour importer du LRC / TXT. Avec un texte simple, sélectionnez la première ligne, lancez le morceau et appuyez sur
+D163|| au début de chaque ligne : le timing sera calé.
+D164||Motif pas à pas（
+D165||Tapez ici avec le métronome（
+D166||Avec 
+D167||Prise de
+D168||Fusionner dans la piste 「
+D169||」
+D170||temps ·
+D171||Aligner sur le tempo moyen（
+D172||Mesure
+D173||et suivantes
+D174||Piste : 
+D175||Le texte de la licence n'est pas inclus dans le build. Le contenu complet se trouve dans le fichier
+D176||du dossier d'installation, ou 
+D177||entrées
+D178||erreurs

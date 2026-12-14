@@ -1,0 +1,29 @@
+D150||Versión
+D151||pistas
+D152||empieza en el compás
+D153||· restablecer
+D154||Ahora
+D155||marcadores ·
+D156||movidos
+D157||Fuerza
+D158||Seleccionadas
+D159||líneas
+D160||Ocultas
+D161||líneas ·
+D162||Aún no hay letra. Pulsa «Pegar letra» o usa «Archivo → Importar letra» para importar LRC / TXT. Con letra de texto plano, selecciona la primera línea tras importar, pon la canción y, al empezar cada línea, pulsa
+D163||, y ya está sincronizada.
+D164||Patrón de pasos（
+D165||Toca aquí siguiendo el metrónomo（
+D166||Con
+D167||Toma previa
+D168||Unir a la pista «
+D169||»
+D170||pulsos ·
+D171||Alinear al tempo medio（
+D172||Del compás
+D173||en adelante
+D174||Pista:
+D175||El texto de la licencia no se incluyó en la compilación. El contenido completo está en el archivo
+D176||del directorio de instalación, o
+D177||entradas
+D178||errores

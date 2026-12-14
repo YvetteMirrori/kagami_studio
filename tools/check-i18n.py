@@ -60,24 +60,20 @@ def canonical(s: str) -> str:
 
 
 def source_strings() -> set[str]:
-    """界面上可能出现的中文文案（去重、已规范化）。"""
-    found: set[str] = set()
-    for p in sorted(SRC.rglob("*.ts*")):
-        if "i18n" in p.parts or p.name == "changelog.ts":
-            continue
-        for line in p.read_text(encoding="utf-8").splitlines():
-            s = line.strip()
-            if s.startswith("//") or s.startswith("*") or s.startswith("/*"):
-                continue
-            code = re.sub(r"//.*$", "", line)
-            for m in LIT.finditer(code):
-                lit = m.group(1) or m.group(2) or m.group(3) or ""
-                if not HAN.search(lit):
-                    continue
-                if lit.startswith(JUNK_PREFIX):
-                    continue
-                found.add(canonical(lit))
-    return found
+    """界面上可能出现的中文文案（去重、已规范化）。
+
+    直接复用 tools/make-i18n-list.py 的扫描器 —— 清单怎么扫，校验就怎么扫。
+    两边各写一套的话，JSX 文本这类文案会一边收进来、一边判成「键不一致」。
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "make_i18n_list", Path(__file__).resolve().parent / "make-i18n-list.py"
+    )
+    assert spec and spec.loader
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return set(mod.scan_sources())
 
 
 def load_table(path: Path) -> dict[str, str]:

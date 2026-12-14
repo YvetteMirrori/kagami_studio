@@ -1,0 +1,149 @@
+D1||Serveur d'analyse injoignable, impossible de décoder ce format
+D2||min:s.ms
+D3||Arrêter
+D4||Échec du time-stretch en temps réel
+D5||Entrée native du canal introuvable
+D6||Ne plus afficher
+D7||Échec de la séparation en stems
+D8||Échec du téléchargement de « {0} » (HTTP {1})
+D9||mesure.temps
+D10||Erreur de page
+D11||Erreur sur la page
+D12||La lecture est arrêtée. Copiez le message d'erreur ci-dessous pour le développeur : cela aide à trouver la cause. Cliquez sur « Recharger » pour revenir à la page (il faudra redéposer les audios importés).
+D13||Recharger
+D14||Copier le message d'erreur
+D15||mesure.temps.subdivision
+D16||Audio original de ce groupe introuvable
+D17||Audio de ce groupe introuvable
+D18||Morceau
+D19||Session pas encore prête
+D20||useSession doit être utilisé dans un SessionProvider
+D21||Échec du chargement des mascottes
+D22||Échec de la lecture des stems (HTTP {0})
+D23||Annulé
+D24||La séparation locale n'a produit aucune piste
+D25||Échec de la lecture de la sauvegarde auto
+D26||Échec de la sauvegarde auto
+D27||Impossible d'ouvrir ce fichier : ce n'est pas un projet Kagami valide (.kagami)
+D28||Ce n'est pas un projet Kagami : project.json est absent
+D29||Fichier projet endommagé : project.json n'est pas un JSON valide
+D30||Ce n'est pas un projet Kagami
+D31||Ce projet a été enregistré par une version plus récente de Kagami Studio (format {0}) ; mettez l'application à jour
+D32||Fichier projet incomplet : {0} manquant
+D33||Fichier projet endommagé : description du projet incomplète
+D34||Échec du décodage de l'audio « {0} » du projet
+D35||Fichier projet endommagé : tempo ou métrique manquant
+D36||À propos
+D37||Version {0}
+D38||Version bêta interne : fonctions et format de données peuvent encore changer. Ne pas livrer en production.
+D39||L'atelier de relevé pour chanteurs et choristes. Séparation en stems, time-stretch, transposition, accords et ligne de hauteur vocale : tout se fait en local.
+D40||Versions bureau Windows et tablette Android, avec une seule et même interface.
+D41||Code source (GitHub)
+D42||AGPL-3.0 / Licence commerciale
+D43||Notes de version
+D44||{0} pistes
+D45||Tempo
+D46||Déposez de l'audio dans la fenêtre, ou utilisez « Fichier → Importer de l'audio »
+D47||Moyenne
+D48||Rampe
+D49||/{0} dès la mesure {1}
+D50||Tap tempo
+D51||Noms d'accords
+D52||Degrés
+D53||Transposition
+D54||Actuel : {0} ({1})
+D55||Aligner au temps
+D56||Pas encore d'accords. Cliquez sur « Détecter les accords » : les résultats s'affichent ici par mesure et sur la piste d'accords au-dessus de l'arrangement.
+D57||Inconnu
+D58||Importez d'abord de l'audio. Flex travaille par groupe audio : la piste principale et ses stems partagent le même Flex.
+D59||Afficher les marqueurs sur les régions
+D60||{0} marqueurs · {1} déplacés
+D61||Sensibilité et quantification
+D62||Force {0} %
+D63||Quantifier sur la grille
+D64||Restaurer
+D65||Suivre le tempo du projet (time-stretch)
+D66||{0} lignes sélectionnées
+D67||Avancer de 0,1 s
+D68||Retarder de 0,1 s
+D69||Original
+D70||Traduction
+D71||Furigana
+D72||Effacer
+D73||{0} lignes masquées ·
+D74||Tap tempo : affecte l'heure de la tête de lecture à la ligne sélectionnée, puis passe à la suivante ; continuez ainsi · Ctrl / Shift-clic pour sélectionner plusieurs lignes
+D75||Ajouter à la suite
+D76||Pas encore de paroles. Cliquez sur « Coller les paroles » ou utilisez « Fichier → Importer des paroles » pour importer du LRC / TXT. Avec un texte simple, sélectionnez la première ligne, lancez le morceau et appuyez sur {0} {1} au début de chaque ligne : le timing sera calé.
+D77||Trad
+D78||Caler sur la tête de lecture
+D79||Motif pas à pas ({0}/{1})
+D80||Sur le temps
+D81||Un temps avant
+D82||Réinitialiser
+D83||Tapez ici avec le métronome ({0}/{1})
+D84||Après import de l'audio, chaque piste aura un canal ici
+D85||Exporter
+D86||Avec {0}
+D87||Blocs de notes
+D88||Suivre la lecture
+D89||Pas encore de ligne de hauteur. Cliquez sur « Détecter la hauteur vocale » : après séparation (ou Analyse auto), la détection est bien plus précise. La ligne orange est la hauteur de la voix du morceau, les blocs sont les notes calées sur le demi-ton.
+D90||Appuyez aussi sur ● en bas à gauche pour chanter sur l'accompagnement : la ligne cyan est votre hauteur, à comparer à l'original.
+D91||Prise de {0} s
+D92||Fusionner dans la piste « {0} »
+D93||● Enregistrer sur l'accompagnement depuis la tête de lecture ; rappuyez pour arrêter
+D94||Marqueurs de section
+D95||+ Ajouter à la tête
+D96||Placez la tête de lecture au début d'un couplet ou d'un refrain, puis cliquez sur « + Ajouter à la tête ». Une fois marqué, cliquez sur le nom dans la règle pour y sauter.
+D97||+ Enregistrer la sélection
+D98||Sélectionnez une plage dans l'arrangement (ou via la sélection de mesures en bas), cliquez sur « + Enregistrer la sélection » : vous pourrez ensuite basculer entre ces boucles.
+D99||{0} mesures
+D100||Maintenant
+D101||Section actuelle :
+D102||Boucle :
+D103||{0} temps · {1} {2} s
+D104||Tempo moyen
+D105||Estimer la métrique
+D106||Multiplicateur de tempo
+D107||Appliquer comme piste de tempo (suivre ce morceau)
+D108||Aligner sur le tempo moyen ({0} BPM)
+D109||Arrondir
+D110||Tempo du projet (manuel)
+D111||← Décaler la grille d'un temps
+D112||Décaler la grille d'un temps →
+D113||Définir ici le 1er temps de la mesure
+D114||Passer en tempo fixe (moyenne, arrondi)
+D115||Passer en piste de tempo (temps par temps)
+D116||Métrique de base
+D117||À partir de la mesure {0}
+D118||À partir de la mesure
+D119||, passer à
+D120||Ajouter un changement de métrique
+D121||Région
+D122||Début dans la source
+D123||s
+D124||Fin dans la source
+D125||Durée
+D126||Timeline
+D127||Piste : {0}
+D128||Panoramique
+D129||Cliquez sur une piste
+D130||Licence
+D131||Licence de ce projet
+D132||Composants tiers
+D133||Modèles / dépendances
+D134||Le texte de la licence n'est pas inclus dans le build. Le contenu complet se trouve dans le fichier {0} du dossier d'installation, ou 
+D135||Dépôt du projet
+D136||Journal
+D137||· {0} erreurs
+D138||Tout
+D139||Erreurs uniquement
+D140||Exporter le fichier
+D141||● Non enregistré
+D142||Hausser de 2 demi-tons
+D143||Personnalisation
+D144||Les boutons cochés apparaissent à droite de la barre de menus, après le trait vertical 
+D145||.
+D146||Mesure 1.1.1
+D147||Cette icône apparaît en haut à gauche de la barre de menus, en tête du menu « Fichier » et dans « À propos » ; sur tablette, elle devient aussi l'icône du bureau. Le petit crabe passe en bleu-violet dans le thème clair. Changer l'icône fait revenir brièvement le système au bureau : touchez l'icône pour rouvrir.
+D148||Terminé
+D149||Morceau introuvable

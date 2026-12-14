@@ -1,0 +1,29 @@
+D150||Version
+D151||tracks
+D152||starting at bar
+D153||· Reset
+D154||Now
+D155||markers ·
+D156||moved
+D157||Strength
+D158||Selected
+D159||lines
+D160||Hidden
+D161||lines ·
+D162||No lyrics yet. Click “Paste lyrics”, or import LRC / TXT with “File → Import lyrics”. After importing plain text, select the first line, start the song and press
+D163|| as each line begins — the timing is set.
+D164||Step pattern (
+D165||Tap here with the metronome (
+D166||Using 
+D167||Count-in
+D168||Merge into 「
+D169||」track
+D170||beats ·
+D171||Align to average tempo (
+D172||Bar
+D173||onwards
+D174||Track: 
+D175||License texts were not bundled with this build. See the
+D176||file in the install folder, or
+D177||items
+D178||errors

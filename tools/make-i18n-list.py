@@ -55,6 +55,90 @@ def canonical(s: str) -> str:
     return PLACEHOLDER.sub(rep, s)
 
 
+def jsx_text_key(segment: str) -> str | None:
+    """把一段 JSX 文本（已去掉标签）变成可以查表的键。
+
+    JSX 里的表达式要变回占位符：`{n} 条轨` 渲染出来是「3 条轨」，
+    对应的键是 `{0} 条轨`。直接删掉表达式会得到「条轨」，永远匹配不上。
+    """
+    if not HAN.search(segment):
+        return None
+
+    n = 0
+
+    def rep(_m: re.Match[str]) -> str:
+        nonlocal n
+        out = "{%d}" % n
+        n += 1
+        return out
+
+    # {表达式} → 占位符（不允许嵌套，JSX 文本里极少出现嵌套）
+    text = re.sub(r"\{[^{}]*\}", rep, segment)
+    text = text.strip()
+    if not text or not HAN.search(text):
+        return None
+    # 混进代码的片段不要（表达式已经被换成占位符，剩下的括号/等号就是代码）
+    # 这些字符说明这段是代码（三元、箭头函数、模板字符串、对象字面量），
+    # 不是标签之间的界面文案。跨行匹配 >...< 时很容易把它们卷进来。
+    # 先摘掉占位符再检查，否则 {0} 里的花括号会被自己的规则误杀
+    probe = re.sub(r"\{\d+\}", "", text)
+    if re.search(r"[()=;\[\]!<>`\'\"?$&|{}]", probe):
+        return None
+    if text.startswith(("/*", "*", "//")):
+        return None
+    return canonical(text)
+
+
+def strip_comments(text: str) -> str:
+    """去掉 JSX 注释 {/* ... */} 与普通块注释 /* ... */，保留原有行数。
+
+    不处理会漏进半截注释被当成界面文案（实测出现过
+    「{/* 图标用内联 SVG 而不是」和「放大到能看清时又显得单薄… */」）。
+    替换成等量换行，行号才不会错位。
+    """
+
+    def rep(m: re.Match[str]) -> str:
+        return "\n" * m.group(0).count("\n")
+
+    text = re.sub(r"\{/\*.*?\*/\}", rep, text, flags=re.S)
+    text = re.sub(r"/\*.*?\*/", rep, text, flags=re.S)
+    return text
+
+
+def jsx_text_key(segment: str) -> str | None:
+    """把一段 JSX 文本变成可以查表的键。
+
+    两件事：
+      1. 表达式变占位符 —— `{n} 条轨` 渲染成「3 条轨」，键是 `{0} 条轨`；
+         直接删表达式会得到「条轨」，永远匹配不上。
+      2. 折叠换行与多余空格 —— 多行写的 JSX 文本在运行时是一个文本节点。
+    """
+    if not HAN.search(segment):
+        return None
+
+    n = 0
+
+    def rep(_m: re.Match[str]) -> str:
+        nonlocal n
+        out = "{%d}" % n
+        n += 1
+        return out
+
+    text = re.sub(r"\{[^{}]*\}", rep, segment, flags=re.S)
+    text = re.sub(r"\s+", " ", text).strip()
+    if not text or not HAN.search(text):
+        return None
+    # 这些字符说明这段是代码（三元、箭头函数、模板字符串、对象字面量），
+    # 不是标签之间的界面文案。跨行匹配 >...< 时很容易把它们卷进来。
+    # 先摘掉占位符再检查，否则 {0} 里的花括号会被自己的规则误杀
+    probe = re.sub(r"\{\d+\}", "", text)
+    if re.search(r"[()=;\[\]!<>`\'\"?$&|{}]", probe):
+        return None
+    if text.startswith(("/*", "*", "//")):
+        return None
+    return canonical(text)
+
+
 def scan_sources() -> dict[str, str]:
     """扫出所有可能是界面文案的中文，返回 {规范化文本: 首次出现位置}。"""
     found: dict[str, str] = {}
@@ -62,36 +146,38 @@ def scan_sources() -> dict[str, str]:
         if "i18n" in p.parts or p.name == "changelog.ts":
             continue
         rel = p.relative_to(SRC).as_posix()
-        for i, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
-            s = line.strip()
-            if s.startswith("//") or s.startswith("*") or s.startswith("/*"):
-                continue
-            where = f"{rel}:{i}"
-            code = re.sub(r"//.*$", "", line)
+        raw = p.read_text(encoding="utf-8")
+        is_jsx = p.suffix in JSX_EXT
+        text = strip_comments(raw) if is_jsx else raw
 
+        # 1) 字符串字面量（逐行，顺带跳过整行注释）
+        for i, line in enumerate(text.splitlines(), 1):
+            s = line.strip()
+            if s.startswith("//") or s.startswith("*"):
+                continue
+            code = re.sub(r"//.*$", "", line)
             for m in LIT.finditer(code):
                 lit = m.group(1) or m.group(2) or m.group(3) or ""
                 if HAN.search(lit) and not lit.startswith(JUNK_PREFIX):
-                    found.setdefault(canonical(lit), where)
+                    found.setdefault(canonical(lit), f"{rel}:{i}")
 
-            if p.suffix in JSX_EXT:
-                # 去掉 JSX 注释块、字符串字面量、以及 {表达式}
-                cleaned = re.sub(r"\{/\*.*?\*/\}", "", code)
-                cleaned = QUOTED.sub("", cleaned)
-                cleaned = re.sub(r"\{[^{}]*\}", "", cleaned)
-                # 按标签切开，剩下的每一段才是标签之间的文本
-                for seg in re.split(r"<[^>]*>", cleaned):
-                    text = seg.strip()
-                    if not text or not HAN.search(text):
-                        continue
-                    # 混进代码的片段（函数调用、赋值、比较）不要
-                    if re.search(r"[()=;?\[\]!>]", text):
-                        continue
-                    if text.startswith(("/*", "*", "//")):
-                        continue
-                    if text.startswith(JUNK_PREFIX):
-                        continue
-                    found.setdefault(canonical(text), where)
+        # 2) JSX 文本节点：跨行匹配 > ... <，多行写的文案才不会被切成碎片
+        #
+        # 注意：JSX 里的 {表达式} 在 DOM 里是**独立文本节点**，
+        # `<span>{n} 条轨</span>` 会渲染成 "3" 和 " 条轨" 两个节点。
+        # 而翻译层是按文本节点查表的，所以除了「{0} 条轨」这种整段形式，
+        # 还要把每个字面片段（「条轨」）单独收进来，否则界面上那半截永远是中文。
+        if is_jsx:
+            for m in re.finditer(r">([^<>]*?)<", text, re.S):
+                line_no = text.count(chr(10), 0, m.start()) + 1
+                where = f"{rel}:{line_no}"
+                whole = jsx_text_key(m.group(1))
+                if whole:
+                    found.setdefault(whole, where)
+                for run in re.split(r"\{[^{}]*\}", m.group(1), flags=re.S):
+                    frag = jsx_text_key(run)
+                    if frag:
+                        found.setdefault(frag, where)
     return found
 
 
@@ -127,10 +213,20 @@ def load_en() -> dict[str, str]:
 
 def main() -> int:
     check_only = "--check" in sys.argv
+    rebuild_d = "--rebuild-d" in sys.argv
     scanned = scan_sources()
     old_lines, existing = load_existing()
     en = load_en()
     chrome = load_chrome()
+
+    if rebuild_d:
+        # D 段还没有任何译文，整体重建是安全的（A/B/C 保持不动）
+        existing = {k: v for k, v in existing.items() if not k.startswith("D")}
+        # 真正把旧 D 行从原文件里剔除，否则会和新 D 段重复
+        old_lines = [ln for ln in old_lines if not ID.match(ln.split("\t")[0].strip() or "") or not ln.startswith("D")]
+        old_lines = [ln for ln in old_lines if not (ln[:1] == "D" and "\t" in ln)]
+        while old_lines and old_lines[-1].strip() == "":
+            old_lines.pop()
 
     known = {key for key, _ in existing.values()}
     known_chrome = {k for k, _ in chrome}

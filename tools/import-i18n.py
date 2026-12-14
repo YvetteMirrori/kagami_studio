@@ -40,7 +40,7 @@ LINE = re.compile(r"^\s*([ABCD]\d+)\s*(?:\|\||\||\t|、|:|\s)\s*(.*?)\s*$")
 
 def load_ids() -> dict[str, str]:
     """编号 → 中文原文（A/B 段）或 键（C 段）。"""
-    text = LIST.read_text(encoding="utf-8")
+    text = LIST.read_text(encoding="utf-8-sig")
     mapping: dict[str, str] = {}
     for line in text.splitlines():
         if not line or line.startswith("#"):
@@ -58,7 +58,7 @@ def load_ids() -> dict[str, str]:
 def parse(files: list[Path]) -> dict[str, str]:
     got: dict[str, str] = {}
     for f in files:
-        for raw in f.read_text(encoding="utf-8").splitlines():
+        for raw in f.read_text(encoding="utf-8-sig").splitlines():
             line = raw.strip()
             if not line or line.startswith("#") or line.startswith("```"):
                 continue
@@ -76,9 +76,34 @@ def esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace("'", "\\'")
 
 
-def write_ts(code: str, ui: dict[str, str], dry: bool) -> Path | None:
+def read_existing(code: str) -> dict[str, str]:
+    """读已有的 ui/<code>.ts，用于增量合并。
+
+    分批翻译时（比如先翻 A/B 段、再补 D 段）只给新一批的文件是很自然的用法，
+    这时不能把已有译文覆盖掉，所以默认与磁盘上的表合并。
+    """
+    path = OUT_DIR / f"{code}.ts"
+    if not path.is_file():
+        return {}
+    text = path.read_text(encoding="utf-8")
+    out: dict[str, str] = {}
+    for m in re.finditer(r"^\s{2}'((?:[^'\\]|\\.)*)'\s*:\s*'((?:[^'\\]|\\.)*)',\s*$", text, re.M):
+        k = m.group(1).replace("\\'", "'").replace("\\\\", "\\")
+        v = m.group(2).replace("\\'", "'").replace("\\\\", "\\")
+        out[k] = v
+    return out
+
+
+def write_ts(code: str, ui: dict[str, str], dry: bool, merge: bool = True) -> Path | None:
     if not ui:
         return None
+    if merge:
+        merged = read_existing(code)
+        before = len(merged)
+        merged.update(ui)
+        if not dry and before:
+            print(f"    与已有表合并：原有 {before} 条 + 新增 {len(merged) - before} 条")
+        ui = merged
     path = OUT_DIR / f"{code}.ts"
     lines = [
         "/** 由 tools/import-i18n.py 生成：中文原文 → 译文。改译文请改来源文本再重跑。 */",

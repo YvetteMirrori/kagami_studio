@@ -1,0 +1,149 @@
+D1||Cannot reach the analysis backend to decode this format
+D2||min:sec.ms
+D3||Stop
+D4||Real-time time-stretch failed
+D5||Cannot find the channel’s native input
+D6||Don’t show again
+D7||Separation failed
+D8||Failed to download “{0}” (HTTP {1})
+D9||bar.beat
+D10||Page error
+D11||The page hit an error
+D12||Playback stopped. Copy the error below to the developer to help find the cause; click “Reload” to return to the page (imported audio must be dropped in again).
+D13||Reload
+D14||Copy error details
+D15||bar.beat.subdivision
+D16||Cannot find the original audio for this group
+D17||Cannot find the audio for this group
+D18||song
+D19||Session is not ready yet
+D20||useSession must be used inside SessionProvider
+D21||Failed to load mascots
+D22||Failed to read stems (HTTP {0})
+D23||Cancelled
+D24||On-device separation produced no tracks
+D25||Failed to read the autosave
+D26||Autosave failed
+D27||Cannot open this file: it is not a valid Kagami project (.kagami)
+D28||Not a Kagami project: no project.json inside
+D29||Project file is damaged: project.json is not valid JSON
+D30||Not a Kagami project
+D31||This project was saved by a newer Kagami Studio (format version {0}); update first
+D32||Project file is incomplete: missing {0}
+D33||Project file is damaged: the project description is incomplete
+D34||Failed to decode the audio “{0}” in the project
+D35||Project file is damaged: tempo or meter missing
+D36||About
+D37||Version {0}
+D38||Internal test build: features and the data format may still change. Not for release.
+D39||Transcription workbench for lead vocalists and cover singers. Stems, time-stretch, transpose, chords and vocal pitch all run on this machine.
+D40||Also available as a Windows desktop app and an Android tablet app, sharing one interface.
+D41||Source (GitHub)
+D42||AGPL-3.0 / Commercial license
+D43||Changelog
+D44||{0} tracks
+D45||Tempo
+D46||Drop audio into the window, or use “File → Import audio”
+D47||Average
+D48||Ramp
+D49||/{0} starts at bar {1}
+D50||Tap tempo
+D51||Chord names
+D52||Degrees
+D53||Transpose
+D54||Now {0} ({1})
+D55||Align to beat
+D56||No chords yet. Click “Detect chords”: results are listed here by bar and shown on the chord track above the arrangement.
+D57||Unknown
+D58||Import audio first. Flex works per audio group: the main track and its stems share it.
+D59||Show markers on regions
+D60||{0} markers · {1} moved
+D61||Sensitivity & quantize
+D62||Strength {0}%
+D63||Quantize to grid
+D64||Revert
+D65||Follow project tempo (time-stretch)
+D66||{0} lines selected
+D67||Advance 0.1 s
+D68||Delay 0.1 s
+D69||Original
+D70||Translation
+D71||Furigana
+D72||Clear
+D73||{0} lines hidden ·
+D74||Tap: give the playhead time to the selected line, then move on to the next line and keep tapping · Ctrl / Shift-click to multi-select
+D75||Append
+D76||No lyrics yet. Click “Paste lyrics”, or import LRC / TXT with “File → Import lyrics”. After importing plain text, select the first line, start the song and press {0} {1} as each line begins — the timing is set.
+D77||Tr
+D78||Set to playhead
+D79||Step pattern ({0}/{1})
+D80||On the beat
+D81||One beat early
+D82||Restore defaults
+D83||Tap here with the metronome ({0}/{1})
+D84||After importing audio, each track gets a channel here
+D85||Export
+D86||Using {0}
+D87||Note blocks
+D88||Follow playback
+D89||No pitch line yet. Click “Detect vocal pitch”: separating first (or Auto-analyze) is much more accurate. The orange line is the vocal pitch; the blocks are notes snapped to semitones.
+D90||You can also press ● at the bottom left and sing along with the backing track — the cyan line is your own pitch, to practise against the original.
+D91||Count-in {0} s
+D92||Merge into the “{0}” track
+D93||● Record along with the backing track from the playhead; press again to stop
+D94||Section markers
+D95||+ Add at playhead
+D96||Put the playhead where the verse or chorus starts and click “+ Add at playhead”. Once marked, click a name on the ruler to jump there.
+D97||+ Save selection
+D98||Select a range in the arrangement (or use the bar selection at the bottom) and click “+ Save selection”; then switch between these loops.
+D99||{0} bars
+D100||Now
+D101||Current section:
+D102||Loop:
+D103||{0} beats · {1} {2} s
+D104||Average tempo
+D105||Estimate meter
+D106||Tempo factor
+D107||Apply as tempo track (follows this song)
+D108||Align to average tempo ({0} BPM)
+D109||Round
+D110||Project tempo (manual)
+D111||← Shift grid 1 beat
+D112||Shift grid 1 beat →
+D113||Set playhead as bar downbeat
+D114||Convert to fixed tempo (average, rounded)
+D115||Convert to tempo track (beat by beat)
+D116||Base meter
+D117||From bar {0}
+D118||From bar
+D119||on, change to
+D120||Add meter change
+D121||Region
+D122||Source start
+D123||s
+D124||Source end
+D125||Duration
+D126||Timeline
+D127||Track: {0}
+D128||Pan
+D129||Click a track
+D130||License
+D131||This project’s license
+D132||Third-party notices
+D133||Models / dependencies
+D134||License texts were not bundled with this build. See the {0} file in the install folder, or
+D135||Project repository
+D136||Log
+D137||· {0} errors
+D138||All
+D139||Errors only
+D140||Export file
+D141||● Unsaved
+D142||Up 2 semitones
+D143||Personalize
+D144||Checked buttons appear on the right of the menu bar, after the divider bar
+D145||.
+D146||Bar 1.1.1
+D147||This icon is used at the top left of the menu bar, at the top of the “File” menu and in “About”; on tablet it also becomes the launcher icon. The crab turns blue-violet in the light theme. Changing the launcher icon briefly returns to the home screen — tap the icon to reopen.
+D148||Done
+D149||Cannot find this song
