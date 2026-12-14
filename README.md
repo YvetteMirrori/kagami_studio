@@ -206,6 +206,18 @@
 - 保存行为与常规桌面软件一致：⌘S/Ctrl+S 保存（在 Chrome / Edge 下直接写回原文件）、⇧⌘S/Ctrl+Shift+S 另存为；新建或打开其他工程前会提示是否保存更改
 - 工程随时自动存在浏览器里，刷新、关掉浏览器、电脑休眠后再打开都会自动恢复，不怕丢
 
+### 13. 音频格式
+
+- **直接导入**：WAV / MP3 / M4A（AAC）/ FLAC / OGG —— 这些浏览器自己就能解码
+- **装了 ffmpeg 还能导入**：APE、WMA、AIFF、DSD（.dsf / .dff）、AMR、CAF 等。
+  浏览器解不开时，程序把文件交给**本机**的 ffmpeg 转成 WAV 再解码，全程不联网
+- ffmpeg **不随本程序分发**，需要自己安装：`winget install Gyan.FFmpeg`（Windows）、
+  `sudo apt install ffmpeg`（Debian / Ubuntu）、`brew install ffmpeg`（macOS），
+  或用环境变量 `KAGAMI_FFMPEG` 指定路径。原因见
+  [第三方组件声明](docs/THIRD-PARTY-NOTICES.md) 里的 ffmpeg 一节
+- 采样率不限：44.1k / 48k / 96k 都能导，内部各自重采样（分轨 44.1 kHz、节拍与和弦 22.05 kHz、音高 16 kHz）
+- 分轨最长 20 分钟
+
 <br>
 
 <a name="shortcuts"></a>

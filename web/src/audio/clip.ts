@@ -1,5 +1,6 @@
 import * as Tone from 'tone'
 
+import { apiUrl } from '../apiBase'
 import { saveToDevice } from '../platform/saveFile'
 
 /** 导入的音频片段。buffer 是完整采样率的解码结果，后面的速度分析、Flex、分轨都用它 */
@@ -9,11 +10,59 @@ export interface AudioClip {
   buffer: AudioBuffer
 }
 
+/**
+ * 浏览器解不了的格式，交给后端的 ffmpeg 转成 WAV。
+ *
+ * Web Audio 只认 WAV / MP3 / M4A / FLAC / OGG。APE、WMA、AIFF、DSD(.dsf/.dff)、
+ * AMR 这些它一律解不了，但扒歌时偶尔就会遇到（无损播放器导出的、老录音）。
+ * 后端把原始字节转成 44.1 kHz 16 位 WAV 送回来，前端再按普通 WAV 解码。
+ *
+ * 平板/纯浏览器模式没有后端，这时把原错误抛回去。
+ */
+async function transcodeOnBackend(file: File): Promise<ArrayBuffer> {
+  const url = apiUrl(`/api/decode?name=${encodeURIComponent(file.name)}`)
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    })
+  } catch {
+    throw new Error('连不上分析后端，无法解码这个格式')
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      if (typeof body.detail === 'string') detail = body.detail
+    } catch {
+      /* 不是 JSON 就用状态码 */
+    }
+    throw new Error(detail)
+  }
+  return await res.arrayBuffer()
+}
+
 export async function decodeAudioFile(file: File): Promise<AudioClip> {
   const data = await file.arrayBuffer()
   // 用 Tone.js 的同一个 AudioContext 解码，采样率和播放端一致
-  const buffer = await Tone.getContext().rawContext.decodeAudioData(data)
-  return { name: file.name, file, buffer }
+  const raw = Tone.getContext().rawContext
+  try {
+    const buffer = await raw.decodeAudioData(data)
+    return { name: file.name, file, buffer }
+  } catch (cause) {
+    // 常见格式以外的东西：让后端用 ffmpeg 转一道再试。
+    // decodeAudioData 失败时不会消费掉 buffer，但为了保险重新取一份。
+    const wav = await transcodeOnBackend(file)
+    try {
+      const buffer = await raw.decodeAudioData(wav)
+      // 保留原始文件名，界面上仍显示用户拖进来的那个名字
+      return { name: file.name, file, buffer }
+    } catch {
+      throw cause
+    }
+  }
 }
 
 /** 秒 → "分:秒.毫秒" */

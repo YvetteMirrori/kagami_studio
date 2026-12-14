@@ -26,6 +26,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import memory, separate, warmup
+from .decode import router as decode_router
 from .separate import router as separate_router
 
 
@@ -117,6 +118,7 @@ async def _log_heavy_requests(request, call_next):
     )
     return response
 
+app.include_router(decode_router)
 app.include_router(separate_router)
 
 # 模型只加载一次；GPU 同一时间只跑一个任务

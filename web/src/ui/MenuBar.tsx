@@ -288,7 +288,7 @@ export default function MenuBar() {
       <input
         ref={setAudioInput}
         type="file"
-        accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac"
+        accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.aac,.ape,.wma,.aiff,.aif,.dsf,.dff,.opus,.amr,.caf,.wv,.tta,.mpc"
         multiple
         hidden
         onChange={(e) => {

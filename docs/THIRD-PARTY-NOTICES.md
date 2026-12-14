@@ -161,7 +161,74 @@ Apache-2.0 第 4(d) 条要求：**若组件自带 NOTICE 文件，分发时必�
 
 ---
 
-## 五、这份清单的法律地位
+## 五、ffmpeg（可选，**不随包分发**）
+
+「文件 → 导入音频」支持 WAV / MP3 / M4A / FLAC / OGG 以外的格式（APE、WMA、AIFF、
+DSD 等）时，会调用本机的 ffmpeg 转成 WAV 再解码。**ffmpeg 不在本项目的仓库里，也不在
+发行包里** —— 程序只调用用户自己安装的那一份（`KAGAMI_FFMPEG` → 打包目录 `runtime/`
+→ `PATH`）。这是有意为之，原因见下。
+
+### 为什么不打包
+
+ffmpeg 的许可证取决于**编译开关**，不是单一许可证：
+
+| 编译方式 | 结果许可证 | 能否随闭源商业许可分发 |
+|---|---|---|
+| 默认（不加开关） | **LGPL-2.1-or-later** | 可以，需履行 LGPL 义务 |
+| `--enable-gpl` | **GPL-2.0-or-later** | 不可以（会拖进 GPL） |
+| `--enable-gpl --enable-version3` | **GPLv3** | 不可以 |
+| `--enable-nonfree` | 不可再分发 | 绝对不可以 |
+
+Windows 上最常见的一体化构建（如 gyan.dev 的 `full_build`、BtbN 的 static）都是
+**`--enable-gpl --enable-version3` → GPLv3**。开发者本机装的多半就是这种。
+
+本项目是 **AGPL-3.0 + 另有商业许可**的双轨授权。AGPLv3 与 GPLv3 在代码上兼容，
+所以「把 GPLv3 的 ffmpeg 和 AGPL 版一起发」在开源轨道上是允许的；但一旦把 GPLv3 的
+ffmpeg 放进发行包，**那个包就不能再作为闭源商业许可的一部分发出**（GPL 不允许附加限制）。
+为了保住商业授权这条路，发行包默认不包含 ffmpeg。
+
+另外：程序用**独立进程**调用 ffmpeg（`subprocess`），不与它链接，这一点在判断「是否构成
+衍生作品」时对我们有利；但**分发**行为本身仍然产生义务 —— 所以关键还是「不打进包」。
+
+### 如果以后决定打包
+
+必须同时满足：
+
+1. 只用 **LGPL 构建**（`--disable-gpl`，当前版本是 `--enable-lgpl`）。
+2. 随包放 **LGPL-2.1 全文**，并写明所用的确切版本与编译参数。
+3. 提供**该构建对应的完整源码**（或有效的书面要约）。
+4. 保持**可替换**：不要把 ffmpeg 静态合并进自己的二进制，`runtime/ffmpeg(.exe)`
+   保持为独立可执行文件，用户能自己换掉。
+5. 加一条第三方声明（本文件的这一节）。
+
+### 用户怎么装
+
+| 平台 | 命令 |
+|---|---|
+| Windows | `winget install Gyan.FFmpeg` 或 `scoop install ffmpeg` |
+| Debian / Ubuntu | `sudo apt install ffmpeg` |
+| Fedora / RHEL | `sudo dnf install ffmpeg`（需 RPM Fusion） |
+| openSUSE | `sudo zypper install ffmpeg`（需 Packman） |
+| macOS | `brew install ffmpeg` |
+
+也可以把 ffmpeg 放到任意位置，用环境变量 `KAGAMI_FFMPEG=/path/to/ffmpeg` 指定。
+
+### 怎么自查
+
+```bash
+curl http://127.0.0.1:18765/api/decode/info
+```
+
+```json
+{"available": true, "path": "...", "version": "ffmpeg version 9.0.1-...", "license": "GPLv3"}
+```
+
+`license` 字段直接从 `ffmpeg -version` 的编译配置里判出来：`LGPL` / `GPLv2` / `GPLv3` /
+`nonfree`。**打包发行前要确认不是 GPL 与 nonfree。**
+
+---
+
+## 六、这份清单的法律地位
 
 - 本文件是**技术性清单**，不构成法律意见。
 - AGPL-3.0 的源码提供义务：本项目源码在 https://github.com/YvetteMirrori/kagami_studio 公开。
