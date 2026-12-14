@@ -6,7 +6,16 @@ const pack: LangPack = {
   code: 'ar-AE',
   nativeName: 'العربية',
   englishName: 'Arabic',
-  dir: 'rtl',
+  // 刻意**不设** dir: 'rtl'。
+  //
+  // 设了之后 <html dir=rtl>，整个界面跟着镜像：菜单跑到右边、侧栏翻到左边，
+  // 走带和轨道的相对位置全变。对宿主软件这种「时间轴固定在左、音量在右」的布局，
+  // 镜像之后用户的肌肉记忆全部失效，比不镜像更难用。
+  //
+  // 阿拉伯文字的**书写方向**不依赖布局方向：浏览器按 Unicode 双向算法在每个
+  // 文本段内自行排版，混排的数字和英文也会正确切段。
+  // （歌词输入框用 dir="auto"，canvas 里的歌词另有专门测量逻辑。）
+  // 真要整体镜像的第三方语言包，仍可在自己的 pack 里写 dir: 'rtl'。
   messages: {
     'common.close': 'إغلاق',
     'common.done': 'تم',
