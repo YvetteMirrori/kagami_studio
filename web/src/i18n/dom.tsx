@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
 
+import { installCanvasI18n, setCanvasTranslator } from './canvas'
+
 import { useLang } from './index'
 
 /**
@@ -51,6 +53,19 @@ const originalAttrs = new WeakMap<Element, Map<string, string>>()
 /** 我们最后一次写进节点的值，用来区分「React 改了文本」和「还是我们写的」 */
 const written = new WeakMap<Node, string>()
 
+installCanvasI18n()
+
+/**
+ * 让 canvas 重画一次。
+ *
+ * canvas 里的文字在绘制时就固定下来了，切语言后不重画就还是旧语言。
+ * 编排区那几个 canvas 都监听 window 的 resize 来做重排，所以派发一个 resize
+ * 事件就能让它们重新绘制 —— 比给每个组件加 i18n 依赖省事得多。
+ */
+function redrawCanvases() {
+  requestAnimationFrame(() => window.dispatchEvent(new Event('resize')))
+}
+
 export function TranslateDom() {
   const { lang, packs } = useLang()
 
@@ -91,6 +106,8 @@ export function TranslateDom() {
 
     if (!ui || Object.keys(ui).length === 0) {
       restoreAll()
+      setCanvasTranslator(null)
+      redrawCanvases()
       return
     }
 
@@ -117,6 +134,50 @@ export function TranslateDom() {
       return null
     }
 
+    /**
+     * 中文没有词间空格，英文/俄文/阿拉伯文有。
+     *
+     * 界面上「速度」和「固定」是两个相邻文本节点，中文拼起来是「速度固定」没问题，
+     * 直译成英文就变成 "TempoFixed"。这里在拼接处补一个空格：
+     * 只有「相邻节点以字母/数字结尾、本节点译文以字母/数字开头、且两边都没空格」时才补，
+     * 所以不会影响正常带空格的文本，也不会动中文和日文（它们本来就不该加）。
+     */
+    const WORD = /[\p{L}\p{N}]/u
+    const spaced = lang !== 'zh-CN' && lang !== 'ja'
+
+    /** 取节点「视觉上」前面的那段文字。
+     *
+     * 不能只看 previousSibling：`速度<span>固定</span>` 里「固定」是 span 的第一个
+     * 子节点，它的 previousSibling 是 null，真正的邻居是 span 自己的前一个兄弟。
+     * 所以找不到就往上走一层再看。
+     *
+     * 往上走会不会误判到无关内容？会，但代价很小：块首的前导空格会被 CSS 折叠掉，
+     * 看不见。反过来漏了空格才是肉眼可见的错误（"TempoFixed"）。
+     */
+    const precedingText = (node: Node): string => {
+      let cur: Node | null = node
+      for (let depth = 0; cur && depth < 4; depth++) {
+        let prev: Node | null = cur.previousSibling
+        while (prev && prev.nodeType !== Node.TEXT_NODE && prev.nodeType !== Node.ELEMENT_NODE) {
+          prev = prev.previousSibling
+        }
+        if (prev) {
+          const text =
+            prev.nodeType === Node.TEXT_NODE ? (prev.nodeValue ?? '') : (prev.textContent ?? '')
+          if (text) return text
+        }
+        cur = cur.parentNode
+      }
+      return ''
+    }
+
+    const needsGapBefore = (node: Text, out: string): boolean => {
+      if (!spaced || /^\s/.test(out) || !WORD.test(out[0] ?? '')) return false
+      const text = precedingText(node)
+      if (!text) return false
+      return WORD.test(text[text.length - 1])
+    }
+
     const skipped = (el: Element | null): boolean => {
       for (let e = el; e; e = e.parentElement) {
         if (SKIP_TAGS.has(e.tagName)) return true
@@ -136,10 +197,14 @@ export function TranslateDom() {
       // 旧译文被当成原文，界面出现两种语言混排（俄语菜单里夹阿拉伯语对话框）。
       if (written.get(node) !== current) originals.set(node, current)
       const src = originals.get(node) ?? current
-      const out = translate(src)
-      if (out !== null && out !== current) {
-        node.nodeValue = out
-        written.set(node, out)
+      const translated = translate(src)
+      if (translated !== null) {
+        // 相邻中文片段拼成外语时补空格：「速度」+「固定」→ "Tempo Fixed"
+        const out = needsGapBefore(node, translated) ? ' ' + translated : translated
+        if (out !== current) {
+          node.nodeValue = out
+          written.set(node, out)
+        }
       }
     }
 
@@ -180,6 +245,10 @@ export function TranslateDom() {
     }
 
     walk(document.body)
+
+    // canvas 里的文字不经过 DOM，把翻译函数交给 canvas 补丁
+    setCanvasTranslator(translate)
+    redrawCanvases()
 
     const obs = new MutationObserver((records) => {
       for (const rec of records) {
