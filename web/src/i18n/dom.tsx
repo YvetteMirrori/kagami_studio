@@ -44,13 +44,55 @@ function fill(output: string, groups: string[]): string {
   return output.replace(/\{(\d+)\}/g, (_, i: string) => groups[Number(i)] ?? '')
 }
 
+// 原文记录放在模块级：跨语言切换必须复用同一份，否则切过去以后会把
+// 「上一次的译文」当成原文，界面就停在上一种语言不动了（实测过）。
+const originals = new WeakMap<Node, string>()
+const originalAttrs = new WeakMap<Element, Map<string, string>>()
+/** 我们最后一次写进节点的值，用来区分「React 改了文本」和「还是我们写的」 */
+const written = new WeakMap<Node, string>()
+
 export function TranslateDom() {
   const { lang, packs } = useLang()
 
   useEffect(() => {
     const pack = packs.find((p) => p.code === lang)
     const ui = pack?.ui
-    if (!ui || Object.keys(ui).length === 0) return
+
+    /**
+     * 把页面还原成中文原文（切回中文、或这门语言还没有词表时用）。
+     *
+     * 只还原「当前值确实是上次由我们写进去的」节点 —— 判据是 written 记录。
+     * 菜单栏那种文案是 React 用 t() 直接渲染的，切换语言时 React 已经写好了新值，
+     * 若无条件按 originals 还原就会把它打回旧值（实测：切回中文后顶部菜单栏
+     * 仍然是英文）。
+     */
+    const restoreAll = () => {
+      const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+      for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+        const node = n as Text
+        const current = node.nodeValue
+        const mine = written.get(node)
+        if (mine === undefined || mine !== current) continue // 不是我们写的，别动
+        const orig = originals.get(node)
+        if (orig !== undefined && current !== orig) node.nodeValue = orig
+        written.delete(node)
+      }
+      document.body.querySelectorAll('[title],[placeholder],[aria-label],[alt]').forEach((el) => {
+        const store = originalAttrs.get(el)
+        if (!store) return
+        const mine = written.get(el)
+        if (mine === undefined) return
+        store.forEach((v, k) => {
+          if (el.getAttribute(k) === mine) el.setAttribute(k, v)
+        })
+        written.delete(el)
+      })
+    }
+
+    if (!ui || Object.keys(ui).length === 0) {
+      restoreAll()
+      return
+    }
 
     const exact = new Map<string, string>()
     const patterns: { re: RegExp; output: string }[] = []
@@ -84,16 +126,21 @@ export function TranslateDom() {
       return false
     }
 
-    const originals = new WeakMap<Node, string>()
-    const originalAttrs = new WeakMap<Element, Map<string, string>>()
+
 
     const doText = (node: Text) => {
       if (skipped(node.parentElement)) return
       const current = node.nodeValue ?? ''
-      if (!originals.has(node)) originals.set(node, current)
+      // 如果当前值不是我们上次写进去的，说明 React 重新渲染改写了它 ——
+      // 这时它才是新的「原文」。以前这里只认第一次见到的值，导致切换语言后
+      // 旧译文被当成原文，界面出现两种语言混排（俄语菜单里夹阿拉伯语对话框）。
+      if (written.get(node) !== current) originals.set(node, current)
       const src = originals.get(node) ?? current
       const out = translate(src)
-      if (out !== null && out !== current) node.nodeValue = out
+      if (out !== null && out !== current) {
+        node.nodeValue = out
+        written.set(node, out)
+      }
     }
 
     const doAttrs = (el: Element) => {
@@ -106,10 +153,14 @@ export function TranslateDom() {
       for (const name of ATTRS) {
         const cur = el.getAttribute(name)
         if (cur === null) continue
-        if (!store.has(name)) store.set(name, cur)
+        // 同理：值被 React 改过就更新原文；还是我们写的那份就沿用原记录
+        if (written.get(el) !== cur) store.set(name, cur)
         const src = store.get(name) ?? cur
         const out = translate(src)
-        if (out !== null && out !== cur) el.setAttribute(name, out)
+        if (out !== null && out !== cur) {
+          el.setAttribute(name, out)
+          written.set(el, out)
+        }
       }
     }
 
@@ -143,21 +194,12 @@ export function TranslateDom() {
 
     return () => {
       obs.disconnect()
-      // 切回中文：把原文还回去
-      const restore = (root: Node) => {
-        const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-        for (let n = tw.nextNode(); n; n = tw.nextNode()) {
-          const node = n as Text
-          const orig = originals.get(node)
-          if (orig !== undefined && node.nodeValue !== orig) node.nodeValue = orig
-        }
-      }
-      restore(document.body)
-      document.body.querySelectorAll('[title],[placeholder],[aria-label],[alt]').forEach((el) => {
-        const store = originalAttrs.get(el)
-        if (!store) return
-        store.forEach((v, k) => el.setAttribute(k, v))
-      })
+      // 注意：这里**不要**还原中文。
+      // 切语言时 React 已经用新语言重渲染过一轮，此时还原会把菜单栏之类刚渲染好的
+      // 文案打回旧值；而新一轮 effect 又会用 originals 里记录的中文重新翻译，
+      // 于是两边的时序一错位，界面就停在上一种语言（实测：从阿拉伯语切回来，
+      // 顶部菜单栏一直是阿拉伯语）。
+      // 新的一轮直接从 originals 记录的原文翻译成新语言，不需要先还原。
     }
   }, [lang, packs])
 
