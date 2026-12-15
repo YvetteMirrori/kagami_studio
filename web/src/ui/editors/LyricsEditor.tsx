@@ -27,7 +27,9 @@ export default function LyricsEditor() {
   // 双语 LRC 里原文和译文共用时间戳，时间轴同一时刻只能放一行 —— 由 show 决定给哪行
   const show = { orig: s.ui.lyricOrig, trans: s.ui.lyricTrans }
   const blocks = useMemo(() => lyricBlocks(doc, Infinity, show), [doc, show.orig, show.trans])
-  const currentId = blocks.find((b) => t >= b.start && t < b.end)?.line.id ?? null
+  // 加 10ms 容差：Tone 的 transport.seconds 经 tick 取整后可能比 seek 目标少几毫秒，
+  // 否则点某句的时间戳（或播放刚越过句首）时，高亮与自动滚动会落到上一句
+  const currentId = blocks.find((b) => t + 0.01 >= b.start && t + 0.01 < b.end)?.line.id ?? null
 
   // 同一时间戳连续两行：第一行原文，后面的是译文
   const kinds = useMemo(() => classifyLyrics(lines), [lines])
@@ -106,12 +108,29 @@ export default function LyricsEditor() {
     e.stopPropagation()
   }
 
-  // 播放时让正在唱的那句保持在列表里看得见；打点时跟着选中的那句
-  const focusId = selected.size === 1 ? [...selected][0] : currentId
+  // 选中一句（打点 / 定位）时让它在列表里露出来；不把它居中，避免和播放跟随打架
+  const focusId = selected.size === 1 ? [...selected][0] : null
   useEffect(() => {
     if (!focusId) return
     listRef.current?.querySelector(`[data-id="${focusId}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [focusId])
+
+  /**
+   * 和和弦谱一样：播放或跳转到新的一句时，把正在唱的那一行尽量滚到可视区中间；
+   * 开头 / 结尾几行受滚动边界限制，自然贴边。只在当前句变化时触发，直接写 scrollTop。
+   */
+  useEffect(() => {
+    if (!currentId) return
+    const list = listRef.current
+    const el = list?.querySelector<HTMLElement>('.lyric-row.playing')
+    if (!list || !el) return
+    const lr = list.getBoundingClientRect()
+    const er = el.getBoundingClientRect()
+    const rowCenter = list.scrollTop + (er.top - lr.top) + er.height / 2
+    const max = Math.max(0, list.scrollHeight - list.clientHeight)
+    const target = Math.max(0, Math.min(max, rowCenter - list.clientHeight / 2))
+    if (Math.abs(target - list.scrollTop) > 2) list.scrollTop = target
+  }, [currentId])
 
   const doImport = (text: string, replace: boolean) => importLyricsText(s, text, replace)
   const nudge = (dt: number) => shiftLyrics(s, selected, dt)
