@@ -45,7 +45,8 @@
   gap: var(--s4);
   height: auto;
   padding: var(--s4) var(--s8);
-  font-size: 0.8rem;
+  /* 和工具栏里的分段按钮 / 标签同一字号；层次靠更矮的胶囊和 muted 颜色区分 */
+  font-size: inherit;
   line-height: 1.2;
   color: var(--muted);
   background: var(--bg2);
