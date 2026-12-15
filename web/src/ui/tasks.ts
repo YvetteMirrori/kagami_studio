@@ -1,5 +1,5 @@
 import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
-import { averageBpm } from '../audio/tempo'
+import { buildTrack, suggestTempoFactor } from '../audio/tempoModel'
 import { analyzePitch, analyzeTempo, applyDetectedTempo, pitchSource, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
 import { isNativeSeparationAvailable, separateNative } from '../platform/nativeStems'
@@ -125,9 +125,13 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
     const cur = s.latest()
     const g = cur.doc.groups[groupId]
     // 刚 dispatch 的识别结果不一定已经进了最新的工程，直接带上
-    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, 1)
-    if (tempoOk) bpm = averageBpm(analysis.beats, 1)
-    else failed.push('应用速度（拍点太少）')
+    // 自动纠正明显的倍频误判（如把八分脉冲当拍点），再应用速度轨道
+    const factor = suggestTempoFactor(analysis)
+    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, factor)
+    if (tempoOk) {
+      const built = buildTrack(analysis, factor, g?.name ?? '')
+      if (built?.model.kind === 'track') bpm = (built.model.average * 4) / cur.doc.beatUnit
+    } else failed.push('应用速度（拍点太少）')
   } catch (e) {
     if (isAbort(e)) return cancelled()
     failed.push(`识别速度：${messageOf(e)}`)

@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import { engine } from '../../audio/engine'
 import { clampBpm } from '../../audio/metronome'
-import { averageBpm as detectedAverage } from '../../audio/tempo'
-import { buildTrack } from '../../audio/tempoModel'
+import { buildTrack, suggestTempoFactor } from '../../audio/tempoModel'
 import { barAtBeat, beatOf } from '../../daw/grid'
 import {
   alignToGrid,
@@ -38,13 +37,16 @@ export default function TempoEditor() {
   const s = useSession()
   const { doc } = s
   const g = currentGroup(s)
-  const [factor, setFactor] = useState(1)
   const [round, setRound] = useState(true)
   const [bpmDraft, setBpmDraft] = useState<string | null>(null)
   const [newMeter, setNewMeter] = useState({ bar: '', beats: '3' })
   const a = g?.analysis ?? null
-  const detected = a ? detectedAverage(a.beats, factor) : null
+  /** 用户点过 原速 / ÷2 / ×2 后记下来（连同当时的分析结果）；重新识别后自动回到建议值 */
+  const [factorPick, setFactorPick] = useState<{ analysis: typeof a; value: number } | null>(null)
+  const factor = factorPick && factorPick.analysis === a ? factorPick.value : a ? suggestTempoFactor(a) : 1
   const built = a ? buildTrack(a, factor, '') : null
+  // 和实际应用后的速度轨道用同一份平均速度（含倍频校正与拍间隔平滑）
+  const detected = built && built.model.kind === 'track' ? (built.model.average * 4) / doc.beatUnit : null
   const meterGuess = built?.beatsPerBar ?? null
   const isTrack = doc.tempo.kind === 'track'
 
@@ -81,7 +83,7 @@ export default function TempoEditor() {
               <span className="label">速度倍数</span>
               <span className="seg">
                 {FACTORS.map((f) => (
-                  <button key={f.value} className={factor === f.value ? 'on' : ''} onClick={() => setFactor(f.value)}>
+                  <button key={f.value} className={factor === f.value ? 'on' : ''} onClick={() => setFactorPick({ analysis: a, value: f.value })}>
                     {f.label}
                   </button>
                 ))}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BeatAnalysis } from './tempo'
-import { buildTrack } from './tempoModel'
+import { buildTrack, suggestTempoFactor } from './tempoModel'
 
 /**
  * 造一个 BeatAnalysis 的辅助。
@@ -80,5 +80,54 @@ describe('buildTrack', () => {
     const model = built!.model
     if (model.kind !== 'track') return
     for (const g of gaps(model.beats)) expect(g).toBeCloseTo(1.25, 6)
+  })
+})
+
+describe('自动倍频校正与拍间隔平滑', () => {
+  it('约 230 的八分脉冲（混有一批 2 倍间隔）默认建议 ÷2', () => {
+    // 模拟 Beat This 在这首约 118 BPM 的歌上：大多数拍隔 0.26 秒（八分脉冲），
+    // 每 5 拍左右又冒出一个 0.52 秒（回到四分拍）
+    const beats: number[] = []
+    let t = 0
+    for (let i = 0; i < 48; i++) {
+      beats.push(t)
+      t += i % 5 === 4 ? 0.52 : 0.26
+    }
+    expect(suggestTempoFactor(analysis(beats))).toBe(0.5)
+  })
+
+  it('真正的高速歌曲间隔规整时保持原速', () => {
+    expect(suggestTempoFactor(analysis(regularBeats(48, 0.26)))).toBe(1) // 约 230 BPM，但没有成批的 2 倍间隔
+    expect(suggestTempoFactor(analysis(regularBeats(48, 0.625)))).toBe(1) // 96 BPM
+  })
+
+  it('半拍脉冲按 ÷2 应用后得到 3/4 与约 115 BPM', () => {
+    const rawBeats = regularBeats(54, 0.26)
+    const downbeats = Array.from({ length: 9 }, (_, i) => i * 1.56) // 每 6 个原始脉冲一个小节首拍
+    const built = buildTrack(analysis(rawBeats, downbeats), 0.5, 'test.wav')
+    expect(built).not.toBeNull()
+    expect(built!.beatsPerBar).toBe(3)
+    const model = built!.model
+    if (model.kind !== 'track') return
+    expect(model.average).toBeCloseTo(60 / 0.52, 4)
+    for (const g of gaps(model.beats)) expect(g).toBeCloseTo(0.52, 6)
+  })
+
+  it('拍间隔抖动会被平滑，不会逐拍横跳', () => {
+    const beats = [0]
+    for (let i = 0; i < 40; i++) beats.push(beats[beats.length - 1] + (i % 2 === 0 ? 0.52 : 0.48))
+    const rawBpm = gaps(beats).map((g) => 60 / g)
+    const built = buildTrack(analysis(beats), 1, 'test.wav')
+    expect(built).not.toBeNull()
+    const model = built!.model
+    if (model.kind !== 'track') return
+    // 原始数据里每拍 BPM 在 115 和 125 之间跳（跨度约 9.6）；平滑后应接近 120
+    expect(Math.max(...rawBpm) - Math.min(...rawBpm)).toBeGreaterThan(8)
+    const bpm = gaps(model.beats).map((g) => 60 / g)
+    expect(Math.max(...bpm) - Math.min(...bpm)).toBeLessThan(4)
+    expect(model.average).toBeCloseTo(120, 3)
+    // 首拍和末拍不动
+    expect(model.beats[0]).toBeCloseTo(beats[0], 9)
+    expect(model.beats[model.beats.length - 1]).toBeCloseTo(beats[beats.length - 1], 9)
   })
 })

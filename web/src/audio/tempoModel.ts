@@ -30,6 +30,32 @@ export interface TempoNode {
   bpm: number
 }
 
+/**
+ * 自动选择速度倍数，纠正 Beat This 常见的倍频误判。
+ *
+ * 模型在不少歌上会把八分音符脉冲当拍点（例如实际约 117 BPM 的歌，原始拍点在
+ * 0.26 秒附近，偶尔跳到 0.5 秒）。这时原始中位 BPM 会超过 180，而且明显混着一批
+ * 约等于两倍中位间隔的"长间隔"。对这类结果默认按半速（÷2）解释；如果实际是干净的
+ * 高速歌曲（间隔很规整，没有成批的两倍间隔），保持原速。用户仍可在「速度与拍子」里
+ * 手动选原速 / ÷2 / ×2 覆盖这里的选择。
+ */
+export function suggestTempoFactor(a: BeatAnalysis): 0.5 | 1 {
+  if (a.beats.length < 4) return 1
+  const gaps = a.beats
+    .slice(1)
+    .map((t, i) => t - a.beats[i])
+    .filter((g) => Number.isFinite(g) && g > 1e-6)
+    .sort((x, y) => x - y)
+  if (gaps.length < 3) return 1
+  const typical = gaps[gaps.length >> 1]
+  const bpm = 60 / typical
+  if (bpm <= 180) return 1
+  // 模型在四分拍与八分拍之间摇摆时，会冒出一批 ~2 倍中位间隔的长间隔；
+  // 真正的高速歌曲通常间隔一致，不会成批出现这种两倍间隔。
+  const long = gaps.filter((g) => g >= typical * 1.7 && g <= typical * 2.35).length
+  return long / gaps.length >= 0.08 ? 0.5 : 1
+}
+
 /** 一拍（按拍号单位）的秒数 */
 export function fixedBeatSeconds(bpm: number, meter: Meter): number {
   return (60 / bpm) * (4 / meter.beatUnit)
@@ -141,9 +167,8 @@ export function buildTrack(
   }
 
   const anchor = nearestIndex(beats, firstDown)
-  const average = (60 * (beats.length - 1)) / (beats[beats.length - 1] - beats[0])
 
-  // 拍号：按检测到的小节首拍之间有几拍来估计
+  // 拍号：按检测到的小节首拍之间有几拍来估计（用平滑前的拍点，保留检测到的小节分组）
   const counts = new Map<number, number>()
   for (let i = 0; i < analysis.downbeats.length - 1; i++) {
     const a = nearestIndex(beats, analysis.downbeats[i])
@@ -159,7 +184,38 @@ export function buildTrack(
     }
   }
 
-  return { model: { kind: 'track', beats, anchor, average, source }, beatsPerBar }
+  // 检测器逐拍有几十毫秒抖动（50fps 量化 + 前后摇摆）；直接拿单拍间隔画速度轨，
+  // 会让一首恒速歌在 LCD / 速度轨上反复横跳。这里对拍间隔做 ±4 拍滑动平均，
+  // 保持首拍、总时长与拍序号不变，只把高频抖动压下去，慢速的真实速度变化仍保留。
+  const smoothed = smoothBeatIntervals(beats)
+  const average = (60 * (smoothed.length - 1)) / (smoothed[smoothed.length - 1] - smoothed[0])
+  return { model: { kind: 'track', beats: smoothed, anchor, average, source }, beatsPerBar }
+}
+
+/** 对拍间隔做对称滑动平均（窗口 9 拍），并按比例保持总时长不变 */
+function smoothBeatIntervals(beats: number[]): number[] {
+  const n = beats.length
+  const half = 4
+  const gaps = beats.slice(1).map((t, i) => t - beats[i])
+  if (gaps.length < 5) return beats
+  const smoothed = gaps.map((_, i) => {
+    let sum = 0
+    let count = 0
+    for (let j = Math.max(0, i - half); j <= Math.min(gaps.length - 1, i + half); j++) {
+      sum += gaps[j]
+      count++
+    }
+    return sum / count
+  })
+  const before = gaps.reduce((a, b) => a + b, 0)
+  const after = smoothed.reduce((a, b) => a + b, 0)
+  if (!(before > 0) || !(after > 0)) return beats
+  const k = before / after
+  const out = [beats[0]]
+  for (const g of smoothed) out.push(out[out.length - 1] + g * k)
+  // 浮点累计误差之外不应漂移：末拍严格回到原始位置
+  out[out.length - 1] = beats[n - 1]
+  return out
 }
 
 function nearestIndex(values: number[], t: number): number {
