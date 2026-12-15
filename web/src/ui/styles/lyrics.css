@@ -322,13 +322,22 @@
 }
 
 /*
- * .lcd-reset 一般跟着所在行的字号走；但移调那行同时带 .lcd-label，
- * 必须跟标签一样是 0.6rem。
+ * .lcd-reset 一般是按钮，字号跟随所在行；但移调那行的「+N · 还原」同时带
+ * .lcd-label，必须和旁边「调」「拍号」「BPM」一样是 0.6rem。
  *
- * 原来这里无条件写 font-size: inherit，会盖掉 .lcd-label 的 0.6rem
- * （同优先级、后写为准），继承 .lcd-cell 的 1rem —— 比旁边的「调」
- * 「拍号」「BPM」大了 67%，所以一移调那行字看着格外大。
+ * 本文件里上面的 .lcd-btn, .lcd-reset 规则晚于 controlbar.css 的 .lcd-label
+ * （同优先级、后写为准），会把字号覆盖成 0.867rem、min-height 撑到 1.55rem：
+ * 移调时那行字比其它标签大 44%，还会把值区顶上去、被 LCD 的 overflow: hidden
+ * 裁掉一截。这里用双类选择器压回标签字号与行高，并取消值区那套最小尺寸。
  */
+.lcd-label.lcd-reset {
+  font-size: 0.6rem;
+  line-height: 1.4;
+  min-width: 0;
+  min-height: 0;
+  padding: 0 var(--s3);
+}
+
 .lcd-reset:not(.lcd-label) {
   font-size: inherit;
 }

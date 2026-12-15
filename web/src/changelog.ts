@@ -67,6 +67,7 @@ export const RELEASES: Release[] = [
         { kind: 'fix', text: '部分相邻文案在英文等语言中拼接时缺少空格' },
         { kind: 'fix', text: '语言包、主题包导入失败的原因提示未翻译' },
         { kind: 'fix', text: '取消声音延迟测量后节拍器仍在播放' },
+        { kind: 'fix', text: '手动升降半音后，LCD「调」栏的还原标签字号偏大并被裁切' },
       ],
     },
   {
