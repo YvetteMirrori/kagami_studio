@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { apiUrl } from '../apiBase'
+import { PLUGIN_ACCEPT } from '../plugins'
 import { useLang, useT } from '../i18n'
 import { Button, Row, Section, Segmented, Slider, Toggle } from './controls'
 import { PITCH_MODELS, usePitchModel } from './analysisPrefs'
@@ -127,8 +128,7 @@ function AppearancePanel() {
   const onPick = async (file: File | undefined) => {
     if (!file) return
     try {
-      const text = await file.text()
-      const r = importPack(text)
+      const r = await importPack(file)
       setMsg({ ok: r.ok, detail: r.message })
     } catch (e) {
       setMsg({ ok: false, detail: (e as Error).message })
@@ -182,7 +182,7 @@ function AppearancePanel() {
         <input
           ref={inputRef}
           type="file"
-          accept=".json,application/json"
+          accept={PLUGIN_ACCEPT}
           hidden
           onChange={(e) => void onPick(e.target.files?.[0])}
         />
@@ -237,8 +237,7 @@ function LanguagePanel() {
   const onPick = async (file: File | undefined) => {
     if (!file) return
     try {
-      const text = await file.text()
-      const r = importPack(text)
+      const r = await importPack(file)
       setMsg({ ok: r.ok, detail: r.message })
     } catch (e) {
       setMsg({ ok: false, detail: (e as Error).message })
@@ -289,7 +288,7 @@ function LanguagePanel() {
         <input
           ref={inputRef}
           type="file"
-          accept=".json,application/json"
+          accept={PLUGIN_ACCEPT}
           hidden
           onChange={(e) => void onPick(e.target.files?.[0])}
         />

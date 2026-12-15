@@ -20,3 +20,21 @@ D218||Token “{0}” has an invalid value (cannot contain semicolons / curly br
 D219||Theme pack too large ({0} KB), limit {1} KB
 D220||Invalid JSON: {0}
 D221||Could not save to local storage: {0}
+D222||Theme pack
+D223||Language pack
+D224||format must be a positive integer
+D225||type must be a string
+D226||version must be a string
+D227||This package's format version is {0}; it needs a newer version of Kagami Studio (currently supports {1})
+D228||This is a “{0}”, not a “{1}”; use the matching import entry
+D229||The archive has no manifest.json (it must be at the package root)
+D230||This .zip file is not a valid ZIP archive (it may be corrupted)
+D231||Too many files in the archive (more than {0})
+D232||Archive too large after extraction (more than {0} MB)
+D233||Invalid archive: {0}
+D234||{0} is not UTF-8 text: {1}
+D235||{0} is not valid JSON: {1}
+D236||The content of {0} must be a JSON object
+D237||Plugin package too large ({0} KB), limit {1} MB
+D238||Cannot read this file: {0}
+D239||manifest.json is missing format and type (both fields are required in a theme pack zip)

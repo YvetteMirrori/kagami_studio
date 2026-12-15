@@ -6,9 +6,13 @@ id / label / hint / dark / tokens。这个工具把它转换成 JSON —— 方�
 当自己的主题起步，也顺便当作格式样例。
 
 用法：
-    python tools/export-theme-pack.py sakura                # 打到标准输出
+    python tools/export-theme-pack.py sakura                # 打到标准输出（旧版裸 JSON）
     python tools/export-theme-pack.py sakura -o sakura.json
     python tools/export-theme-pack.py sakura --id ocean --label 海洋 --hint "深海蓝绿"
+    python tools/export-theme-pack.py sakura -o kagami-theme-ocean.zip --id ocean --label 海洋 --zip
+
+--zip 生成新格式：zip 里是 manifest.json（format: 1 / type: theme / version + 原字段）。
+裸 JSON 仍可导入（旧格式兼容）；zip 可以带别的资源文件（目前本工具只写清单）。
 """
 
 from __future__ import annotations
@@ -17,6 +21,7 @@ import argparse
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +59,8 @@ def main() -> int:
     ap.add_argument("--id", dest="new_id", help="换个 id（默认沿用文件名）")
     ap.add_argument("--label", help="换个显示名")
     ap.add_argument("--hint", help="换个说明")
+    ap.add_argument("--zip", action="store_true", help="导出成插件包（zip + manifest.json）")
+    ap.add_argument("--version", default="1.0.0", help="插件包版本（--zip 时写入 manifest）")
     args = ap.parse_args()
 
     path = PACKS / f"{args.code}.ts"
@@ -71,6 +78,20 @@ def main() -> int:
     tokens = read_tokens(text)
     if tokens:
         pack["tokens"] = tokens
+
+    if args.zip:
+        manifest = {
+            "format": 1,
+            "type": "theme",
+            "version": args.version,
+            **pack,
+        }
+        body = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        out = args.out or f"kagami-theme-{pack['id']}.zip"
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", body)
+        print(f"  {out}：{len(tokens)} 个颜色变量（插件包）", file=sys.stderr)
+        return 0
 
     body = json.dumps(pack, ensure_ascii=False, indent=2) + "\n"
     if args.out:

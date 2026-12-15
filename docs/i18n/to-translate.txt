@@ -806,5 +806,25 @@ D216	「{0}」是内置主题，换一个 id 再试	ui/themes/customThemes.ts:63
 D217	变量名「{0}」不合法：必须以 -- 开头，只含字母、数字和连字符	ui/themes/customThemes.ts:85	
 D218	变量「{0}」的值不合法（不能含分号 / 花括号 / 换行，长度 ≤ 80）	ui/themes/customThemes.ts:88	
 D219	主题包太大（{0} KB），上限 {1} KB	ui/themes/customThemes.ts:95	
-D220	不是有效的 JSON：{0}	ui/themes/customThemes.ts:108	
 D221	存不进本地存储：{0}	ui/themes/customThemes.ts:136	
+
+## D 段追加：新增文案（D222 起）
+
+D222	主题包	plugins/kinds.ts:52	
+D223	语言包	plugins/kinds.ts:53	
+D224	format 必须是正整数	plugins/manifest.ts:35	
+D225	type 必须是字符串	plugins/manifest.ts:48	
+D226	version 必须是字符串	plugins/manifest.ts:60	
+D227	这个包的格式版本是 {0}，需要更新版本的 Kagami Studio（当前支持 {1}）	plugins/manifest.ts:40	
+D228	这是「{0}」，不是「{1}」，请到对应的导入入口	plugins/manifest.ts:53	
+D229	压缩包里没有 manifest.json（它要放在包的根目录）	plugins/package.ts:144	
+D230	这个 .zip 文件不是有效的 ZIP 压缩包（可能损坏了）	plugins/package.ts:183	
+D231	压缩包里文件太多（超过 {0} 个）	plugins/package.ts:73	
+D232	压缩包解压后太大（超过 {0} MB）	plugins/package.ts:78	
+D233	不是有效的压缩包：{0}	plugins/package.ts:87	
+D234	{0} 不是 UTF-8 文本：{1}	plugins/package.ts:100	
+D235	{0} 不是有效的 JSON：{1}	plugins/package.ts:107	
+D236	{0} 的内容必须是一个 JSON 对象	plugins/package.ts:110	
+D237	插件包太大（{0} KB），上限 {1} MB	plugins/package.ts:169	
+D238	读不了这个文件：{0}	plugins/package.ts:177	
+D239	manifest.json 缺 format 和 type（主题包的 zip 里必须写这两个字段）	ui/themes/customThemes.ts:129	

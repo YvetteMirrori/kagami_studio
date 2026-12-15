@@ -9,9 +9,13 @@
 既方便把已有的内置语言改个 code 当自定义包用，也方便拿现有译文当模板起步。
 
 用法：
-    python tools/export-lang-pack.py de                 # 打到标准输出
+    python tools/export-lang-pack.py de                 # 打到标准输出（旧版裸 JSON）
     python tools/export-lang-pack.py de -o de.json      # 写文件
     python tools/export-lang-pack.py ja --code de --native Deutsch --english German
+    python tools/export-lang-pack.py ja -o kagami-lang-de.zip --zip   # 插件包（zip + manifest.json）
+
+--zip 生成新格式：zip 里是 manifest.json（format: 1 / type: lang / version + 原字段）。
+裸 JSON 仍可导入（旧格式兼容）。
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ import argparse
 import json
 import re
 import sys
+import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -53,6 +58,8 @@ def main() -> int:
     ap.add_argument("--native", help="覆盖 nativeName")
     ap.add_argument("--english", help="覆盖 englishName")
     ap.add_argument("--dir", dest="direction", choices=["ltr", "rtl"], help="覆盖书写方向")
+    ap.add_argument("--zip", action="store_true", help="导出成插件包（zip + manifest.json）")
+    ap.add_argument("--version", default="1.0.0", help="插件包版本（--zip 时写入 manifest）")
     args = ap.parse_args()
 
     pack_path = PACKS / f"{args.code}.ts"
@@ -75,6 +82,24 @@ def main() -> int:
     ui_path = UI / f"{args.code}.ts"
     if ui_path.is_file():
         pack["ui"] = read_pairs(ui_path)
+
+    if args.zip:
+        manifest = {
+            "format": 1,
+            "type": "lang",
+            "version": args.version,
+            **pack,
+        }
+        body = json.dumps(manifest, ensure_ascii=False, indent=2) + "\n"
+        out = args.out or f"kagami-lang-{pack['code']}.zip"
+        with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("manifest.json", body)
+        print(
+            f"  {out}：{len(pack['messages'])} 条 messages、"
+            f"{len(pack.get('ui', {}))} 条 ui（插件包）",
+            file=sys.stderr,
+        )
+        return 0
 
     body = json.dumps(pack, ensure_ascii=False, indent=2) + "\n"
     if args.out:

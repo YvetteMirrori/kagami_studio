@@ -20,3 +20,21 @@ D218||Valeur de la variable « {0} » invalide (pas de point-virgule, d'accolade
 D219||Pack de thème trop volumineux ({0} Ko), limite {1} Ko
 D220||JSON invalide : {0}
 D221||Impossible d'enregistrer dans le stockage local : {0}
+D222||Pack de thème
+D223||Pack de langue
+D224||format doit être un entier positif
+D225||type doit être une chaîne de caractères
+D226||version doit être une chaîne de caractères
+D227||Ce pack utilise la version de format {0} ; une version plus récente de Kagami Studio est nécessaire (version prise en charge : {1})
+D228||Ceci est un « {0} », pas un « {1} » ; utilisez l'entrée d'importation correspondante
+D229||manifest.json est absent de l'archive (il doit se trouver à la racine du pack)
+D230||Ce fichier .zip n'est pas une archive ZIP valide (il est peut-être endommagé)
+D231||Trop de fichiers dans l'archive (plus de {0})
+D232||Archive trop volumineuse après décompression (plus de {0} MB)
+D233||Archive invalide : {0}
+D234||{0} n'est pas un texte UTF-8 : {1}
+D235||{0} n'est pas un JSON valide : {1}
+D236||Le contenu de {0} doit être un objet JSON
+D237||Pack de plugins trop volumineux ({0} KB), limite {1} MB
+D238||Impossible de lire ce fichier : {0}
+D239||manifest.json : format et type manquants (les deux champs sont obligatoires dans le zip d'un pack de thème)

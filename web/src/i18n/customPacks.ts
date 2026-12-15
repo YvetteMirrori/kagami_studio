@@ -1,3 +1,5 @@
+import { checkPluginManifest } from '../plugins/manifest'
+import { readPluginPackage } from '../plugins/package'
 import type { LangPack } from './index'
 
 /**
@@ -98,16 +100,22 @@ export function validatePack(raw: unknown, builtinCodes: string[]): PackOk | Pac
   return { ok: true, pack }
 }
 
-/** 从文本解析。文件可能是 UTF-8 带 BOM 的。 */
-export function parsePackText(text: string, builtinCodes: string[]): PackOk | PackProblem {
-  const clean = text.replace(/^\uFEFF/, '')
-  let json: unknown
-  try {
-    json = JSON.parse(clean)
-  } catch (e) {
-    return { ok: false, error: `不是有效的 JSON：${(e as Error).message}` }
+/**
+ * 读一个语言包文件（.zip 或 .json）并校验。
+ *
+ * 公共部分（zip 解包、manifest 定位、format/type/version）交给 `plugins/`；
+ * 这里只做语言包自己的字段校验（code / nativeName / messages / ui / dir）。
+ * zip 包必须写 `format` 和 `type: 'lang'`；裸 JSON 仍按旧格式收。
+ */
+export async function parsePackFile(file: File, builtinCodes: string[]): Promise<PackOk | PackProblem> {
+  const read = await readPluginPackage(file)
+  if (!read.ok) return { ok: false, error: read.error }
+  const base = checkPluginManifest(read.pkg.manifest, 'lang')
+  if (!base.ok) return { ok: false, error: base.error }
+  if (read.pkg.source === 'zip' && base.base.legacy) {
+    return { ok: false, error: 'manifest.json 缺 format 和 type（语言包的 zip 里必须写这两个字段）' }
   }
-  return validatePack(json, builtinCodes)
+  return validatePack(read.pkg.manifest, builtinCodes)
 }
 
 export function loadCustomPacks(): LangPack[] {

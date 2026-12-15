@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 
-import { loadCustomPacks, parsePackText, saveCustomPacks } from './customPacks'
+import { loadCustomPacks, parsePackFile, saveCustomPacks } from './customPacks'
 
 /**
  * 界面语言。
@@ -89,7 +89,7 @@ interface Ctx {
   customCodes: string[]
   setLang: (code: string) => void
   t: (key: string, vars?: Record<string, string | number>) => string
-  importPack: (text: string) => ImportResult
+  importPack: (file: File) => Promise<ImportResult>
   removePack: (code: string) => void
 }
 
@@ -112,22 +112,20 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const importPack = useCallback((text: string): ImportResult => {
-    const r = parsePackText(text, BUILTIN_CODES)
-    if (!r.ok) return { ok: false, message: r.error }
+  const importPack = useCallback(
+    async (file: File): Promise<ImportResult> => {
+      const r = await parsePackFile(file, BUILTIN_CODES)
+      if (!r.ok) return { ok: false, message: r.error }
 
-    const pack = r.pack
-    let next: LangPack[] = []
-    setCustom((prev) => {
-      // 同 code 视为更新：先移除旧的再加新的
-      next = [...prev.filter((p) => p.code !== pack.code), pack]
-      return next
-    })
-    // setCustom 是异步的，这里用算好的 next 落盘（同一个事件循环里值已经确定）
-    const saved = saveCustomPacks([...custom.filter((p) => p.code !== pack.code), pack])
-    if (!saved.ok) return { ok: false, message: saved.error ?? '保存失败' }
-    return { ok: true, message: pack.nativeName }
-  }, [custom])
+      const pack = r.pack
+      setCustom((prev) => [...prev.filter((p) => p.code !== pack.code), pack])
+      // setCustom 是异步的，这里用算好的 next 落盘（同一个事件循环里值已经确定）
+      const saved = saveCustomPacks([...custom.filter((p) => p.code !== pack.code), pack])
+      if (!saved.ok) return { ok: false, message: saved.error ?? '保存失败' }
+      return { ok: true, message: pack.nativeName }
+    },
+    [custom],
+  )
 
   const removePack = useCallback(
     (code: string) => {

@@ -16,11 +16,22 @@
 
 ## 一、导入主题包（不改代码）
 
-「设置 → 外观 → **导入主题包…**」，选一个 `.json` 文件即可。
+「设置 → 外观 → **导入主题包…**」，选一个 **`.zip` 插件包**或 `.json` 文件即可。
 导入后会出现在主题列表里（在「深色 / 浅色 / 樱花」后面），下面的自定义列表里
 带 `✕` 可以删掉。删除当前主题会退回默认深色。
 
-### 文件格式
+- **`.zip` 插件包**（推荐）：根目录放 `manifest.json`，内容是清单 + 公共字段
+  `"format": 1`、`"type": "theme"`、`"version": "1.0.0"`（版本可选）。zip 里可以带资源文件。
+- **`.json`**（旧格式，仍兼容）：就是下面那份清单本身，不需要 `format`/`type`。
+
+通用格式和命名（`kagami-theme-sakura.zip`）见 [../plugin-package.md](../plugin-package.md)。
+用工具生成 zip 包：
+
+```bash
+python tools/export-theme-pack.py sakura -o kagami-theme-sakura.zip --zip
+```
+
+### 文件格式（清单内容，JSON 或 zip 里的 manifest.json）
 
 就是 `docs/themes/sakura.json`（由 `tools/export-theme-pack.py sakura` 生成）：
 
@@ -56,6 +67,7 @@
 | `hint` | | 一两句说明（≤ 200 字）|
 | `dark` | ✅ | `true` = 深色系，`false` = 浅色系。决定 `data-theme` 取 `dark` 还是 `light` |
 | `tokens` | ✅ | 颜色变量表：`--变量名: 值`，至少给 `--bg1` 和 `--accent` |
+| `format` / `type` / `version` | zip 必填 | 插件包公共字段，见 [../plugin-package.md](../plugin-package.md) |
 
 ### tokens 写在哪些变量上
 

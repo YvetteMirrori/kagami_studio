@@ -15,10 +15,21 @@
 
 ## 一、导入语言包（不改代码）
 
-「设置 → 语言 → **导入语言包…**」，选一个 `.json` 文件即可。
+「设置 → 语言 → **导入语言包…**」，选一个 **`.zip` 插件包**或 `.json` 文件即可。
 导入后会出现在语言列表里，带「自定义」标记；右侧 `✕` 可以删掉。
 
-### 文件格式
+- **`.zip` 插件包**（推荐）：根目录放 `manifest.json`，内容是清单 + 公共字段
+  `"format": 1`、`"type": "lang"`、`"version": "1.0.0"`（版本可选）。zip 里可以带资源文件。
+- **`.json`**（旧格式，仍兼容）：就是下面那份清单本身，不需要 `format`/`type`。
+
+通用格式和命名（`kagami-lang-de.zip`）见 [../plugin-package.md](../plugin-package.md)。
+用工具生成 zip 包：
+
+```bash
+python tools/export-lang-pack.py ja -o kagami-lang-de.zip --code de --native Deutsch --english German --zip
+```
+
+### 文件格式（清单内容，JSON 或 zip 里的 manifest.json）
 
 ```json
 {

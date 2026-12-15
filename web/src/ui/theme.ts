@@ -13,7 +13,7 @@ import {
   themePack,
   themePacksVersion,
 } from './themes'
-import { parseThemeText } from './themes/customThemes'
+import { parseThemeFile } from './themes/customThemes'
 
 /**
  * 明暗主题。
@@ -161,9 +161,9 @@ export interface ThemeOption {
   custom: boolean
 }
 
-/** 导入一个主题包 JSON。返回给界面显示的文案（成功时是主题名，失败时是原因）。 */
-export function importThemePack(text: string): { ok: boolean; message: string } {
-  const r = parseThemeText(text, THEME_PACKS.map((p) => p.id))
+/** 导入一个主题包（.zip 或 .json）。返回给界面显示的文案（成功时是主题名，失败时是原因）。 */
+export async function importThemePack(file: File): Promise<{ ok: boolean; message: string }> {
+  const r = await parseThemeFile(file, THEME_PACKS.map((p) => p.id))
   if (!r.ok) return { ok: false, message: r.error }
   const saved = putCustomTheme(r.pack)
   if (!saved.ok) return { ok: false, message: saved.error ?? '保存失败' }
@@ -194,7 +194,7 @@ export function useTheme() {
     [version],
   )
   const customCodes = useMemo(() => customThemePacks().map((p) => p.id), [version])
-  const importPack = useCallback((text: string) => importThemePack(text), [])
+  const importPack = useCallback((file: File) => importThemePack(file), [])
   const removePack = useCallback((id: string) => removeThemePack(id), [])
   return { theme, setTheme: set, themes, customCodes, importPack, removePack }
 }

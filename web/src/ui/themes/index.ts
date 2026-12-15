@@ -30,6 +30,8 @@ export interface ThemePack {
   dark: boolean
   /** 覆盖到 `<html>` 的颜色变量；内置主题省略（由 CSS 提供） */
   tokens?: Record<string, string>
+  /** 包自己的版本（可选，只用于展示） */
+  version?: string
 }
 
 const modules = import.meta.glob<{ default: ThemePack }>('./packs/*.ts', { eager: true })

@@ -20,3 +20,21 @@ D218||El valor de la variable «{0}» no es válido (no puede contener punto y c
 D219||El paquete de tema es demasiado grande ({0} KB, límite {1} KB)
 D220||No es JSON válido: {0}
 D221||No se pudo guardar en el almacenamiento local: {0}
+D222||Paquete de tema
+D223||Paquete de idioma
+D224||format debe ser un número entero positivo
+D225||type debe ser una cadena de texto
+D226||version debe ser una cadena de texto
+D227||La versión de formato de este paquete es {0}; requiere una versión más reciente de Kagami Studio (la actual admite {1})
+D228||Esto es un «{0}», no un «{1}»; usa la opción de importación correspondiente
+D229||El archivo comprimido no tiene manifest.json (debe estar en la raíz del paquete)
+D230||Este archivo .zip no es un ZIP válido (puede estar dañado)
+D231||El archivo comprimido contiene demasiados archivos (más de {0})
+D232||El archivo comprimido es demasiado grande tras descomprimirlo (más de {0} MB)
+D233||No es un archivo comprimido válido: {0}
+D234||{0} no es texto UTF-8: {1}
+D235||{0} no es JSON válido: {1}
+D236||El contenido de {0} debe ser un objeto JSON
+D237||El paquete de plugin es demasiado grande ({0} KB, límite {1} MB)
+D238||No se puede leer este archivo: {0}
+D239||A manifest.json le faltan format y type (ambos campos son obligatorios en el zip de un paquete de tema)

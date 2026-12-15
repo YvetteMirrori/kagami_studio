@@ -1,3 +1,5 @@
+import { checkPluginManifest } from '../../plugins/manifest'
+import { readPluginPackage } from '../../plugins/package'
 import type { ThemePack } from './index'
 
 /**
@@ -89,7 +91,8 @@ export function validateTheme(raw: unknown, builtinIds: string[]): ThemeOk | The
     }
   }
 
-  const pack: ThemePack = { id, label, hint, dark: o.dark, tokens }
+  const version = typeof o.version === 'string' && o.version.trim() ? o.version.trim() : undefined
+  const pack: ThemePack = { id, label, hint, dark: o.dark, tokens, version }
   const size = new Blob([JSON.stringify(pack)]).size
   if (size > MAX_THEME_BYTES) {
     return { ok: false, error: `主题包太大（${Math.round(size / 1024)} KB），上限 ${MAX_THEME_BYTES / 1024} KB` }
@@ -98,16 +101,22 @@ export function validateTheme(raw: unknown, builtinIds: string[]): ThemeOk | The
   return { ok: true, pack }
 }
 
-/** 从文本解析（文件可能是 UTF-8 带 BOM 的） */
-export function parseThemeText(text: string, builtinIds: string[]): ThemeOk | ThemeProblem {
-  const clean = text.replace(/^\uFEFF/, '')
-  let json: unknown
-  try {
-    json = JSON.parse(clean)
-  } catch (e) {
-    return { ok: false, error: `不是有效的 JSON：${(e as Error).message}` }
+/**
+ * 读一个主题包文件（.zip 或 .json）并校验。
+ *
+ * 公共部分（zip 解包、manifest 定位、format/type/version）交给 `plugins/`；
+ * 这里只做主题自己的字段校验（id / label / dark / tokens）。
+ * zip 包必须写 `format` 和 `type: 'theme'`；裸 JSON 仍按旧格式收（不用改已有文件）。
+ */
+export async function parseThemeFile(file: File, builtinIds: string[]): Promise<ThemeOk | ThemeProblem> {
+  const read = await readPluginPackage(file)
+  if (!read.ok) return { ok: false, error: read.error }
+  const base = checkPluginManifest(read.pkg.manifest, 'theme')
+  if (!base.ok) return { ok: false, error: base.error }
+  if (read.pkg.source === 'zip' && base.base.legacy) {
+    return { ok: false, error: 'manifest.json 缺 format 和 type（主题包的 zip 里必须写这两个字段）' }
   }
-  return validateTheme(json, builtinIds)
+  return validateTheme(read.pkg.manifest, builtinIds)
 }
 
 export function loadCustomThemes(): ThemePack[] {
