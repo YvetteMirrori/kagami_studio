@@ -96,6 +96,24 @@ export function buildTrack(
   if (beats.length < 4) return null
   const firstDown = analysis.downbeats.length ? analysis.downbeats[0] : beats[0]
 
+  // 去掉假拍点。
+  //
+  // 检测器偶尔会把反拍的踩镲/装饰音当成拍点 —— 实测 96 BPM 的曲子开头会多检出
+  // 两三个间隔只有半拍的「拍点」。补漏拍那一步只管少拍不管多拍，留着它们会让
+  // 速度轨道开头出现 200 BPM 的一拍，然后才回到 96。
+  //
+  // 典型间隔取中位数（对少量异常值不敏感），比它 60% 还短的点直接丢掉。
+  {
+    const g = beats.slice(1).map((t, i) => t - beats[i]).sort((a, b) => a - b)
+    const med = g[g.length >> 1]
+    const cleaned: number[] = [beats[0]]
+    for (let i = 1; i < beats.length; i++) {
+      if (beats[i] - cleaned[cleaned.length - 1] < med * 0.6) continue
+      cleaned.push(beats[i])
+    }
+    beats = cleaned
+  }
+
   // 补漏拍
   const gaps = beats.slice(1).map((t, i) => t - beats[i])
   const typical = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]
