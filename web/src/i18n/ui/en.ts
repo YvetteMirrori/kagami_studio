@@ -506,9 +506,6 @@ const ui: Record<string, string> = {
   '正在识别和弦（用去掉人声和鼓的分轨）…': 'Detecting chords (using the stems without vocals and drums)…',
   '正在识别速度（Beat This!）…': 'Detecting tempo (Beat This!)…',
   '正在重启…': 'Restarting…',
-  '步进图案': 'Step pattern',
-  '步进图案（{0}/{1}）': 'Step pattern ({0}/{1})',
-  '步进音序器': 'Step sequencer',
   '段落': 'Sections',
   '段落标记': 'Section markers',
   '每小节几拍': 'Beats per bar',
@@ -757,6 +754,8 @@ const ui: Record<string, string> = {
   '（约 {0} MB）': '(~{0} MB)',
   '，即可完成时间对齐。': 'as each line begins — the timing is set.',
   '，跟随速度': ', follows tempo',
+  '节拍型': 'Beat pattern',
+  '节拍型（{0}/{1}）': 'Beat pattern ({0}/{1})',
 }
 
 export default ui

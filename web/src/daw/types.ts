@@ -118,7 +118,7 @@ export interface Doc {
   beatUnit: number
   /** 拍号变化，按 bar 排序，第一个一定是 bar 0 */
   meters: MeterChange[]
-  /** 节拍器：每拍细分几步，以及第一个拍号下的步进图案 */
+  /** 节拍器：每拍细分几步，以及第一个拍号下的节拍型 */
   subdivision: number
   pattern: StepLevel[]
   sources: Record<string, Source>

@@ -1088,3 +1088,8 @@ D475	点击片段，与首尾相接的片段合并	ui/tools.ts:8	Click a region 
 D476	点击片段删除	ui/tools.ts:10	Click a region to delete it
 D477	Flex 关：点击开启。开启后歌曲将跟随速度轨：修改速度时随之变速（音高不变）	ui/TrackHeader.tsx:111	Flex off: click to enable. Once on, this song follows the tempo track — change the tempo and it speeds up or slows down without changing pitch
 D478	Flex 开{0}（点击关闭；同一首歌的分轨同步）	ui/TrackHeader.tsx:110	Flex on{0} (click to turn off; applies to the song’s stems too)
+
+## D 段追加：新增文案（D479 起）
+
+D479	节拍型	ui/editors/editorHelp.ts:69	Beat pattern
+D480	节拍型（{0}/{1}）	ui/editors/MetronomeEditor.tsx:271	Beat pattern ({0}/{1})

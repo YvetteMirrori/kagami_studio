@@ -45,7 +45,7 @@ const loadCue = (): CueMode => {
 type Phase = 'idle' | 'warmup' | 'counting'
 
 /**
- * 节拍器：细分、步进图案（每一步的强弱）、格子提示方式、输出延迟补偿。
+ * 节拍器：细分、节拍型（每一步的强弱）、格子提示方式、输出延迟补偿。
  *
  * 格子可点可拖，也能用方向键走、空格循环档位；音色、音量、模板在「更多设置」里。
  * 功能包（如 Swing）安装后会在「更多设置」里追加自己的参数。
@@ -268,7 +268,7 @@ export default function MetronomeEditor() {
 
   return (
     <EditorForm columns className="metronome-editor">
-      <Panel title={`步进图案（${perBar}/${doc.beatUnit}）`} helpId="metronome.pattern">
+      <Panel title={`节拍型（${perBar}/${doc.beatUnit}）`} helpId="metronome.pattern">
         <EditorRow>
           <span className="label">细分</span>
           <span className="seg" role="group" aria-label="细分">
@@ -310,7 +310,7 @@ export default function MetronomeEditor() {
           </button>
         </EditorRow>
         <div className="steps-stage">
-          <div className="steps" role="group" aria-label="步进音序器" onPointerLeave={() => (paintingRef.current = null)}>
+          <div className="steps" role="group" aria-label="节拍型" onPointerLeave={() => (paintingRef.current = null)}>
             {Array.from({ length: perBar }, (_, beat) => {
               const from = beat * sub
               const here = lit >= 0 && Math.floor(lit / sub) === beat

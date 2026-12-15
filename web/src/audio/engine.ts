@@ -249,7 +249,7 @@ class ProjectEngine {
     this.stepTiming = fn
   }
 
-  /** 播放一小节试听音（步进图案试听用）；level 0 不响 */
+  /** 播放一小节试听音（节拍型试听用）；level 0 不响 */
   previewClick(level: StepLevel): void {
     if (level <= 0) return
     void Tone.start()

@@ -506,9 +506,6 @@ const ui: Record<string, string> = {
   '正在识别和弦（用去掉人声和鼓的分轨）…': 'Detectando acordes (usando los stems sin voz ni batería)…',
   '正在识别速度（Beat This!）…': 'Detectando tempo (Beat This!)…',
   '正在重启…': 'Reiniciando…',
-  '步进图案': 'Patrón de pasos',
-  '步进图案（{0}/{1}）': 'Patrón de pasos ({0}/{1})',
-  '步进音序器': 'Secuenciador de pasos',
   '段落': 'Secciones',
   '段落标记': 'Marcadores de sección',
   '每小节几拍': 'Pulsos por compás',
@@ -757,6 +754,8 @@ const ui: Record<string, string> = {
   '（约 {0} MB）': '(unos {0} MB)',
   '，即可完成时间对齐。': ', y ya está sincronizada.',
   '，跟随速度': ', sigue el tempo',
+  '节拍型': 'Patrón de pulso',
+  '节拍型（{0}/{1}）': 'Patrón de pulso ({0}/{1})',
 }
 
 export default ui
