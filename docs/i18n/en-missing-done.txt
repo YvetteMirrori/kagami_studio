@@ -38,3 +38,13 @@ D236||The content of {0} must be a JSON object
 D237||Plugin package too large ({0} KB), limit {1} MB
 D238||Cannot read this file: {0}
 D239||manifest.json is missing format and type (both fields are required in a theme pack zip)
+D240||code must be a language tag such as de, pt-BR
+D241||nativeName cannot be empty and must be at most 40 characters
+D242||messages cannot be empty (text for the menu bar and settings panel)
+D243||Every value in ui must be a string
+D244||dir must be 'ltr' or 'rtl'
+D245||manifest.json is missing format and type (both fields are required in a language pack zip)
+D246||“{0}” is a built-in language; try another code
+D247||Language pack too large ({0} KB), limit {1} KB
+D248||useT must be used inside I18nProvider
+D249||useLang must be used inside I18nProvider

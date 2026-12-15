@@ -16,3 +16,13 @@ D236||{0}의 내용은 JSON 객체여야 함
 D237||플러그인 패키지가 너무 큼 ({0} KB), 상한 {1} MB
 D238||이 파일을 읽을 수 없음: {0}
 D239||manifest.json에 format과 type이 없음 (테마 팩 zip에는 이 두 필드를 반드시 써야 함)
+D240||code는 de, pt-BR 같은 언어 태그여야 함
+D241||nativeName은 비어 있을 수 없으며, 40자 이하여야 함
+D242||messages는 비어 있을 수 없음 (메뉴 바, 설정 패널 문구)
+D243||ui의 모든 값은 문자열이어야 함
+D244||dir은 'ltr' 또는 'rtl'만 가능
+D245||manifest.json에 format과 type이 없음 (언어 팩 zip에는 이 두 필드를 반드시 써야 함)
+D246||「{0}」은(는) 기본 제공 언어이므로 다른 code로 다시 시도
+D247||언어 팩이 너무 큼 ({0} KB), 상한 {1} KB
+D248||useT는 I18nProvider 안에서 사용해야 함
+D249||useLang은 I18nProvider 안에서 사용해야 함

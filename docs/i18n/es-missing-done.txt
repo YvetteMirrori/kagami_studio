@@ -38,3 +38,13 @@ D236||El contenido de {0} debe ser un objeto JSON
 D237||El paquete de plugin es demasiado grande ({0} KB, límite {1} MB)
 D238||No se puede leer este archivo: {0}
 D239||A manifest.json le faltan format y type (ambos campos son obligatorios en el zip de un paquete de tema)
+D240||code debe ser una etiqueta de idioma como de o pt-BR
+D241||nativeName no puede estar vacío ni superar los 40 caracteres
+D242||messages no puede estar vacío (textos de la barra de menús y del panel de ajustes)
+D243||Cada valor de ui debe ser una cadena de texto
+D244||dir solo puede ser 'ltr' o 'rtl'
+D245||A manifest.json le faltan format y type (ambos campos son obligatorios en el zip de un paquete de idioma)
+D246||«{0}» es un idioma integrado; prueba con otro code
+D247||El paquete de idioma es demasiado grande ({0} KB, límite {1} KB)
+D248||useT debe usarse dentro de I18nProvider
+D249||useLang debe usarse dentro de I18nProvider

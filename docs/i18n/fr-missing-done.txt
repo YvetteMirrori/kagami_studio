@@ -1,40 +1,10 @@
-D200||Compact
-D201||Taille du texte inchangée, espacement réduit : plus de contenu à l'écran
-D202||Normal
-D203||Espacement par défaut
-D204||Spacieux
-D205||Espacement plus large, plus facile à cliquer
-D206||Palette par défaut, adaptée aux environnements sombres
-D207||Sakura
-D208||Exemple de thème : fond clair rose-violet, illustre « un fichier, un thème »
-D209||Échec de l'enregistrement
-D210||Le contenu du fichier doit être un objet JSON
-D211||id doit commencer par une lettre et ne contenir que des lettres, des chiffres, des tirets bas ou des traits d'union, 41 caractères max
-D212||label ne peut pas être vide, 40 caractères max
-D213||hint ne doit pas dépasser 200 caractères
-D214||dark doit être true ou false (sombre / clair)
-D215||tokens ne peut pas être vide (fournir au moins --bg1 et --accent)
-D216||« {0} » est un thème intégré, essayer un autre id
-D217||Nom de variable « {0} » invalide : doit commencer par -- et ne contenir que des lettres, des chiffres et des traits d'union
-D218||Valeur de la variable « {0} » invalide (pas de point-virgule, d'accolades ni de saut de ligne, longueur ≤ 80)
-D219||Pack de thème trop volumineux ({0} Ko), limite {1} Ko
-D220||JSON invalide : {0}
-D221||Impossible d'enregistrer dans le stockage local : {0}
-D222||Pack de thème
-D223||Pack de langue
-D224||format doit être un entier positif
-D225||type doit être une chaîne de caractères
-D226||version doit être une chaîne de caractères
-D227||Ce pack utilise la version de format {0} ; une version plus récente de Kagami Studio est nécessaire (version prise en charge : {1})
-D228||Ceci est un « {0} », pas un « {1} » ; utilisez l'entrée d'importation correspondante
-D229||manifest.json est absent de l'archive (il doit se trouver à la racine du pack)
-D230||Ce fichier .zip n'est pas une archive ZIP valide (il est peut-être endommagé)
-D231||Trop de fichiers dans l'archive (plus de {0})
-D232||Archive trop volumineuse après décompression (plus de {0} MB)
-D233||Archive invalide : {0}
-D234||{0} n'est pas un texte UTF-8 : {1}
-D235||{0} n'est pas un JSON valide : {1}
-D236||Le contenu de {0} doit être un objet JSON
-D237||Pack de plugins trop volumineux ({0} KB), limite {1} MB
-D238||Impossible de lire ce fichier : {0}
-D239||manifest.json : format et type manquants (les deux champs sont obligatoires dans le zip d'un pack de thème)
+D240||code doit être une étiquette de langue comme de ou pt-BR
+D241||nativeName ne peut pas être vide, 40 caractères max
+D242||messages ne peut pas être vide (textes de la barre de menus et du panneau des paramètres)
+D243||chaque valeur de ui doit être une chaîne de caractères
+D244||dir ne peut être que 'ltr' ou 'rtl'
+D245||manifest.json : format et type manquants (les deux champs sont obligatoires dans le zip d'un pack de langue)
+D246||« {0} » est une langue intégrée, essayer un autre code
+D247||Pack de langue trop volumineux ({0} Ko), limite {1} Ko
+D248||useT doit être utilisé dans un I18nProvider
+D249||useLang doit être utilisé dans un I18nProvider

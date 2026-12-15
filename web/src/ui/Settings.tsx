@@ -105,6 +105,47 @@ export default function Settings({
   )
 }
 
+/**
+ * 导入结果提示：模板和动态值分开放。
+ *
+ * t() 会把「Import failed: {reason}」和中文错误原因拼成一个整串，
+ * DOM 翻译层只看到一个中英混合的文本节点，后面的中文原因就翻不了。
+ * 这里把动态值单独放进 <span>，它成为独立文本节点，就能按原文查表翻译。
+ */
+const SLOT = '\u0000'
+
+function ImportMessage({
+  ok,
+  detail,
+  okKey,
+  failKey,
+  t,
+}: {
+  ok: boolean
+  detail: string
+  okKey: string
+  failKey: string
+  t: (key: string, vars?: Record<string, string | number>) => string
+}) {
+  const template = t(ok ? okKey : failKey, ok ? { name: SLOT } : { reason: SLOT })
+  const i = template.indexOf(SLOT)
+  if (i < 0) {
+    return (
+      <>
+        {template}
+        {detail}
+      </>
+    )
+  }
+  return (
+    <>
+      {template.slice(0, i)}
+      <span>{detail}</span>
+      {template.slice(i + 1)}
+    </>
+  )
+}
+
 // ─────────────────────────── 外观 ───────────────────────────
 
 /**
@@ -174,9 +215,7 @@ function AppearancePanel() {
         </div>
         {msg && (
           <p className={`lang-msg ${msg.ok ? 'ok' : 'err'}`}>
-            {msg.ok
-              ? t('appearance.importOk', { name: msg.detail })
-              : t('appearance.importFail', { reason: msg.detail })}
+            <ImportMessage ok={msg.ok} detail={msg.detail} okKey="appearance.importOk" failKey="appearance.importFail" t={t} />
           </p>
         )}
         <input
@@ -281,7 +320,7 @@ function LanguagePanel() {
         </div>
         {msg && (
           <p className={`lang-msg ${msg.ok ? 'ok' : 'err'}`}>
-            {msg.ok ? t('lang.importOk', { name: msg.detail }) : t('lang.importFail', { reason: msg.detail })}
+            <ImportMessage ok={msg.ok} detail={msg.detail} okKey="lang.importOk" failKey="lang.importFail" t={t} />
           </p>
         )}
 

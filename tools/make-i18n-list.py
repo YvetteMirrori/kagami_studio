@@ -178,7 +178,12 @@ def scan_sources() -> dict[str, str]:
 
     for p in sorted(SRC.rglob("*.ts*")):
         # 测试文件的 it('…') 描述也是中文字符串，但那不是界面文案，别收进翻译清单
-        if "i18n" in p.parts or p.name == "changelog.ts" or ".test." in p.name:
+        if p.name == "changelog.ts" or ".test." in p.name:
+            continue
+        # i18n 目录里只有翻译表（packs/ 的骨架键、ui/ 的原文→译文）不是界面文案；
+        # 其余文件（customPacks.ts 的校验错误、index.tsx 等）里的中文才是要给用户看的。
+        rel = p.relative_to(SRC).parts
+        if len(rel) >= 2 and rel[0] == "i18n" and rel[1] in ("packs", "ui"):
             continue
         rel = p.relative_to(SRC).as_posix()
         raw = p.read_text(encoding="utf-8")
