@@ -18,7 +18,7 @@ import {
 } from './daw/ops'
 import type { Tool } from './daw/types'
 import { SessionProvider } from './daw/Session'
-import { useSession } from './daw/sessionContext'
+import { useSession, type EditorTab } from './daw/sessionContext'
 import { isTypingTarget } from './ui/dom'
 import { restartingForUpdate, watchUpdates } from './app/update'
 import { flushAutosave, restoreAutosave, scheduleAutosave } from './project/autosave'
@@ -31,9 +31,8 @@ import ContextMenu from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
 import { TABS } from './ui/editorTabs'
 import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
+import { Dock } from './ui/Dock'
 import Inspector from './ui/Inspector'
-import { SideTab } from './ui/SideTab'
-import { ResizeGrip } from './ui/ResizeGrip'
 import { usePanelSize } from './ui/panelSize'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
@@ -241,68 +240,51 @@ function Shell() {
       <MenuBar />
       <ControlBar />
       <div className="main-row">
-        {s.ui.inspector && <Inspector />}
         {/*
-          检查器一栏：竖页签 + 下面的拖动手柄。
-          页签点一下开关面板，手柄按住左右拖动改宽度（面板挤占编排区，不浮在上面）。
+          左侧检查器：面板挤占编排区宽度（不浮在上面），页签 + 拖动手柄在 Dock 里。
+          点一下页签开关面板；按住手柄左右拖动改宽度。
         */}
-        <div className="side-rail side-rail-left">
-          <SideTab
-            side="left"
-            label="检查器"
-            open={s.ui.inspector}
-            onToggle={() => s.setUi((u) => ({ inspector: !u.inspector }))}
-          />
-          {s.ui.inspector && (
-            <ResizeGrip
-              axis="x"
-              title="左右拖动调节检查器宽度"
-              value={panelSize.inspW}
-              onChange={panelSize.resizeInsp}
-            />
-          )}
-        </div>
+        <Dock
+          side="left"
+          open={s.ui.inspector}
+          tabs={[{ id: 'inspector', label: '检查器' }]}
+          active="inspector"
+          onSelect={() => s.setUi((u) => ({ inspector: !u.inspector }))}
+          size={panelSize.inspW}
+          onResize={panelSize.resizeInsp}
+          resizeTitle="左右拖动调节检查器宽度"
+          panelClass="inspector"
+          ariaLabel="检查器"
+        >
+          <Inspector />
+        </Dock>
         <Arrange />
-
-        {/*
-          下方区域的页签：所有下方面板都在这一排切换，外观和原来的「调音台」页签一致。
-          点当前页签 = 收起；点别的 = 切换过去。右边那个竖点是拖动改高度的。
-        */}
-        <div className="bottom-tabs">
-          {/* 页签列表单独一层：放不下时只横滑这一层，右边的拖动手柄固定不动 */}
-          <div className="bottom-tab-list" role="tablist" aria-label="下方面板">
-          {TABS.map((t) => {
-            const on = s.ui.editorOpen && s.ui.editor === t.id
-            return (
-              <button
-                key={t.id}
-                role="tab"
-                aria-selected={on}
-                className={`side-tab side-bottom ${on ? 'on' : ''}`}
-                title={on ? `收起${t.label}` : `打开${t.label}`}
-                onClick={() =>
-                  s.setUi((u) =>
-                    u.editorOpen && u.editor === t.id
-                      ? { editorOpen: false }
-                      : { editorOpen: true, editor: t.id },
-                  )
-                }
-              >
-                <span>{t.label}</span>
-              </button>
-            )
-          })}
-          </div>
-          {s.ui.editorOpen && (
-            <ResizeGrip
-              axis="y"
-              title="上下拖动调节下方面板高度"
-              value={panelSize.bottomH}
-              onChange={panelSize.resizeBottom}
-            />
-          )}
-        </div>
       </div>
+
+      {/*
+        下方编辑部：所有下方面板（调音台 / Flex / 速度 / 和弦 / 歌词 / 音高线 /
+        节拍器 / 段落）都在这一排页签里切换。点当前页签 = 收起；点别的 = 切换过去。
+      */}
+      <Dock
+        side="bottom"
+        open={s.ui.editorOpen}
+        tabs={TABS}
+        active={s.ui.editor}
+        onSelect={(id) =>
+          s.setUi((u) =>
+            u.editorOpen && u.editor === id
+              ? { editorOpen: false }
+              : { editorOpen: true, editor: id as EditorTab },
+          )
+        }
+        size={panelSize.bottomH}
+        onResize={panelSize.resizeBottom}
+        resizeTitle="上下拖动调节下方面板高度"
+        panelClass="editor-pane"
+        ariaLabel="下方面板"
+      >
+        <EditorPane />
+      </Dock>
 
       {toolMenu && (
         <ContextMenu
@@ -318,7 +300,6 @@ function Shell() {
           }))}
         />
       )}
-      {s.ui.editorOpen && <EditorPane />}
       <StatusBar />
       <AskDialog />
     </div>

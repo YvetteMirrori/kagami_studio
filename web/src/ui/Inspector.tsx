@@ -61,7 +61,7 @@ export default function Inspector() {
   const flexState = !regionGroup ? null : !regionGroup.flexOn ? '关' : isFollowing(regionGroup) ? '跟随速度' : '手动'
 
   return (
-    <aside className="inspector" aria-label="检查器">
+    <>
       <section className="insp-section">
         <h4>片段</h4>
         {region && p ? (
@@ -146,6 +146,6 @@ export default function Inspector() {
           <p className="muted">点一条轨</p>
         )}
       </section>
-    </aside>
+    </>
   )
 }
