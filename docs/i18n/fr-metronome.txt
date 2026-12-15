@@ -45,3 +45,5 @@ D293||Remesurer
 D294||Utiliser la valeur système
 D295||Utiliser la valeur mesurée
 D296||Motif pas à pas ({0}/{1})
+D297||Volume du métronome (synchronisé avec le canal Métronome du mixeur)
+D298||Volume

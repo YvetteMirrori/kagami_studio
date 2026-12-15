@@ -45,3 +45,5 @@ D293||Volver a medir
 D294||Usar valor del sistema
 D295||Usar valor medido
 D296||Patrón de pasos ({0}/{1})
+D297||Volumen del metrónomo (sincronizado con el canal Metrónomo del mezclador)
+D298||Volumen

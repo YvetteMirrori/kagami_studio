@@ -894,3 +894,8 @@ D295	使用实测值	ui/editors/MetronomeEditor.tsx:464
 ## D 段追加：新增文案（D296 起）
 
 D296	步进图案（{0}/{1}）	ui/editors/MetronomeEditor.tsx:295	
+
+## D 段追加：新增文案（D297 起）
+
+D297	节拍器音量（调音台的节拍器通道同步）	ui/editors/MetronomeEditor.tsx:385	
+D298	音量	ui/editors/MetronomeEditor.tsx:400	

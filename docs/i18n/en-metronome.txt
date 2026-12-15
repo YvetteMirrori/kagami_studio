@@ -45,3 +45,5 @@ D293||Measure again
 D294||Use system value
 D295||Use measured value
 D296||Step pattern ({0}/{1})
+D297||Metronome volume (synced with the Metronome channel in the mixer)
+D298||Volume

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { engine } from '../../audio/engine'
+import { MAX_DB, MIN_DB } from '../../audio/mixer'
 import { MAX_LATENCY_MS, TAP_COUNT, summarizeTaps, type TapSummary } from '../../audio/latency'
 import { profileForCurrent, rememberProfile } from '../../audio/latencyProfiles'
 import { measureLoopback } from '../../audio/loopback'
@@ -289,6 +290,8 @@ export default function MetronomeEditor() {
   }
 
   const measuredText = measuredMs === null ? '—' : Math.round(measuredMs) + ' ms'
+  const clickDb =
+    doc.click.volume <= MIN_DB ? '-∞' : (doc.click.volume > 0 ? '+' : '') + doc.click.volume.toFixed(1)
 
   return (
     <EditorForm>
@@ -378,6 +381,25 @@ export default function MetronomeEditor() {
                   </option>
                 ))}
               </select>
+            </label>
+            <label title="节拍器音量（调音台的节拍器通道同步）">
+              音量
+              <input
+                type="range"
+                min={MIN_DB}
+                max={MAX_DB}
+                step={0.5}
+                value={doc.click.volume}
+                onChange={(e) =>
+                  s.dispatch({
+                    type: 'patch',
+                    patch: { click: { ...doc.click, volume: Number(e.target.value) } },
+                    coalesce: 'click-vol',
+                  })
+                }
+                aria-label="音量"
+              />
+              <span className="mono">{clickDb} dB</span>
             </label>
           </EditorRow>
           <EditorRow>
