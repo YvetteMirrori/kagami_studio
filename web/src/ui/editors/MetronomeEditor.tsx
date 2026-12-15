@@ -34,6 +34,8 @@ export default function MetronomeEditor() {
   const [cue, setCue] = useState<CueMode>(loadCue)
   const [latencyMs, setLatencyMs] = useState(() => Math.round(engine.outputLatency * 1000))
   const [taps, setTaps] = useState<number[] | null>(null)
+  // 测量是不是顺手把走带播起来了：如果是，取消 / 测完要把它停掉
+  const [autoStarted, setAutoStarted] = useState(false)
 
   useEffect(() => engine.onStep(setHeard), [])
   useEffect(() => {
@@ -66,6 +68,11 @@ export default function MetronomeEditor() {
     }
     setLatencyMs(Math.min(MAX_LATENCY_MS, Math.max(0, Math.round(median(next.slice(MEASURE_SKIP)) * 1000))))
     setTaps(null)
+    // 测完：如果是测量自己起的走带，收掉，别让节拍器一直响
+    if (autoStarted) {
+      engine.stop()
+      setAutoStarted(false)
+    }
   }
 
   return (
@@ -120,10 +127,21 @@ export default function MetronomeEditor() {
           <span className="mono">{latencyMs} ms</span>
           <button
             onClick={() => {
-              if (taps) setTaps(null)
-              else {
+              if (taps) {
+                setTaps(null)
+                // 测量开始时是它自己起的走带就停掉；本来就在播的不动
+                if (autoStarted) {
+                  engine.stop()
+                  setAutoStarted(false)
+                }
+              } else {
                 setTaps([])
-                if (!engine.playing) void engine.play()
+                if (!engine.playing) {
+                  setAutoStarted(true)
+                  void engine.play()
+                } else {
+                  setAutoStarted(false)
+                }
               }
             }}
           >
