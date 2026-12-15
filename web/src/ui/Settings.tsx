@@ -16,7 +16,7 @@ import {
 import { SHORTCUT_OPTIONS, scAs, useShortcutPref, type KeyPlatform } from './keys'
 import LogViewer from './LogViewer'
 import { useLogs, useTestMode } from './testMode'
-import { APP_ICONS, FONT_SIZES, THEMES, appIconSrc, useAppIcon, useFontSize, useTheme } from './theme'
+import { APP_ICONS, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, useTheme } from './theme'
 
 /**
  * 「设置」：应用级行为设定，二级菜单。
@@ -116,10 +116,26 @@ export default function Settings({
  */
 function AppearancePanel() {
   const t = useT()
-  const { theme, setTheme } = useTheme()
+  const { theme, setTheme, themes, customCodes, importPack, removePack } = useTheme()
   const { density, setDensity } = useDensity()
   const { font, setFont } = useFontSize()
   const { icon, setIcon } = useAppIcon()
+  // 只存「结果 + 细节」，文案在渲染时再查表（同语言面板）
+  const [msg, setMsg] = useState<{ ok: boolean; detail: string } | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const onPick = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const text = await file.text()
+      const r = importPack(text)
+      setMsg({ ok: r.ok, detail: r.message })
+    } catch (e) {
+      setMsg({ ok: false, detail: (e as Error).message })
+    } finally {
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
 
   return (
     <>
@@ -128,7 +144,47 @@ function AppearancePanel() {
           value={theme}
           onChange={(v) => setTheme(String(v))}
           ariaLabel={t('appearance.theme')}
-          options={THEMES.map((x) => ({ value: x.id, label: x.label, title: x.hint }))}
+          options={themes.map((x) => ({ value: x.id, label: x.label, title: x.hint }))}
+        />
+
+        {customCodes.length > 0 && (
+          <div className="lang-list">
+            {themes
+              .filter((x) => x.custom)
+              .map((x) => (
+                <div key={x.id} className="lang-row">
+                  <span className="lang-native">{x.label}</span>
+                  <span className="lang-code">{x.id}</span>
+                  <button
+                    className="lang-del"
+                    title={t('lang.remove')}
+                    aria-label={t('lang.remove')}
+                    onClick={() => removePack(x.id)}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+          </div>
+        )}
+
+        <div className="lang-actions">
+          <Button onClick={() => inputRef.current?.click()}>{t('appearance.importTheme')}</Button>
+          <span className="lang-actions-hint">{t('appearance.importHint')}</span>
+        </div>
+        {msg && (
+          <p className={`lang-msg ${msg.ok ? 'ok' : 'err'}`}>
+            {msg.ok
+              ? t('appearance.importOk', { name: msg.detail })
+              : t('appearance.importFail', { reason: msg.detail })}
+          </p>
+        )}
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => void onPick(e.target.files?.[0])}
         />
       </Section>
 
@@ -159,7 +215,7 @@ function AppearancePanel() {
             value: x.id,
             label: x.label,
             title: x.hint,
-            sublabel: <img src={appIconSrc(x.id, theme)} alt="" width={28} height={28} />,
+            sublabel: <img className="app-icon-preview" src={appIconSrc(x.id, theme)} alt="" width={28} height={28} />,
           }))}
         />
       </Section>

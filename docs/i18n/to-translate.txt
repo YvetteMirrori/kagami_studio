@@ -792,3 +792,19 @@ D205	间距加大，点起来更从容	ui/density.ts:49
 D206	默认配色，适合暗环境	ui/themes/packs/dark.ts:7	
 D207	樱花	ui/themes/packs/sakura.ts:14	
 D208	示例主题：粉紫浅底，演示「一个文件加一套主题」	ui/themes/packs/sakura.ts:15	
+
+## D 段追加：新增文案（D209 起）
+
+D209	保存失败	ui/theme.ts:169	
+D210	文件内容必须是一个 JSON 对象	ui/themes/customThemes.ts:54	
+D211	id 必须是字母开头的字母 / 数字 / 下划线 / 连字符，不超过 41 个字符	ui/themes/customThemes.ts:60	
+D212	label 不能为空，且不超过 40 字	ui/themes/customThemes.ts:68	
+D213	hint 不超过 200 字	ui/themes/customThemes.ts:72	
+D214	dark 必须是 true 或 false（深色 / 浅色）	ui/themes/customThemes.ts:76	
+D215	tokens 不能为空（至少给 --bg1 和 --accent）	ui/themes/customThemes.ts:81	
+D216	「{0}」是内置主题，换一个 id 再试	ui/themes/customThemes.ts:63	
+D217	变量名「{0}」不合法：必须以 -- 开头，只含字母、数字和连字符	ui/themes/customThemes.ts:85	
+D218	变量「{0}」的值不合法（不能含分号 / 花括号 / 换行，长度 ≤ 80）	ui/themes/customThemes.ts:88	
+D219	主题包太大（{0} KB），上限 {1} KB	ui/themes/customThemes.ts:95	
+D220	不是有效的 JSON：{0}	ui/themes/customThemes.ts:108	
+D221	存不进本地存储：{0}	ui/themes/customThemes.ts:136	

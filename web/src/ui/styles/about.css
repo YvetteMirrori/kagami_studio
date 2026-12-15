@@ -313,6 +313,13 @@
   object-fit: contain;
   pointer-events: none;
   user-select: none;
+  /*
+   * 图标的蓝紫色跟着主题的强调色走。
+   * --icon-hue 由 themes/index.ts 按主题的 --accent 色相减去蓝紫基准色相（252°）算出：
+   * 内置深浅主题的强调色正好是蓝紫（≈0°），樱花主题（#d2608f，≈335°）会把图标转到粉色。
+   * 对灰 / 黑 / 白没有影响（色相旋转不改无彩色）。
+   */
+  filter: hue-rotate(var(--icon-hue, 0deg));
 }
 
 /* K 标本身是 512 的圆角方块，直接铺满即可 */
@@ -352,6 +359,7 @@
   height: 2.4rem;
   object-fit: contain;
   pointer-events: none;
+  filter: hue-rotate(var(--icon-hue, 0deg));
 }
 
 /* 译文行：和上一句共用同一个时间戳，行首标一个「译」 */

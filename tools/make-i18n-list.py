@@ -177,7 +177,8 @@ def scan_sources() -> dict[str, str]:
     found: dict[str, str] = {}
 
     for p in sorted(SRC.rglob("*.ts*")):
-        if "i18n" in p.parts or p.name == "changelog.ts":
+        # 测试文件的 it('…') 描述也是中文字符串，但那不是界面文案，别收进翻译清单
+        if "i18n" in p.parts or p.name == "changelog.ts" or ".test." in p.name:
             continue
         rel = p.relative_to(SRC).as_posix()
         raw = p.read_text(encoding="utf-8")

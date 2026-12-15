@@ -7,3 +7,16 @@ D205||More spacing, easier to tap
 D206||Default palette, suited to dark rooms
 D207||Sakura
 D208||Sample theme: light pink-purple background, showing “one file, one theme”
+D209||Save failed
+D210||File content must be a JSON object
+D211||id must start with a letter, contain only letters / digits / underscores / hyphens, and be at most 41 characters
+D212||label cannot be empty or exceed 40 characters
+D213||hint cannot exceed 200 characters
+D214||dark must be true or false (dark / light)
+D215||tokens cannot be empty (provide at least --bg1 and --accent)
+D216||“{0}” is a built-in theme; try another id
+D217||Token name “{0}” is invalid: must start with -- and contain only letters, digits, and hyphens
+D218||Token “{0}” has an invalid value (cannot contain semicolons / curly braces / newlines, length ≤ 80)
+D219||Theme pack too large ({0} KB), limit {1} KB
+D220||Invalid JSON: {0}
+D221||Could not save to local storage: {0}

@@ -13,7 +13,8 @@ import {
 import type { Session } from '../daw/sessionContext'
 import { save } from '../project/document'
 import { sc, useKeyPlatform } from './keys'
-import { APP_ICONS, THEMES, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, type Theme } from './theme'
+import { APP_ICONS, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, useTheme, type Theme } from './theme'
+import { themePack } from './themes'
 import { IconCopy, IconCut, IconCycle, IconDelete, IconDuplicate, IconInspector, IconMarquee, IconMetronome, IconMixer, IconPaste, IconPointer, IconSave, IconSelectAll, IconSplit, IconZoomIn, IconZoomOut, IconGlue, IconEraser, IconToolScissors } from './quickIcons'
 
 /**
@@ -344,6 +345,7 @@ export function QuickConfig({
 }) {
   const font = useFontSize()
   const appIcon = useAppIcon()
+  const { themes } = useTheme()
   // 分区折叠状态：快速功能区最长（16 项），默认收起；字号 / 主题常用，默认展开
   const [openSec, setOpenSec] = useState<Record<string, boolean>>({
     quick: false,
@@ -404,18 +406,25 @@ export function QuickConfig({
         </Section>
         <Section id="theme" title="主题" open={openSec.theme} onToggle={() => toggleSec('theme')}>
         <div className="quick-cfg-themes">
-          {THEMES.map((t) => (
-            <button
-              key={t.id}
-              className={`quick-theme ${theme === t.id ? 'on' : ''}`}
-              title={t.hint}
-              onPointerDown={() => onTheme(t.id)}
-            >
-              <span className={`quick-theme-swatch ${t.id}`} />
-              <span className="quick-theme-label">{t.label}</span>
-              <span className="quick-theme-hint">{t.hint}</span>
-            </button>
-          ))}
+          {themes.map((t) => {
+            // 自定义主题没有对应的 .quick-theme-swatch.<id> 样式，用包里的两个颜色画个渐变
+            const tk = themePack(t.id)?.tokens
+            const swatch = tk
+              ? { background: `linear-gradient(135deg, ${tk['--bg1'] ?? '#313238'} 0 50%, ${tk['--accent'] ?? '#8f74ff'} 50% 100%)` }
+              : undefined
+            return (
+              <button
+                key={t.id}
+                className={`quick-theme ${theme === t.id ? 'on' : ''}`}
+                title={t.hint}
+                onPointerDown={() => onTheme(t.id)}
+              >
+                <span className={`quick-theme-swatch ${t.id}`} style={swatch} />
+                <span className="quick-theme-label">{t.label}</span>
+                <span className="quick-theme-hint">{t.hint}</span>
+              </button>
+            )
+          })}
         </div>
 
         </Section>

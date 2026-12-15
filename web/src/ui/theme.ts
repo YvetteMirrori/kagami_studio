@@ -1,7 +1,19 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
-import { useCallback, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useSyncExternalStore } from 'react'
 
-import { THEME_PACKS, applyThemePack, isLightTheme } from './themes'
+import {
+  THEME_PACKS,
+  allThemePacks,
+  applyThemePack,
+  customThemePacks,
+  isLightTheme,
+  putCustomTheme,
+  removeCustomTheme,
+  subscribeThemePacks,
+  themePack,
+  themePacksVersion,
+} from './themes'
+import { parseThemeText } from './themes/customThemes'
 
 /**
  * 明暗主题。
@@ -29,7 +41,8 @@ const ShellTheme = registerPlugin<ShellThemePlugin>('ShellTheme')
 /** 把主题告诉原生层，让它把系统栏也换掉。非原生环境（浏览器）跳过。 */
 function applyNativeBars(t: Theme) {
   if (!Capacitor.isNativePlatform()) return
-  void ShellTheme.apply({ theme: t }).catch(() => {
+  // 原生层只认 'light' / 'dark' —— 自定义主题按它的深浅归类传过去
+  void ShellTheme.apply({ theme: isLightTheme(t) ? 'light' : 'dark' }).catch(() => {
     // 插件不存在（比如装了旧版 APK）时静默忽略，不影响界面
   })
 }
@@ -39,16 +52,10 @@ const STORAGE_KEY = 'kagami.theme'
 /** 主题 id。具体有哪些由 `ui/themes/packs/*.ts` 决定 —— 加一套主题只要放一个文件 */
 export type Theme = string
 
-export const THEMES: { id: Theme; label: string; hint: string }[] = THEME_PACKS.map((p) => ({
-  id: p.id,
-  label: p.label,
-  hint: p.hint,
-}))
-
 function readStored(): Theme {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    if (saved && THEME_PACKS.some((p) => p.id === saved)) return saved
+    if (saved && themePack(saved)) return saved
   } catch {
     /* 隐私模式读不到，走默认 */
   }
@@ -76,7 +83,7 @@ export function getTheme(): Theme {
 
 export function setTheme(t: Theme) {
   if (current === t) return
-  if (!THEME_PACKS.some((p) => p.id === t)) return
+  if (!themePack(t)) return
   current = t
   apply(t)
   try {
@@ -144,10 +151,52 @@ export function setFontSize(f: FontSize) {
 apply(current)
 applyFont(currentFont)
 
+export interface ThemeOption {
+  id: string
+  label: string
+  hint: string
+  /** 深色主题 */
+  dark: boolean
+  /** 自定义（导入的）主题 —— 界面上会带删除按钮 */
+  custom: boolean
+}
+
+/** 导入一个主题包 JSON。返回给界面显示的文案（成功时是主题名，失败时是原因）。 */
+export function importThemePack(text: string): { ok: boolean; message: string } {
+  const r = parseThemeText(text, THEME_PACKS.map((p) => p.id))
+  if (!r.ok) return { ok: false, message: r.error }
+  const saved = putCustomTheme(r.pack)
+  if (!saved.ok) return { ok: false, message: saved.error ?? '保存失败' }
+  return { ok: true, message: r.pack.label }
+}
+
+/** 删除一个自定义主题；删的是当前主题就退回默认深色 */
+export function removeThemePack(id: string): void {
+  const wasCurrent = current === id
+  removeCustomTheme(id)
+  if (wasCurrent) setTheme('dark')
+}
+
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getTheme, getTheme)
+  // 主题包列表变了（导入 / 删除）也要重渲染
+  const version = useSyncExternalStore(subscribeThemePacks, themePacksVersion, themePacksVersion)
   const set = useCallback((t: Theme) => setTheme(t), [])
-  return { theme, setTheme: set }
+  const themes = useMemo<ThemeOption[]>(
+    () =>
+      allThemePacks().map((p) => ({
+        id: p.id,
+        label: p.label,
+        hint: p.hint,
+        dark: p.dark,
+        custom: !THEME_PACKS.some((b) => b.id === p.id),
+      })),
+    [version],
+  )
+  const customCodes = useMemo(() => customThemePacks().map((p) => p.id), [version])
+  const importPack = useCallback((text: string) => importThemePack(text), [])
+  const removePack = useCallback((id: string) => removeThemePack(id), [])
+  return { theme, setTheme: set, themes, customCodes, importPack, removePack }
 }
 
 export function useFontSize() {

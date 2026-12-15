@@ -7,3 +7,16 @@ D205||Espacement plus large, plus facile à cliquer
 D206||Palette par défaut, adaptée aux environnements sombres
 D207||Sakura
 D208||Exemple de thème : fond clair rose-violet, illustre « un fichier, un thème »
+D209||Échec de l'enregistrement
+D210||Le contenu du fichier doit être un objet JSON
+D211||id doit commencer par une lettre et ne contenir que des lettres, des chiffres, des tirets bas ou des traits d'union, 41 caractères max
+D212||label ne peut pas être vide, 40 caractères max
+D213||hint ne doit pas dépasser 200 caractères
+D214||dark doit être true ou false (sombre / clair)
+D215||tokens ne peut pas être vide (fournir au moins --bg1 et --accent)
+D216||« {0} » est un thème intégré, essayer un autre id
+D217||Nom de variable « {0} » invalide : doit commencer par -- et ne contenir que des lettres, des chiffres et des traits d'union
+D218||Valeur de la variable « {0} » invalide (pas de point-virgule, d'accolades ni de saut de ligne, longueur ≤ 80)
+D219||Pack de thème trop volumineux ({0} Ko), limite {1} Ko
+D220||JSON invalide : {0}
+D221||Impossible d'enregistrer dans le stockage local : {0}

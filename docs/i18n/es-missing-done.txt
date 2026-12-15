@@ -7,3 +7,16 @@ D205||Más espaciado, más comodidad al pulsar
 D206||Paleta predeterminada, adecuada para salas oscuras
 D207||Sakura
 D208||Tema de ejemplo: fondo claro rosa púrpura; muestra «un archivo, un tema»
+D209||Error al guardar
+D210||El contenido del archivo debe ser un objeto JSON
+D211||El id debe empezar por una letra y contener solo letras / números / guiones bajos / guiones, máximo 41 caracteres
+D212||label no puede estar vacío ni superar los 40 caracteres
+D213||hint no puede superar los 200 caracteres
+D214||dark debe ser true o false (oscuro / claro)
+D215||tokens no puede estar vacío (al menos --bg1 y --accent)
+D216||«{0}» es un tema integrado; prueba con otro id
+D217||El nombre de variable «{0}» no es válido: debe empezar por -- y contener solo letras, números y guiones
+D218||El valor de la variable «{0}» no es válido (no puede contener punto y coma / llaves / saltos de línea, longitud ≤ 80)
+D219||El paquete de tema es demasiado grande ({0} KB, límite {1} KB)
+D220||No es JSON válido: {0}
+D221||No se pudo guardar en el almacenamiento local: {0}
