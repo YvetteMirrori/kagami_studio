@@ -375,8 +375,8 @@
 }
 
 .lyric-row.trans .lyric-text {
-  /* 译文用略淡一点的文字，一眼能和原文区分 */
-  color: var(--text-dim, var(--dim));
+  /* 译文用略淡一点的文字，一眼能和原文区分（--muted 在深/浅主题下都够清楚） */
+  color: var(--muted);
 }
 
 /* 工具栏里「已隐藏 N 句」 */

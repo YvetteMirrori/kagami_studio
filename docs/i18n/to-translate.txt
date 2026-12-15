@@ -910,3 +910,8 @@ D303	功能包	plugins/kinds.ts:55
 D304	模板提供「只响拍子」与「只响细分」两种快捷设置；音色可选电子音、木鱼、滴答、鼓边。	ui/editors/editorHelp.ts:72	
 D305	在「设置 → 功能包」安装功能包后，节拍器会出现对应的附加参数。	ui/editors/editorHelp.ts:73	
 D306	系统报告值为浏览器提供的硬件延迟（baseLatency + outputLatency）。	ui/editors/editorHelp.ts:83	
+
+## D 段追加：新增文案（D307 起）
+
+D307	选中 {0} 句	ui/editors/LyricsEditor.tsx:126	
+D308	已隐藏 {0} 句	ui/editors/LyricsEditor.tsx:176	

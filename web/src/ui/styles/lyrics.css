@@ -37,42 +37,66 @@
 }
 
 .paste-box textarea {
-  height: 120px;
+  height: 110px;
+  min-height: 72px;
   resize: vertical;
   font: inherit;
   color: var(--text);
   background: var(--bg2);
   border: 1px solid var(--line-strong);
-  border-radius: var(--r4);
+  border-radius: var(--r6);
   padding: var(--s6) var(--s8);
+}
+
+.paste-box textarea:focus {
+  border-color: var(--accent);
+  outline: none;
+}
+
+.paste-box textarea::placeholder {
+  color: var(--dim);
 }
 
 .lyrics-list {
   flex: 1;
   overflow: auto;
-  padding: var(--s4) var(--s10) var(--s10);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s4) var(--s8) var(--s10);
 }
 
+/* 一行歌词：编号 | 译标记 | 时间 | 歌词 | 行尾操作。
+   用 grid 固定列宽，译文行的「译」标记不会把时间列挤歪。 */
 .lyric-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 2.6em 1.5em 5.4em minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--s6);
-  padding: var(--s2) var(--s4);
-  border-radius: var(--r4);
+  gap: var(--s8);
+  padding: var(--s2) var(--s8);
+  border-radius: var(--r6);
+  transition: background 0.08s;
   user-select: none;
+}
+
+@media (hover: hover) {
+  .lyric-row:hover {
+    background: var(--bg2);
+  }
 }
 
 .lyric-row.playing {
   background: rgb(224 112 138 / 0.14);
+  box-shadow: inset 3px 0 0 rgb(224 112 138 / 0.55);
 }
 
 .lyric-row.selected {
-  outline: 1px solid #e0708a;
-  background: rgb(224 112 138 / 0.22);
+  background: rgb(224 112 138 / 0.16);
+  box-shadow: inset 3px 0 0 #e0708a;
 }
 
 .lyric-row.playing.selected {
-  background: rgb(224 112 138 / 0.3);
+  background: rgb(224 112 138 / 0.24);
 }
 
 .lyrics-list:focus {
@@ -99,32 +123,88 @@
 }
 
 .lyric-num {
-  width: 26px;
   text-align: right;
   color: var(--dim);
-  font-size: 0.733rem;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
 }
 
+/* 「译」标记占位：原文行也留出同样宽的位置，时间列才能上下对齐 */
+.lyric-kind-slot {
+  display: flex;
+  justify-content: center;
+}
+
+/* 时间戳做成小徽标：能跳转；还没对时间的是虚线框 + 淡字 */
 .lyric-time {
-  width: 74px;
-  padding: var(--s2) var(--s4);
+  width: 100%;
+  height: var(--ctl-h-sm);
+  padding: 0 var(--s4);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  transition: background 0.08s, border-color 0.08s, color 0.08s;
+}
+
+@media (hover: hover) {
+  .lyric-time:not(:disabled):hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+}
+
+.lyric-time:disabled {
+  opacity: 1;
+  background: transparent;
+  border-style: dashed;
+  color: var(--dim);
 }
 
 /* 输入框 + 注音预览的竖排容器 */
 .lyric-text-col {
-  flex: 1;
-  min-width: 120px;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: var(--s1);
 }
 
+/* 歌词文字平时看起来就是正文（没有输入框的方框感），悬停 / 聚焦时才出现输入框的底色和描边。
+   text-align 跟着元素的 dir 走：ltr 左对齐，RTL（阿拉伯语/希伯来语）右对齐。 */
 .lyric-text {
   flex: none;
   width: 100%;
-  /* 跟着元素的 dir 走：ltr 左对齐，RTL（阿拉伯语/希伯来语）右对齐。
-     配合 input 上的 dir="auto"，RTL 歌词就会贴着右边显示。 */
+  height: var(--ctl-h-sm);
+  padding: 0 var(--s6);
+  font-size: 1rem;
+  color: var(--text);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r4);
   text-align: start;
+  user-select: text;
+  transition: background 0.08s, border-color 0.08s;
+}
+
+@media (hover: hover) {
+  .lyric-row:hover .lyric-text:not(:focus) {
+    background: var(--bg1);
+    border-color: var(--line);
+  }
+}
+
+.lyric-text:focus {
+  background: var(--bg1);
+  border-color: var(--accent);
+  outline: none;
+}
+
+.lyric-text::placeholder {
+  color: var(--dim);
 }
 
 /* 注音预览：正文 + 上方小字。
@@ -147,22 +227,46 @@
   letter-spacing: 0.02em;
 }
 
-.lyric-row button:not(.lyric-time) {
-  opacity: 0.55;
+/* 行尾操作：设到播放头 / 插入 / 删除。
+   鼠标悬停、选中的行、键盘聚焦时才显示；触屏设备没有 hover，始终显示。 */
+.lyric-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s4);
+  transition: opacity 0.08s;
 }
 
-.lyric-row.selected button {
-  opacity: 1;
+.lyric-actions button {
+  height: var(--ctl-h-sm);
+  padding: 0 var(--s8);
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--r4);
+}
+.lyric-row.selected .lyric-actions button {
+  color: var(--text);
 }
 
 @media (hover: hover) {
+  .lyric-actions button:hover:not(:disabled) {
+    background: var(--bg3);
+    border-color: var(--line-strong);
+    color: var(--text);
+  }
 
+  .lyric-actions {
+    opacity: 0;
+  }
 
-.lyric-row:hover button {
-  opacity: 1;
+  .lyric-row:hover .lyric-actions,
+  .lyric-row:focus-within .lyric-actions,
+  .lyric-row.selected .lyric-actions {
+    opacity: 1;
+  }
 }
-}
-
 
 /* —— 升降调 —— */
 .transpose {
