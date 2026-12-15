@@ -309,134 +309,146 @@ export default function MetronomeEditor() {
             恢复默认
           </button>
         </EditorRow>
-        <div className="steps-stage">
-          <div className="steps" role="group" aria-label="节拍型" onPointerLeave={() => (paintingRef.current = null)}>
-            {Array.from({ length: perBar }, (_, beat) => {
-              const from = beat * sub
-              const here = lit >= 0 && Math.floor(lit / sub) === beat
-              return (
-                <div key={beat} className={`beat ${here ? 'current' : ''}`}>
-                  <span className={`beat-num ${beat === 0 ? 'first' : ''}`}>{beat + 1}</span>
-                  <div className="beat-steps">
-                    {doc.pattern.slice(from, from + sub).map((level, k) => {
-                      const i = from + k
-                      return (
-                        <button
-                          key={i}
-                          ref={(el) => {
-                            stepRefs.current[i] = el
-                          }}
-                          className={`step level-${level} ${i === lit ? 'current' : ''}`}
-                          aria-label={`第 ${beat + 1} 小节第 ${beat + 1} 拍第 ${k + 1} 步，${LEVEL_NAMES[level]}`}
-                          title={LEVEL_NAMES[level]}
-                          onPointerDown={(e) => {
-                            if (e.button !== 0) return
-                            e.preventDefault()
-                            startPaint(i)
-                          }}
-                          onPointerEnter={() => {
-                            const lv = paintingRef.current
-                            if (lv !== null) paintStep(i, lv)
-                          }}
-                          onClick={(e) => {
-                            // 键盘触发（Enter / 空格）的 click detail 是 0；鼠标走 pointerdown 涂色
-                            if (e.detail === 0) cycleStep(i)
-                          }}
-                          onKeyDown={(e) => onStepKey(e, i)}
-                        />
-                      )
-                    })}
+        <div className="metronome-body">
+          <div className="steps-stage">
+            <div className="steps" role="group" aria-label="节拍型" onPointerLeave={() => (paintingRef.current = null)}>
+              {Array.from({ length: perBar }, (_, beat) => {
+                const from = beat * sub
+                const here = lit >= 0 && Math.floor(lit / sub) === beat
+                return (
+                  <div key={beat} className={`beat ${here ? 'current' : ''}`}>
+                    <span className={`beat-num ${beat === 0 ? 'first' : ''}`}>{beat + 1}</span>
+                    <div className="beat-steps">
+                      {doc.pattern.slice(from, from + sub).map((level, k) => {
+                        const i = from + k
+                        return (
+                          <button
+                            key={i}
+                            ref={(el) => {
+                              stepRefs.current[i] = el
+                            }}
+                            className={`step level-${level} ${i === lit ? 'current' : ''}`}
+                            aria-label={`第 ${beat + 1} 小节第 ${beat + 1} 拍第 ${k + 1} 步，${LEVEL_NAMES[level]}`}
+                            title={LEVEL_NAMES[level]}
+                            onPointerDown={(e) => {
+                              if (e.button !== 0) return
+                              e.preventDefault()
+                              startPaint(i)
+                            }}
+                            onPointerEnter={() => {
+                              const lv = paintingRef.current
+                              if (lv !== null) paintStep(i, lv)
+                            }}
+                            onClick={(e) => {
+                              // 键盘触发（Enter / 空格）的 click detail 是 0；鼠标走 pointerdown 涂色
+                              if (e.detail === 0) cycleStep(i)
+                            }}
+                            onKeyDown={(e) => onStepKey(e, i)}
+                          />
+                        )
+                      })}
+                    </div>
                   </div>
-                </div>
-              )
-            })}
+                )
+              })}
+            </div>
+          </div>
+          <div className="metronome-side">
+            <Collapse title="更多设置">
+              <EditorRow>
+                <label title="节拍器音色">
+                  <span className="label">音色</span>
+                  <select
+                    value={doc.click.sound}
+                    onChange={(e) => s.dispatch({ type: 'patch', patch: { click: { ...doc.click, sound: e.target.value as ClickSound } } })}
+                    aria-label="音色"
+                  >
+                    {CLICK_SOUNDS.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label title="节拍器音量（与调音台节拍器通道同步）">
+                  <span className="label">音量</span>
+                  <input
+                    type="range"
+                    min={MIN_DB}
+                    max={MAX_DB}
+                    step={0.5}
+                    value={doc.click.volume}
+                    onChange={(e) =>
+                      s.dispatch({
+                        type: 'patch',
+                        patch: { click: { ...doc.click, volume: Number(e.target.value) } },
+                        coalesce: 'click-vol',
+                      })
+                    }
+                    aria-label="音量"
+                  />
+                  <span className="mono">{clickDb} dB</span>
+                </label>
+              </EditorRow>
+              <EditorRow>
+                {activeFeatures.flatMap((f) =>
+                  f.params.map((p) => {
+                    const stored = doc.features?.[f.id]?.[p.id]
+                    const value = typeof stored === 'number' ? stored : p.defaultValue
+                    const scale = p.displayScale ?? 1
+                    const shown = Math.round(value * scale * 100) / 100
+                    return (
+                      <label key={`${f.id}:${p.id}`} title={p.hint}>
+                        <span className="label">{p.label}</span>
+                        <input
+                          type="range"
+                          min={p.min}
+                          max={p.max}
+                          step={p.step}
+                          value={value}
+                          disabled={p.disabled?.({ subdivision: sub }) ?? false}
+                          onChange={(e) => {
+                            const v = Number(e.target.value)
+                            s.dispatch({
+                              type: 'patch',
+                              patch: { features: { ...doc.features, [f.id]: { ...(doc.features[f.id] ?? {}), [p.id]: v } } },
+                              coalesce: `feature-${f.id}-${p.id}`,
+                            })
+                          }}
+                          aria-label={p.label}
+                        />
+                        <span className="mono">
+                          {shown}
+                          {p.unit ?? ''}
+                        </span>
+                      </label>
+                    )
+                  }),
+                )}
+                <span className="label">模板</span>
+                {PATTERN_PRESETS.filter((p) => p.id !== 'default').map((preset) => (
+                  <button
+                    key={preset.id}
+                    className={presetActive(preset.id) ? 'on' : ''}
+                    title={preset.id === 'beats' ? '只保留拍子' : '只保留细分'}
+                    disabled={preset.id === 'sub' && sub < 2}
+                    onClick={() => applyPreset(preset.id)}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </EditorRow>
+            </Collapse>
+            <div className="steps-legend" aria-hidden="true">
+              {LEVEL_NAMES.map((name, lv) => (
+                <span key={lv} className="legend-item">
+                  <i className={`legend-swatch level-${lv}`} />
+                  {name}
+                </span>
+              ))}
+            </div>
           </div>
         </div>
-        <Collapse title="更多设置">
-          <EditorRow>
-            <label title="节拍器音色">
-              <span className="label">音色</span>
-              <select
-                value={doc.click.sound}
-                onChange={(e) => s.dispatch({ type: 'patch', patch: { click: { ...doc.click, sound: e.target.value as ClickSound } } })}
-                aria-label="音色"
-              >
-                {CLICK_SOUNDS.map((x) => (
-                  <option key={x.id} value={x.id}>
-                    {x.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label title="节拍器音量（与调音台节拍器通道同步）">
-              <span className="label">音量</span>
-              <input
-                type="range"
-                min={MIN_DB}
-                max={MAX_DB}
-                step={0.5}
-                value={doc.click.volume}
-                onChange={(e) =>
-                  s.dispatch({
-                    type: 'patch',
-                    patch: { click: { ...doc.click, volume: Number(e.target.value) } },
-                    coalesce: 'click-vol',
-                  })
-                }
-                aria-label="音量"
-              />
-              <span className="mono">{clickDb} dB</span>
-            </label>
-          </EditorRow>
-          <EditorRow>
-            {activeFeatures.flatMap((f) =>
-              f.params.map((p) => {
-                const stored = doc.features?.[f.id]?.[p.id]
-                const value = typeof stored === 'number' ? stored : p.defaultValue
-                const scale = p.displayScale ?? 1
-                const shown = Math.round(value * scale * 100) / 100
-                return (
-                  <label key={`${f.id}:${p.id}`} title={p.hint}>
-                    <span className="label">{p.label}</span>
-                    <input
-                      type="range"
-                      min={p.min}
-                      max={p.max}
-                      step={p.step}
-                      value={value}
-                      disabled={p.disabled?.({ subdivision: sub }) ?? false}
-                      onChange={(e) => {
-                        const v = Number(e.target.value)
-                        s.dispatch({
-                          type: 'patch',
-                          patch: { features: { ...doc.features, [f.id]: { ...(doc.features[f.id] ?? {}), [p.id]: v } } },
-                          coalesce: `feature-${f.id}-${p.id}`,
-                        })
-                      }}
-                      aria-label={p.label}
-                    />
-                    <span className="mono">
-                      {shown}
-                      {p.unit ?? ''}
-                    </span>
-                  </label>
-                )
-              }),
-            )}
-            <span className="label">模板</span>
-            {PATTERN_PRESETS.filter((p) => p.id !== 'default').map((preset) => (
-              <button
-                key={preset.id}
-                className={presetActive(preset.id) ? 'on' : ''}
-                title={preset.id === 'beats' ? '只保留拍子' : '只保留细分'}
-                disabled={preset.id === 'sub' && sub < 2}
-                onClick={() => applyPreset(preset.id)}
-              >
-                {preset.label}
-              </button>
-            ))}
-          </EditorRow>
-        </Collapse>
       </Panel>
       <Panel title="输出延迟补偿" helpId="metronome.latency">
         <div className="latency-card">

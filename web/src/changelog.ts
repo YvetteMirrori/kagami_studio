@@ -48,7 +48,7 @@ export const RELEASES: Release[] = [
         { kind: 'new', text: '多语言界面：新增 English、日本語、한국어、Español、Français、Русский、العربية 七种语言' },
         { kind: 'new', text: '自定义语言包：在「设置 → 语言」中导入 JSON 或 .zip 语言包，立即生效且无需重启' },
         { kind: 'new', text: '外部音频格式：浏览器无法解码的格式（APE、WMA、AIFF、DSD 等）可由本机 ffmpeg 转码后导入' },
-        { kind: 'new', text: '节拍器节拍型：按拍分组的网格、拍号列头与当前拍高亮，支持四档重音与预设模板' },
+        { kind: 'new', text: '节拍器节拍型：一拍一行的网格与拍号行首标记，支持四档重音与预设模板' },
         { kind: 'new', text: '节拍器音量：可在节拍器面板中调节，与调音台的节拍器通道同步' },
         { kind: 'new', text: '输出延迟补偿：支持跟随节拍敲击测量，可切换系统报告值与实测值' },
         { kind: 'improve', text: '节拍器界面：两列布局与分段选择器，网格、延迟读数改为卡片式呈现' },

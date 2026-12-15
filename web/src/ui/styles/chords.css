@@ -82,10 +82,9 @@
 }
 
 /* —— 节拍器：节拍型 ——
-   按拍分组的网格（鼓机音序器的常见布局）：
-   拍号在列头（小节首拍用强调色 + 小三角标出来），下面一排格子，
-   格子里不再放数字 —— 之前 1/2/3/4 挤在 40px 格子里只有 10px，看不清。
-   .steps / .step 是旧布局的 class，保留以兼容其它引用，但布局已改为按拍分组。 */
+   一拍一行：左侧拍号（小节首拍用强调色 + 小三角标出来），右侧该拍的细分格。
+   网格在左栏；音色 / 音量 / 模板 / 功能包参数放在右栏的「更多设置」里，
+   右栏底部显示档位图例（收起时用来填补空白，也方便对照颜色）。 */
 /* 节拍器编辑器：宽屏两列（左 节拍型 / 右 输出延迟补偿），窄屏上下堆叠 */
 .metronome-editor.columns {
   align-items: stretch;
@@ -140,14 +139,93 @@
   margin-left: auto;
 }
 
+/* 左网格 + 右辅助栏（更多设置 / 图例）。窄到放不下时整栏折到网格下方 */
+.metronome-body {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--s10) var(--s16);
+  margin-top: var(--s6);
+}
+
+.metronome-side {
+  flex: 1 1 220px;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s10);
+  padding-left: var(--s16);
+  border-left: 1px solid var(--line);
+}
+
+.metronome-side .ctl-collapse {
+  margin-top: 0;
+  border-top: none;
+}
+
+/* 档位图例：贴在右栏底部，收起更多设置时填住空白、方便对照颜色 */
+.steps-legend {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: var(--s4) var(--s12);
+  margin-top: auto;
+  padding-top: var(--s8);
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s5);
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.legend-swatch.level-0 {
+  background: var(--bg2);
+}
+
+.legend-swatch.level-1 {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg2));
+}
+
+.legend-swatch.level-2 {
+  background: color-mix(in srgb, var(--accent) 50%, var(--bg2));
+}
+
+.legend-swatch.level-3 {
+  background: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .metronome-side {
+    flex-basis: 100%;
+    padding-left: 0;
+    padding-top: var(--s10);
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
 /* 网格的底板：一块浅色卡片，和周围表单控件区分开 */
 .steps-stage {
   display: flex;
   align-items: center;
+  flex: none;
   width: fit-content;
   max-width: 100%;
-  margin-top: var(--s6);
-  padding: var(--s10) var(--s14);
+  padding: var(--s8) var(--s14);
   background: var(--bg2);
   border: 1px solid var(--line);
   border-radius: var(--r8);
@@ -156,26 +234,27 @@
 
 .steps {
   display: flex;
-  align-items: flex-end;
-  gap: var(--s12);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
   flex-wrap: nowrap;
   margin-top: 0;
 }
 
+/* 一拍一行：拍号在左，细分格在右 */
 .beat {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
-  gap: var(--s4);
+  gap: var(--s8);
 }
 
-/* 拍号（列头）：和其它面板标签同一档字号，比原来格子里的 0.667rem 大一档 */
 .beat-num {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: var(--s2);
-  min-width: 1.4em;
+  justify-content: flex-end;
+  gap: var(--s3);
+  min-width: 1.8em;
   font-size: 0.867rem;
   font-weight: 600;
   line-height: 1;
@@ -184,7 +263,7 @@
   user-select: none;
 }
 
-/* 小节首拍：强调色 + 上方小三角，和普通拍区分开 */
+/* 小节首拍：强调色 + 左侧小三角，和普通拍区分开 */
 .beat-num.first {
   color: var(--accent);
 }
@@ -194,9 +273,9 @@
   display: block;
   width: 0;
   height: 0;
-  border-left: 3.5px solid transparent;
-  border-right: 3.5px solid transparent;
-  border-top: 4px solid currentColor;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  border-left: 4px solid currentColor;
   opacity: 0.9;
 }
 
