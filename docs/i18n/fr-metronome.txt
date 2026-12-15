@@ -1,0 +1,47 @@
+D250||Impossible d'accéder au micro : autorisation non accordée ou aucun appareil détecté
+D251||Aucun son de test détecté : utilisez les haut-parleurs, montez le volume et réessayez
+D252||Électronique
+D253||Bloc de bois
+D254||Tic-tac
+D255||Bord de caisse
+D256||Défaut
+D257||Temps seuls
+D258||Subdivisions seules
+D259||Cliquez sur une cellule pour passer en boucle entre muet, faible, temps et accent, avec écoute ; maintenez et faites glisser pour peindre le même niveau, les flèches déplacent le focus, Espace ou Entrée change de niveau.
+D260||Longueur du motif : 1, 2 ou 4 mesures ; un motif de plusieurs mesures boucle dans l'ordre des mesures. Les modèles proposent deux raccourcis : « Temps seuls » et « Subdivisions seules ».
+D261||Le ratio Swing règle le retard du 2e pas de chaque paire de subdivisions (0 % = droit). Sons : électronique, bloc de bois, tic-tac, bord de caisse.
+D262||Les mesures dont la métrique change utilisent le motif par défaut. Le volume du métronome se règle dans le canal « Métronome » du mixeur.
+D263||Compensation de latence de sortie
+D264||Les casques Bluetooth et appareils similaires peuvent ajouter 0,1–0,3 s de latence. Cette valeur retarde d'autant la tête de lecture, la surbrillance des cellules et l'alignement de l'enregistrement, pour que l'affichage corresponde au son entendu ; elle ne change pas la position de l'audio sur la timeline.
+D265||Mesure par frappe : après 2 mesures de décompte, tapez 10 fois en rythme (bouton, Espace ou T) ; le système écarte les 2 premières frappes d'échauffement et les valeurs aberrantes, puis prend la médiane.
+D266||Mesure en boucle micro : un son de test est joué par les haut-parleurs et capté par le micro pour mesurer la latence aller-retour ; autorisez le micro et utilisez les haut-parleurs.
+D267||La valeur système est la latence matérielle fournie par le navigateur (baseLatency + outputLatency). Les valeurs mesurées sont enregistrées par appareil (fréquence d'échantillonnage et configuration du tampon) ; il est conseillé de remesurer après un changement d'appareil ou de tampon.
+D268||Échec de la mesure
+D269||Rétablir le motif par défaut (conserve le nombre de mesures)
+D270||Plus de réglages
+D271||Longueur du motif (mesures)
+D272||Longueur du motif
+D273||Timbre du métronome
+D274||Timbre
+D275||Ratio Swing : plus il est élevé, plus le 2e pas de chaque paire de subdivisions est retardé ; 0 = droit
+D276||Ne garder que les temps
+D277||Ne garder que les subdivisions
+D278||Utiliser la latence matérielle rapportée par le navigateur
+D279||Utiliser la dernière valeur mesurée
+D280||Le haut-parleur joue un son de test capté par le micro pour mesurer la latence aller-retour (haut-parleurs requis)
+D281||Mesure en cours…
+D282||Mesure en boucle micro
+D283||Mesure {0}, temps {1}, pas {2}, {3}
+D284||{0} mesure(s)
+D285||Tapez en rythme ({0}/{1})
+D286||Mesuré {0} ms (valides {1}, échauffement retiré {2}, aberrants {3}, variation ±{4} ms)
+D287||Résultat trop instable (±{0} ms), non appliqué ; remesurez
+D288||Système : {0} ms · mesuré : {1}
+D289||Mesuré en boucle micro : {0} ms
+D290||Modèle
+D291||Décompte de 2 mesures avant le comptage
+D292||Ou appuyez sur Espace ou T
+D293||Remesurer
+D294||Utiliser la valeur système
+D295||Utiliser la valeur mesurée
+D296||Motif pas à pas ({0}/{1})

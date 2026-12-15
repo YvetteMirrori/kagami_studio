@@ -7,7 +7,7 @@ import { analyzeOnBackend } from '../audio/api'
 import { getPitchModel } from '../ui/analysisPrefs'
 import { decodeAudioFile, encodeWav } from '../audio/clip'
 import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
-import { defaultPattern } from '../audio/metronome'
+import { defaultPatternFor, patternBars } from '../audio/metronome'
 import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { analyzeBeats, type BeatAnalysis } from '../audio/tempo'
 import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoModel'
@@ -170,10 +170,18 @@ export function setTempo(
 ): void {
   const { meters, beatUnit, rebase, coalesce } = opts
   const after = meters
-    ? () => ({
-        meters,
-        pattern: defaultPattern({ beatsPerBar: meters[0].beatsPerBar, beatUnit: beatUnit ?? s.doc.beatUnit, subdivision: s.doc.subdivision }),
-      })
+    ? () => {
+        // 保留多小节图案的小节数
+        const oldMeter = { beatsPerBar: s.doc.meters[0]?.beatsPerBar ?? 4, beatUnit: s.doc.beatUnit, subdivision: s.doc.subdivision }
+        const bars = patternBars(s.doc.pattern, oldMeter)
+        return {
+          meters,
+          pattern: defaultPatternFor(
+            { beatsPerBar: meters[0].beatsPerBar, beatUnit: beatUnit ?? s.doc.beatUnit, subdivision: s.doc.subdivision },
+            bars,
+          ),
+        }
+      }
     : undefined
   s.dispatch({ type: 'tempo', tempo, beatUnit, rebase, coalesce, after })
 }
@@ -369,8 +377,10 @@ export function setMeterAt(s: Session, bar: number, beatsPerBar: number): void {
   const cleaned = meters.filter((m, i) => i === 0 || m.beatsPerBar !== meters[i - 1].beatsPerBar)
   cleaned[0] = { ...cleaned[0], bar: 0 }
   const patch: Partial<Doc> = { meters: cleaned }
-  if (cleaned[0].beatsPerBar !== s.doc.meters[0].beatsPerBar)
-    patch.pattern = defaultPattern({ beatsPerBar: cleaned[0].beatsPerBar, beatUnit: s.doc.beatUnit, subdivision: s.doc.subdivision })
+  if (cleaned[0].beatsPerBar !== s.doc.meters[0].beatsPerBar) {
+    const bars = patternBars(s.doc.pattern, { beatsPerBar: s.doc.meters[0].beatsPerBar, beatUnit: s.doc.beatUnit, subdivision: s.doc.subdivision })
+    patch.pattern = defaultPatternFor({ beatsPerBar: cleaned[0].beatsPerBar, beatUnit: s.doc.beatUnit, subdivision: s.doc.subdivision }, bars)
+  }
   s.dispatch({ type: 'patch', patch })
 }
 
@@ -401,7 +411,12 @@ export function alignToGrid(s: Session, g: Group, factor: number, round: boolean
     groups: { ...s.doc.groups, [g.id]: next },
     after: (d) => ({
       meters,
-      pattern: built.beatsPerBar ? defaultPattern({ beatsPerBar: built.beatsPerBar, beatUnit: d.beatUnit, subdivision: d.subdivision }) : d.pattern,
+      pattern: built.beatsPerBar
+        ? defaultPatternFor(
+            { beatsPerBar: built.beatsPerBar, beatUnit: d.beatUnit, subdivision: d.subdivision },
+            patternBars(s.doc.pattern, { beatsPerBar: s.doc.meters[0]?.beatsPerBar ?? 4, beatUnit: s.doc.beatUnit, subdivision: s.doc.subdivision }),
+          )
+        : d.pattern,
       // 这一组的片段放到绑定后的位置：原始音频的每一段落在它对应的拍上
       tracks: d.tracks.map((t) => ({
         ...t,

@@ -38,7 +38,7 @@ export function emptyDoc(): Doc {
     lyrics: [],
       markers: [],
       loops: [],
-    click: { volume: -6, mute: false },
+    click: { volume: -6, mute: false, sound: 'beep', swing: 0 },
     master: { volume: 0 },
     nextId: 1,
   }

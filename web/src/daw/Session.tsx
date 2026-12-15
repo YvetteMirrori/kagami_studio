@@ -82,7 +82,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [doc.tempo, doc.beatUnit, doc.meters, doc.subdivision, doc.pattern])
 
   useEffect(() => {
-    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume))
+    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume), doc.click.sound, doc.click.swing)
   }, [doc.click])
 
   useEffect(() => {

@@ -60,7 +60,7 @@ const makeDoc = (over: Partial<Doc> = {}): Doc => ({
   lyrics: [],
   markers: [],
   loops: [],
-  click: { volume: 1, mute: false },
+  click: { volume: 1, mute: false, sound: 'beep', swing: 0 },
   master: { volume: 1 },
   nextId: 1,
   ...over,

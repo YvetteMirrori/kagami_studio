@@ -141,3 +141,46 @@
   gap: var(--space-2);
   margin-left: auto;
 }
+
+/* ---- Collapse：可折叠的附加设置（和 .quick-sec 同一种交互）---- */
+
+.ctl-collapse {
+  margin-top: var(--s6);
+  border-top: 1px solid var(--line);
+}
+
+.ctl-collapse-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  height: auto;
+  padding: var(--s4) 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ctl-collapse-head:hover:not(:disabled),
+.ctl-collapse.open .ctl-collapse-head {
+  background: none;
+  color: var(--text);
+}
+
+.ctl-collapse-caret {
+  flex: none;
+  width: 0.9em;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+.ctl-collapse-title {
+  flex: 1 1 auto;
+}
+
+.ctl-collapse-body {
+  padding-bottom: var(--s4);
+}

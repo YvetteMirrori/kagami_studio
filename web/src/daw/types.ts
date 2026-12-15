@@ -1,5 +1,5 @@
 import type { FlexState } from '../audio/flex'
-import type { StepLevel } from '../audio/metronome'
+import type { ClickSound, StepLevel } from '../audio/metronome'
 import type { StemId } from '../audio/stems'
 import type { BeatAnalysis } from '../audio/tempo'
 import type { TempoModel } from '../audio/tempoModel'
@@ -138,8 +138,8 @@ export interface Doc {
   markers: Marker[]
   /** 存下来的循环区间：可以有好几段，练习时来回切 */
   loops: LoopRange[]
-  /** 节拍器轨的推子 */
-  click: { volume: number; mute: boolean }
+  /** 节拍器：推子 + 音色 + swing（0..1，0 平直 / 1 三连音感） */
+  click: { volume: number; mute: boolean; sound: ClickSound; swing: number }
   master: { volume: number }
   nextId: number
 }

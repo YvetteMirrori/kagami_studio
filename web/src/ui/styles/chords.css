@@ -90,6 +90,7 @@
 }
 
 .step {
+  position: relative;
   width: 40px;
   height: 40px;
   padding: 0;
@@ -100,6 +101,26 @@
 
 .step.beat-start {
   margin-left: var(--s6);
+}
+
+/* 多小节图案：换小节时拉开一点，和普通换拍区分开 */
+.step.bar-gap {
+  margin-left: var(--s10);
+}
+
+/* 小节首拍：格子上方一个小圆点，和「拍 / 弱」的底色区分开（不依赖底色，改档位也还在） */
+.step.bar-first::after {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.75;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 @media (hover: hover) {
 
@@ -143,5 +164,12 @@
   height: 40px;
   padding: 0 18px;
   background: var(--accent-soft);
+  transition: background 0.08s, color 0.08s;
+}
+
+/* 每敲一下闪一下（鼠标和空格 / T 键都走这个状态） */
+.tap-pad.hit {
+  background: var(--accent);
+  color: #fff;
 }
 

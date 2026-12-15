@@ -841,3 +841,56 @@ D246	「{0}」是内置语言，换一个 code 再试	i18n/customPacks.ts:64
 D247	语言包太大（{0} KB），上限 {1} KB	i18n/customPacks.ts:97	
 D248	useT 必须在 I18nProvider 里用	i18n/index.tsx:171	
 D249	useLang 必须在 I18nProvider 里用	i18n/index.tsx:180	
+
+## D 段追加：新增文案（D250 起）
+
+D250	无法访问麦克风：未授权或未检测到设备	audio/loopback.ts:26	
+D251	未检测到测试音，请确认使用扬声器并提高音量后重试	audio/loopback.ts:27	
+D252	电子音	audio/metronome.ts:36	
+D253	木鱼	audio/metronome.ts:37	
+D254	滴答	audio/metronome.ts:38	
+D255	鼓边	audio/metronome.ts:39	
+D256	默认	audio/metronome.ts:113	
+D257	只响拍子	audio/metronome.ts:114	
+D258	只响细分	audio/metronome.ts:115	
+D259	点击格子可在静音、弱、拍、重音四档间循环切换并试听；按住拖动可连续涂成同一档，方向键移动焦点，空格或回车切换档位。	ui/editors/editorHelp.ts:71	
+D260	图案长度可选 1、2、4 小节，多小节图案按小节顺序循环。模板提供「只响拍子」与「只响细分」两种快捷设置。	ui/editors/editorHelp.ts:72	
+D261	Swing 比例用于调节每对细分第二步的延后程度，0% 为平直；音色可选电子音、木鱼、滴答、鼓边。	ui/editors/editorHelp.ts:73	
+D262	拍号发生变化的小节使用默认图案。节拍器音量在调音台的「节拍器」通道中调整。	ui/editors/editorHelp.ts:74	
+D263	输出延迟补偿	ui/editors/editorHelp.ts:79	
+D264	蓝牙耳机等设备可能产生 0.1–0.3 秒的延迟。该值用于将播放线、格子高亮与录音对齐延后相同时间，使显示与听到的声音一致；不改变音频在时间轴上的位置。	ui/editors/editorHelp.ts:81	
+D265	敲击测量：先播放 2 小节预备拍，再按节拍敲击 10 次（点击按钮，或按空格键 / T 键）；系统剔除前 2 次预热与离群值后取中位数。	ui/editors/editorHelp.ts:82	
+D266	麦克风回环测量：由扬声器播放测试音并从麦克风采集，用于测量往返延迟，需要授权麦克风并使用扬声器外放。	ui/editors/editorHelp.ts:83	
+D267	系统报告值为浏览器提供的硬件延迟（baseLatency + outputLatency）。实测值按当前设备（采样率与缓冲配置）分别保存，更换设备或修改缓冲后建议重新测量。	ui/editors/editorHelp.ts:84	
+D268	测量失败	ui/editors/MetronomeEditor.tsx:282	
+D269	恢复默认图案（保留当前小节数）	ui/editors/MetronomeEditor.tsx:314	
+D270	更多设置	ui/editors/MetronomeEditor.tsx:354	
+D271	图案长度（小节）	ui/editors/MetronomeEditor.tsx:356	
+D272	图案长度	ui/editors/MetronomeEditor.tsx:358	
+D273	节拍器音色	ui/editors/MetronomeEditor.tsx:368	
+D274	音色	ui/editors/MetronomeEditor.tsx:373	
+D275	Swing 比例：越大，每对细分的第二步越靠后；0 为平直	ui/editors/MetronomeEditor.tsx:384	
+D276	只保留拍子	ui/editors/MetronomeEditor.tsx:409	
+D277	只保留细分	ui/editors/MetronomeEditor.tsx:409	
+D278	使用浏览器报告的硬件延迟	ui/editors/MetronomeEditor.tsx:460	
+D279	使用上一次的实测值	ui/editors/MetronomeEditor.tsx:464	
+D280	由扬声器播放测试音并由麦克风采集，测量往返延迟（需使用扬声器）	ui/editors/MetronomeEditor.tsx:473	
+D281	正在测量…	ui/editors/MetronomeEditor.tsx:475	
+D282	麦克风回环测量	ui/editors/MetronomeEditor.tsx:475	
+D283	第 {0} 小节第 {1} 拍第 {2} 步，{3}	ui/editors/MetronomeEditor.tsx:332	
+D284	{0} 小节	ui/editors/MetronomeEditor.tsx:363	
+D285	按节拍敲击（{0}/{1}）	ui/editors/MetronomeEditor.tsx:442	
+D286	已测得 {0} ms（有效 {1} 次，去除预热 {2} 次、离群 {3} 次，波动 ±{4} ms）	ui/editors/MetronomeEditor.tsx:451	
+D287	结果波动较大（±{0} ms），未应用，请重新测量	ui/editors/MetronomeEditor.tsx:452	
+D288	系统报告 {0} ms · 实测 {1}	ui/editors/MetronomeEditor.tsx:459	
+D289	麦克风回环测得 {0} ms	ui/editors/MetronomeEditor.tsx:477	
+D290	模板	ui/editors/MetronomeEditor.tsx:404	
+D291	预备 2 小节后开始计数	ui/editors/MetronomeEditor.tsx:432	
+D292	也可按空格键或 T 键	ui/editors/MetronomeEditor.tsx:444	
+D293	重新测量	ui/editors/MetronomeEditor.tsx:454	
+D294	使用系统值	ui/editors/MetronomeEditor.tsx:460	
+D295	使用实测值	ui/editors/MetronomeEditor.tsx:464	
+
+## D 段追加：新增文案（D296 起）
+
+D296	步进图案（{0}/{1}）	ui/editors/MetronomeEditor.tsx:295	

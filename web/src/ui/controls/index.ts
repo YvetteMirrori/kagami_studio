@@ -19,6 +19,7 @@ export { Field, type FieldProps } from './Field'
 export { Block, type BlockProps } from './Block'
 export { EditorForm, type EditorFormProps } from './EditorForm'
 export { EditorRow, type EditorRowProps } from './EditorRow'
+export { Collapse, type CollapseProps } from './Collapse'
 export {
   Panel,
   StatGrid,

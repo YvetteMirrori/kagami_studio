@@ -169,6 +169,17 @@ interface Loaded {
   ui: Partial<SavedUi>
 }
 
+/**
+ * 校验存下来的节拍器图案：长度要是「一小节步数」的整数倍（多小节图案 = 整数倍），
+ * 每个值必须是 0..3。返回 null 表示不合规，调用方用默认图案兜底。
+ */
+function cleanPattern(p: unknown, meter: { beatsPerBar: number; subdivision: number }): StepLevel[] | null {
+  const barLen = Math.max(1, meter.beatsPerBar * meter.subdivision)
+  if (!Array.isArray(p) || p.length < barLen || p.length % barLen !== 0) return null
+  if (p.some((x) => x !== 0 && x !== 1 && x !== 2 && x !== 3)) return null
+  return p as StepLevel[]
+}
+
 const need = (files: Unzipped, path: string) => {
   const data = files[path]
   if (!data) throw new Error(`工程文件不完整：缺少 ${path}`)
@@ -204,7 +215,26 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
   const groups = Object.fromEntries(
     Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
   )
-  return { doc: { ...emptyDoc(), ...doc, name: doc.name ?? null, groups, tempo: cleanTempo(doc.tempo) }, buffers, files: out, ui: m.ui ?? {} }
+  const base = emptyDoc()
+  const firstMeter = doc.meters?.[0] ?? base.meters[0]
+  const pattern =
+    cleanPattern(doc.pattern, { beatsPerBar: firstMeter.beatsPerBar, subdivision: doc.subdivision ?? base.subdivision }) ??
+    defaultPattern({ beatsPerBar: firstMeter.beatsPerBar, beatUnit: doc.beatUnit ?? base.beatUnit, subdivision: doc.subdivision ?? base.subdivision })
+  return {
+    doc: {
+      ...base,
+      ...doc,
+      name: doc.name ?? null,
+      groups,
+      tempo: cleanTempo(doc.tempo),
+      // 早期工程没有 sound / swing，用默认补上
+      click: { ...base.click, ...(doc.click ?? {}) },
+      pattern,
+    },
+    buffers,
+    files: out,
+    ui: m.ui ?? {},
+  }
 }
 
 /** 版本 1：一个片段 + 可选分轨，单一拍号 */
@@ -220,14 +250,13 @@ async function fromV1(m: Record<string, unknown>, files: Unzipped): Promise<Load
     meters: [{ bar: 0, beatsPerBar: meter.beatsPerBar }],
     subdivision: meter.subdivision,
     pattern:
-      Array.isArray(m.pattern) && m.pattern.length === meter.beatsPerBar * meter.subdivision
-        ? (m.pattern as StepLevel[])
-        : defaultPattern(meter),
+      cleanPattern(m.pattern, meter) ??
+      defaultPattern(meter),
   }
   const mixer = (isObj(m.mixer) ? m.mixer : {}) as { trackOn?: Record<string, boolean>; trackDb?: Record<string, number> }
   const on = mixer.trackOn ?? {}
   const db = mixer.trackDb ?? {}
-  doc.click = { volume: db.click ?? -6, mute: on.click === false }
+  doc.click = { ...emptyDoc().click, volume: db.click ?? -6, mute: on.click === false }
   const buffers = new Map<string, AudioBuffer>()
   const out = new Map<string, File>()
   if (clip) {
