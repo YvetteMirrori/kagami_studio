@@ -286,38 +286,43 @@ export default function MetronomeEditor() {
           <button onClick={() => dispatchPattern(defaultPattern(meter))}>恢复默认</button>
         </EditorRow>
         <div className="steps" role="group" aria-label="步进音序器" onPointerLeave={() => (paintingRef.current = null)}>
-          {doc.pattern.map((level, i) => {
-            const bar = Math.floor(i / barSteps)
-            const inBar = i % barSteps
-            const beat = Math.floor(inBar / sub)
-            const k = inBar % sub
-            const barFirst = inBar === 0
+          {Array.from({ length: perBar }, (_, beat) => {
+            const from = beat * sub
+            const here = lit >= 0 && Math.floor(lit / sub) === beat
             return (
-              <button
-                key={i}
-                ref={(el) => {
-                  stepRefs.current[i] = el
-                }}
-                className={`step level-${level} ${i === lit ? 'current' : ''} ${k === 0 ? 'beat-start' : ''} ${barFirst ? 'bar-first' : ''}`}
-                aria-label={`第 ${bar + 1} 小节第 ${beat + 1} 拍第 ${k + 1} 步，${LEVEL_NAMES[level]}`}
-                title={LEVEL_NAMES[level]}
-                onPointerDown={(e) => {
-                  if (e.button !== 0) return
-                  e.preventDefault()
-                  startPaint(i)
-                }}
-                onPointerEnter={() => {
-                  const lv = paintingRef.current
-                  if (lv !== null) paintStep(i, lv)
-                }}
-                onClick={(e) => {
-                  // 键盘触发（Enter / 空格）的 click detail 是 0；鼠标走 pointerdown 涂色
-                  if (e.detail === 0) cycleStep(i)
-                }}
-                onKeyDown={(e) => onStepKey(e, i)}
-              >
-                {barFirst ? '1' : k === 0 ? beat + 1 : ''}
-              </button>
+              <div key={beat} className={`beat ${here ? 'current' : ''}`}>
+                <span className={`beat-num ${beat === 0 ? 'first' : ''}`}>{beat + 1}</span>
+                <div className="beat-steps">
+                  {doc.pattern.slice(from, from + sub).map((level, k) => {
+                    const i = from + k
+                    return (
+                      <button
+                        key={i}
+                        ref={(el) => {
+                          stepRefs.current[i] = el
+                        }}
+                        className={`step level-${level} ${i === lit ? 'current' : ''}`}
+                        aria-label={`第 ${beat + 1} 小节第 ${beat + 1} 拍第 ${k + 1} 步，${LEVEL_NAMES[level]}`}
+                        title={LEVEL_NAMES[level]}
+                        onPointerDown={(e) => {
+                          if (e.button !== 0) return
+                          e.preventDefault()
+                          startPaint(i)
+                        }}
+                        onPointerEnter={() => {
+                          const lv = paintingRef.current
+                          if (lv !== null) paintStep(i, lv)
+                        }}
+                        onClick={(e) => {
+                          // 键盘触发（Enter / 空格）的 click detail 是 0；鼠标走 pointerdown 涂色
+                          if (e.detail === 0) cycleStep(i)
+                        }}
+                        onKeyDown={(e) => onStepKey(e, i)}
+                      />
+                    )
+                  })}
+                </div>
+              </div>
             )
           })}
         </div>

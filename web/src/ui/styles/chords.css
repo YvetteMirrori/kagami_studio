@@ -81,51 +81,86 @@
   color: var(--dim);
 }
 
-/* —— 节拍器 —— */
+/* —— 节拍器：步进图案 ——
+   按拍分组的步进网格（鼓机音序器的常见布局）：
+   拍号在列头（小节首拍用强调色 + 小三角标出来），下面一排格子，
+   格子里不再放数字 —— 之前 1/2/3/4 挤在 40px 格子里只有 10px，看不清。
+   .steps / .step 是旧布局的 class，保留以兼容其它引用，但布局已改为按拍分组。 */
 .steps {
   display: flex;
-  gap: var(--s3);
+  align-items: flex-end;
+  gap: var(--s12);
   flex-wrap: wrap;
-  margin-top: var(--s6);
+  margin-top: var(--s8);
 }
 
+.beat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s4);
+}
+
+/* 拍号（列头）：和其它面板标签同一档字号，比原来格子里的 0.667rem 大一档 */
+.beat-num {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--s2);
+  min-width: 1.4em;
+  font-size: 0.867rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  user-select: none;
+}
+
+/* 小节首拍：强调色 + 上方小三角，和普通拍区分开 */
+.beat-num.first {
+  color: var(--accent);
+}
+
+.beat-num.first::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  border-left: 3.5px solid transparent;
+  border-right: 3.5px solid transparent;
+  border-top: 4px solid currentColor;
+  opacity: 0.9;
+}
+
+/* 当前走到的那一拍：拍号跟着格子亮 */
+.beat.current .beat-num {
+  color: var(--lcd-text);
+}
+
+.beat-steps {
+  display: flex;
+  gap: var(--s5);
+}
+
+/* 格子用 rem，跟着字号设置一起缩放（原来是固定 40px） */
 .step {
-  position: relative;
-  width: 40px;
-  height: 40px;
+  width: 2.8rem;
+  height: 2.8rem;
   padding: 0;
-  border-radius: var(--r4);
-  font-size: 0.667rem;
+  border-radius: var(--r6);
   color: var(--muted);
 }
 
-.step.beat-start {
-  margin-left: var(--s6);
-}
-
-/* 小节首拍：格子上方一个小圆点，和「拍 / 弱」的底色区分开（不依赖底色，改档位也还在） */
-.step.bar-first::after {
-  content: '';
-  position: absolute;
-  top: 3px;
-  left: 50%;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.75;
-  transform: translateX(-50%);
-  pointer-events: none;
-}
-@media (hover: hover) {
-
-
-/* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
 .steps .step.level-0 {
   background: var(--bg2);
 }
-}
 
+/* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
+@media (hover: hover) {
+  .steps .step.level-0 {
+    background: var(--bg2);
+  }
+}
 
 .steps .step.level-1 {
   background: #3a3352;
@@ -140,16 +175,14 @@
   background: #8f74ff;
   color: #fff;
 }
+
 @media (hover: hover) {
-
-
-/* 悬停只稍微提亮，不换颜色 */
-.steps .step:hover:not(:disabled) {
-  filter: brightness(1.2);
-  border-color: var(--muted);
+  /* 悬停只稍微提亮，不换颜色 */
+  .steps .step:hover:not(:disabled) {
+    filter: brightness(1.2);
+    border-color: var(--muted);
+  }
 }
-}
-
 
 .step.current {
   box-shadow: 0 0 0 2px var(--lcd-text);
