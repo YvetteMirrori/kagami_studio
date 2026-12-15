@@ -551,7 +551,6 @@ const ui: Record<string, string> = {
   '独奏（S）': 'Solo (S)',
   '现在': 'Now',
   '当前{0}，点击此处还原为原调': 'Now {0} — click here to return to the original key',
-  '现在是': 'Now',
   '立即重启': 'Restart now',
   '用': 'Using',
   '用{0}识别': 'Detect using {0}',
@@ -756,6 +755,8 @@ const ui: Record<string, string> = {
   '，跟随速度': ', follows tempo',
   '节拍型': 'Beat pattern',
   '节拍型（{0}/{1}）': 'Beat pattern ({0}/{1})',
+  '调性与移调': 'Key & transposition',
+  '更多操作': 'More actions',
 }
 
 export default ui

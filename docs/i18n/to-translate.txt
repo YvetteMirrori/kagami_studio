@@ -1093,3 +1093,8 @@ D478	Flex 开{0}（点击关闭；同一首歌的分轨同步）	ui/TrackHeader.
 
 D479	节拍型	ui/editors/editorHelp.ts:69	Beat pattern
 D480	节拍型（{0}/{1}）	ui/editors/MetronomeEditor.tsx:271	Beat pattern ({0}/{1})
+
+## D 段追加：新增文案（D481 起）
+
+D481	调性与移调	ui/editors/ChordEditor.tsx:136	Key & transposition
+D482	更多操作	ui/editors/ChordEditor.tsx:182	More actions

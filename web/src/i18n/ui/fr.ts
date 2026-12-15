@@ -551,7 +551,6 @@ const ui: Record<string, string> = {
   '独奏（S）': 'Solo (S)',
   '现在': 'Maintenant',
   '当前{0}，点击此处还原为原调': 'Actuellement{0}, cliquez ici pour revenir à la tonalité d\'origine',
-  '现在是': 'Actuel :',
   '立即重启': 'Redémarrer maintenant',
   '用': 'Avec',
   '用{0}识别': 'Détecter avec {0}',
@@ -756,6 +755,8 @@ const ui: Record<string, string> = {
   '，跟随速度': ', suit le tempo',
   '节拍型': 'Motif de pulsation',
   '节拍型（{0}/{1}）': 'Motif de pulsation ({0}/{1})',
+  '调性与移调': 'Tonalité et transposition',
+  '更多操作': 'Plus d\'actions',
 }
 
 export default ui

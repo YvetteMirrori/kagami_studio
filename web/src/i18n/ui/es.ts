@@ -551,7 +551,6 @@ const ui: Record<string, string> = {
   '独奏（S）': 'Solo (S)',
   '现在': 'Ahora',
   '当前{0}，点击此处还原为原调': 'Ahora{0}, haz clic aquí para volver al tono original',
-  '现在是': 'Ahora',
   '立即重启': 'Reiniciar ahora',
   '用': 'Con',
   '用{0}识别': 'Detectar con {0}',
@@ -756,6 +755,8 @@ const ui: Record<string, string> = {
   '，跟随速度': ', sigue el tempo',
   '节拍型': 'Patrón de pulso',
   '节拍型（{0}/{1}）': 'Patrón de pulso ({0}/{1})',
+  '调性与移调': 'Tono y transporte',
+  '更多操作': 'Más acciones',
 }
 
 export default ui

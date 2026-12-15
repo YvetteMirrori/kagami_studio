@@ -7,11 +7,152 @@
   height: 100%;
 }
 
+/* 工具栏只放高频控件：和弦名/级数、调性状态（点开改原调/移调）、更多操作与帮助 */
 .toolbar-row {
   padding: var(--s6) var(--s10);
   margin: 0;
   border-bottom: 1px solid var(--line);
   flex: none;
+}
+
+.chord-toolbar {
+  position: relative;
+  z-index: 2;
+}
+
+.chord-toolbar .ed-help-btn {
+  margin-left: 0;
+}
+
+.chord-toolbar:not(.has-more) .ed-help-btn {
+  margin-left: auto;
+}
+
+.chord-toolbar.has-more .chord-more-anchor {
+  margin-left: auto;
+}
+
+.chord-pop-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 调性状态：平时只是一枚浅色状态文字，点击才展开原调 / 移调设置 */
+.chord-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s4);
+  height: auto;
+  padding: var(--s4) var(--s8);
+  font-size: 0.8rem;
+  line-height: 1.2;
+  color: var(--muted);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r6);
+}
+
+.chord-status-btn[aria-expanded='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.chord-status-text {
+  white-space: nowrap;
+}
+
+.chord-caret {
+  font-size: 0.7em;
+  line-height: 1;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.chord-status-btn[aria-expanded='true'] .chord-caret {
+  transform: rotate(180deg);
+}
+
+/* 更多操作（⋯）：低频动作收在这里，不占主视线 */
+.chord-more-btn {
+  width: var(--ctl-h-sm);
+  height: var(--ctl-h-sm);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.067rem;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r6);
+}
+
+.chord-more-btn[aria-expanded='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.chord-pop,
+.chord-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 30;
+  background: var(--bg2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+
+.chord-pop {
+  left: 0;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  padding: var(--s10) var(--s12);
+}
+
+.chord-pop-title {
+  font-size: 0.733rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.chord-pop .ed-row {
+  margin-bottom: 0;
+  gap: var(--s8);
+  flex-wrap: nowrap;
+}
+
+.chord-pop .label {
+  white-space: nowrap;
+}
+
+.chord-menu {
+  right: 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s4);
+}
+
+.chord-menu button {
+  height: auto;
+  padding: var(--s6) var(--s10);
+  font-size: 0.867rem;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r4);
+}
+
+.chord-menu button:hover:not(:disabled) {
+  background: var(--bg3);
 }
 
 .chord-grid {
@@ -24,29 +165,63 @@
   align-content: start;
 }
 
+/* 小节格：小节号放大一档、当前小节加强；每拍一条淡竖线，方便对拍位 */
 .chord-bar {
   position: relative;
-  height: 44px;
+  height: 48px;
   border-left: 1px solid var(--line-strong);
   border-bottom: 1px solid var(--line);
   cursor: pointer;
 }
 
 .chord-bar.current {
-  background: rgb(143 116 255 / 0.1);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.chord-bar.current .chord-bar-num {
+  color: var(--accent);
 }
 
 .chord-bar-num {
   position: absolute;
-  top: 2px;
-  left: 4px;
-  font-size: 0.6rem;
-  color: var(--dim);
+  top: 3px;
+  left: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chord-bar-marker {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  max-width: 62%;
+  overflow: hidden;
+  font-size: 0.667rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.chord-beat-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  opacity: 0.45;
+  pointer-events: none;
 }
 
 .chord-bar-body {
   position: absolute;
-  inset: 13px 2px 3px;
+  inset: 17px 2px 3px;
   display: flex;
   gap: var(--s2);
 }
