@@ -2,7 +2,7 @@ import { apiUrl } from '../apiBase'
 
 /** 发给后端分析用的采样率：单声道 22.05 kHz，传输量小，模型也够用 */
 export const ANALYSIS_SR = 22050
-const BACKEND_DOWN = '连不上分析后端，请确认后端已经启动（见 README）'
+const BACKEND_DOWN = '无法连接分析后端，请确认后端已启动（见 README）'
 
 /** 把片段混成单声道并重采样 */
 export async function toMono(buffer: AudioBuffer, sampleRate = ANALYSIS_SR): Promise<Float32Array> {

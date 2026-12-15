@@ -77,7 +77,7 @@ export function Ruler({ view }: { view: View }) {
   return (
     <div
       className="lane ruler"
-      title="顶部：点标记跳到那一段（拖可以移动它）；中间：拖动设循环；下面：点击 / 拖动移动播放头"
+      title="顶部：点击标记跳转到对应段落（可拖动移动）；中间：拖动设置循环；下方：点击或拖动移动播放头"
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId)
         const y = e.clientY - e.currentTarget.getBoundingClientRect().top

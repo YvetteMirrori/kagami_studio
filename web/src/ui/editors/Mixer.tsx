@@ -72,7 +72,7 @@ export default function Mixer() {
           }
         />
       ))}
-      {doc.tracks.length === 0 && <EmptyState variant="mixer">导入音频后，每条轨会在这里有一条通道</EmptyState>}
+      {doc.tracks.length === 0 && <EmptyState variant="mixer">导入音频后，每条轨会在此处显示一条通道</EmptyState>}
       <div className="mixer-sep" />
       <Strip
         name="主输出"

@@ -87,7 +87,7 @@ desktop-dev   → channel = "desktop-dev"  （desktop/CHANNEL 指定）
 
 ```bash
 # 1. 改版本号（唯一来源）
-echo 0.2.4 > desktop/VERSION
+echo 0.2.5 > desktop/VERSION
 
 # 2. 在 web/src/changelog.ts 里加一条（「关于」窗口会显示它）
 #    写的是用户能观察到的行为，不写实现细节

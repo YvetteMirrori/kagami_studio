@@ -30,7 +30,7 @@ async function transcodeOnBackend(file: File): Promise<ArrayBuffer> {
       body: file,
     })
   } catch {
-    throw new Error('连不上分析后端，无法解码这个格式')
+    throw new Error('无法连接分析后端，无法解码此格式')
   }
   if (!res.ok) {
     let detail = `HTTP ${res.status}`

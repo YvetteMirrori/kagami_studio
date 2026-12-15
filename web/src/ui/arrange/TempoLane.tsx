@@ -162,7 +162,7 @@ export function TempoLane({ view }: { view: View }) {
   return (
     <div
       className="lane tempo-lane"
-      title="点一下加速度点，上下拖点做直线渐变（Option / Alt 点删掉）；横着拖选一段，再取平均或渐变；竖着拖空白处改一段的速度（Option / Alt 改整首）。最下面的白色竖线是拍点：拖动修正网格，双击加一拍"
+      title="点击添加速度点，上下拖动速度点可做直线渐变（Option / Alt 点击删除）；横向拖动选择一段，再取平均或渐变；纵向拖动空白处修改一段的速度（Option / Alt 修改整首）。底部的白色竖线为拍点：拖动可修正网格，双击添加一拍"
       onPointerDown={(e) => {
         if (e.button !== 0) return
         e.currentTarget.setPointerCapture(e.pointerId)
@@ -223,7 +223,7 @@ export function TempoLane({ view }: { view: View }) {
           if (moveTempoNode(s, d.base, d.j, bpm, d.key)) setSeg((x) => (x ? { ...x, bpm } : x))
           else if (!d.warned) {
             d.warned = true
-            s.setStatus({ text: '再加一个速度点：两个点之间才能做直线渐变' })
+            s.setStatus({ text: '请再添加一个速度点：两个点之间才能做直线渐变' })
           }
           return
         }
@@ -257,7 +257,7 @@ export function TempoLane({ view }: { view: View }) {
       )}
       {sel && !seg && (
         <div className="tempo-sel-tools" style={{ left: Math.max(4, Math.min(view.width - 150, view.x(timeOf(doc, sel.start)) + 4)) }}>
-          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => averageTempoRange(s, sel.start, sel.end)} title="选区里的速度拉平成平均速度（总时长不变）">
+          <button onPointerDown={(e) => e.stopPropagation()} onClick={() => averageTempoRange(s, sel.start, sel.end)} title="将选区内的速度统一为平均速度（总时长不变）">
             取平均
           </button>
           <button onPointerDown={(e) => e.stopPropagation()} onClick={() => rampTempoRange(s, sel.start, sel.end)} title="从选区第一拍的速度直线渐变到最后一拍的速度">

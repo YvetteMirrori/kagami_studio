@@ -18,9 +18,9 @@ const STORAGE_KEY = 'kagami.pitchModel'
 export type PitchModel = 'auto' | 'tiny' | 'full'
 
 export const PITCH_MODELS: { id: PitchModel; label: string; hint: string }[] = [
-  { id: 'auto', label: '自动', hint: '有显卡用完整模型，只有 CPU 用小的（原来的行为）' },
-  { id: 'tiny', label: '快', hint: '0.49 M 参数，1.9 MB。速度优先，细节少一些' },
-  { id: 'full', label: '准', hint: '22.2 M 参数，85 MB。识别更细，CPU 上会慢一些' },
+  { id: 'auto', label: '自动', hint: '有显卡时使用完整模型，仅 CPU 时使用小模型（原有行为）' },
+  { id: 'tiny', label: '快', hint: '0.49 M 参数，1.9 MB。速度优先，细节较少' },
+  { id: 'full', label: '准', hint: '22.2 M 参数，85 MB。识别更精细，CPU 上速度较慢' },
 ]
 
 function readStored(): PitchModel {

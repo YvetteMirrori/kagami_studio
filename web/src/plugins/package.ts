@@ -141,7 +141,7 @@ async function readZip(bytes: Uint8Array): Promise<PluginReadResult> {
 
   const raw = files.get(manifestName)
   if (!raw) {
-    return { ok: false, error: '压缩包里没有 manifest.json（它要放在包的根目录）' }
+    return { ok: false, error: '压缩包中没有 manifest.json（需置于包的根目录）' }
   }
   const parsed = parseJsonObject(raw, 'manifest.json')
   if (!parsed.ok) return parsed
@@ -174,13 +174,13 @@ export async function readPluginPackage(file: File): Promise<PluginReadResult> {
   try {
     bytes = new Uint8Array(await file.arrayBuffer())
   } catch (e) {
-    return { ok: false, error: `读不了这个文件：${(e as Error).message}` }
+    return { ok: false, error: `无法读取该文件：${(e as Error).message}` }
   }
 
   if (isZipBytes(bytes)) return readZip(bytes)
 
   if (/\.zip$/i.test(file.name)) {
-    return { ok: false, error: '这个 .zip 文件不是有效的 ZIP 压缩包（可能损坏了）' }
+    return { ok: false, error: '该 .zip 文件不是有效的 ZIP 压缩包（可能已损坏）' }
   }
 
   const parsed = parseJsonObject(bytes, '文件')

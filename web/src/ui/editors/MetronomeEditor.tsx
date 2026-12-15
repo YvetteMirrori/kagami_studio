@@ -49,7 +49,7 @@ type Phase = 'idle' | 'warmup' | 'counting'
  *
  * 格子可点可拖，也能用方向键走、空格循环档位；音色、音量、模板在「更多设置」里。
  * 功能包（如 Swing）安装后会在「更多设置」里追加自己的参数。
- * 延迟可以跟着敲测量（先空响 2 小节再开始计）。
+ * 延迟可以敲击测量（先空响 2 小节再开始计）。
  */
 export default function MetronomeEditor() {
   const s = useSession()
@@ -221,7 +221,7 @@ export default function MetronomeEditor() {
     } else {
       autoStartedRef.current = false
     }
-    // 空格是敲击键 —— 如果焦点还留在「跟着敲测量」按钮上，空格松开会把那个按钮
+    // 空格是敲击键 —— 如果焦点还留在「敲击测量」按钮上，空格松开会把那个按钮
     // 重新点一次（等于立刻取消 / 重新开始测量）。测量期间先把焦点挪走。
     if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
@@ -288,7 +288,7 @@ export default function MetronomeEditor() {
         <EditorRow>
           <span
             className="label"
-            title="踩在拍上：听到哪一下，那一格亮着。提前一拍：听到这一下时下一格就亮着预告"
+            title="踩在拍上：高亮当前听到的拍。提前一拍：在当前拍时提前高亮下一格"
           >
             格子提示
           </span>
@@ -368,7 +368,7 @@ export default function MetronomeEditor() {
                 ))}
               </select>
             </label>
-            <label title="节拍器音量（调音台的节拍器通道同步）">
+            <label title="节拍器音量（与调音台节拍器通道同步）">
               <span className="label">音量</span>
               <input
                 type="range"
@@ -446,7 +446,7 @@ export default function MetronomeEditor() {
               <small>ms</small>
             </span>
             {phase === 'idle' ? (
-              <button onClick={beginMeasure}>跟着敲测量</button>
+              <button onClick={beginMeasure}>敲击测量</button>
             ) : (
               <button onClick={cancelMeasure}>取消测量</button>
             )}

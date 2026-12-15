@@ -133,10 +133,10 @@ export async function openProjectFile(s: Session, file: Blob & { name?: string }
   try {
     files = await unzipAsync(new Uint8Array(await file.arrayBuffer()))
   } catch {
-    throw new Error('打不开这个文件：它不是有效的 Kagami 工程文件（.kagami）')
+    throw new Error('无法打开此文件：它不是有效的 Kagami 工程文件（.kagami）')
   }
   const raw = files['project.json']
-  if (!raw) throw new Error('这不是 Kagami 工程文件：里面没有 project.json')
+  if (!raw) throw new Error('这不是 Kagami 工程文件：其中没有 project.json')
   const { doc, converted } = await applyProject(s, strFromU8(raw), files)
   s.setStatus({ text: `已打开${file.name ? `「${file.name}」` : '工程'}${converted ? '（旧版工程，已转换）' : ''}` })
   return doc

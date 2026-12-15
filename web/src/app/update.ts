@@ -15,7 +15,7 @@ type UpdateState = {
   error: string
 }
 
-/** 点了「现在重启」：窗口马上要被关掉，别让浏览器再问「离开网站？」 */
+/** 点了「立即重启」：窗口马上要被关掉，别让浏览器再问「离开网站？」 */
 export let restartingForUpdate = false
 
 const mb = (n?: number) => (n ? `（约 ${Math.max(1, Math.round(n / 1048576))} MB）` : '')
@@ -59,28 +59,28 @@ async function show(s: () => Session, u: UpdateState, wait = true): Promise<void
     s().setStatus({
       text:
         u.state === 'error'
-          ? `更新没下载成功：${u.error}`
+          ? `更新下载失败：${u.error}`
           : `发现新版本 ${u.version}${mb(u.size)}${u.notes ? `：${u.notes}` : ''}`,
       error: u.state === 'error',
-      dismiss: '以后再说',
+      dismiss: '稍后',
       actions: [
-        { label: u.state === 'error' ? '重试' : '更新', title: '在后台下载，下载好再问你要不要重启', run: () => void download(s) },
+        { label: u.state === 'error' ? '重试' : '更新', title: '后台下载，完成后询问是否重启', run: () => void download(s) },
       ],
     })
   } else if (u.state === 'ready') {
     await whenIdle(s)
     s().setStatus({
-      text: `新版本 ${u.version} 已经下载好，重启软件就换上（工程会自动保存）`,
-      dismiss: '以后再说',
+      text: `新版本 ${u.version} 已下载完成，重启后生效（工程会自动保存）`,
+      dismiss: '稍后',
       actions: [
-        { label: '现在重启', run: () => void restart(s) },
+        { label: '立即重启', run: () => void restart(s) },
       ],
     })
   } else if (u.state === 'full') {
     await whenIdle(s)
     s().setStatus({
-      text: `发现新版本 ${u.version}，这次改动了 Python / PyTorch 等运行环境，需要重新下载完整包${mb(u.fullSize)}`,
-      dismiss: '以后再说',
+      text: `发现新版本 ${u.version}：本次更新涉及 Python / PyTorch 等运行环境，需要重新下载完整包${mb(u.fullSize)}`,
+      dismiss: '稍后',
       actions: [
         { label: '打开下载页', run: () => window.open(u.page, '_blank') },
       ],
@@ -95,7 +95,7 @@ async function download(s: () => Session): Promise<void> {
     await sleep(500)
     u = await get()
   }
-  if (!u) s().setStatus({ text: '下载更新失败：连不上后台', error: true })
+  if (!u) s().setStatus({ text: '下载更新失败：无法连接后台', error: true })
   else await show(s, u, false) // 「正在下载」是自己的提示，不用等它
 }
 

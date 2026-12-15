@@ -42,7 +42,7 @@ interface JobStatus {
 /** Demucs 模型的采样率 */
 const SEPARATION_SR = 44100
 const POLL_MS = 500
-const BACKEND_DOWN = '连不上分析后端，请确认后端已经启动（见 README）'
+const BACKEND_DOWN = '无法连接分析后端，请确认后端已启动（见 README）'
 
 /** 片段 → 44.1 kHz 立体声，按声道依次排列（先左声道全部，再右声道全部） */
 async function toStereoPlanar(buffer: AudioBuffer): Promise<Float32Array> {

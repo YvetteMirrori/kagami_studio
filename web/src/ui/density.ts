@@ -44,9 +44,9 @@ function scale(factor: number): Record<string, string> {
 }
 
 export const DENSITIES: { id: Density; label: string; hint: string; tokens: Record<string, string> }[] = [
-  { id: 'compact', label: '紧凑', hint: '字号不变，间距收窄，一屏放更多内容', tokens: scale(0.75) },
+  { id: 'compact', label: '紧凑', hint: '字号不变，间距收窄，同屏显示更多内容', tokens: scale(0.75) },
   { id: 'normal', label: '常规', hint: '默认间距', tokens: {} },
-  { id: 'roomy', label: '宽松', hint: '间距加大，点起来更从容', tokens: scale(1.25) },
+  { id: 'roomy', label: '宽松', hint: '间距加大，操作更从容', tokens: scale(1.25) },
 ]
 
 function readStored(): Density {

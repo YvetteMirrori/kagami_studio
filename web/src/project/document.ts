@@ -181,7 +181,7 @@ async function writeProject(s: Session, handle: ProjectHandle | null, withStems:
         ? `已保存到「${name}」（${mb} MB）`
         : where
           ? `已保存「${name}」到${where}（${mb} MB）`
-          : `已下载「${name}」（${mb} MB）：这个浏览器不能直接写文件，保存一次就下载一次`,
+          : `已下载「${name}」（${mb} MB）：此浏览器不支持直接写入文件，每次保存将下载一次`,
     })
     return true
   } catch (e) {
@@ -190,10 +190,10 @@ async function writeProject(s: Session, handle: ProjectHandle | null, withStems:
   }
 }
 
-/** 有没保存的更改时问「保存 / 不保存 / 取消」。返回 true 表示可以继续（已保存或不要了） */
+/** 有没保存的更改时问「保存 / 不保存 / 取消」。返回 true 表示可以继续（已保存或放弃更改） */
 export async function confirmSaveChanges(s: Session, action: string): Promise<boolean> {
   if (!isDirty(s.latest().doc)) return true
-  const choice = await askUser('保存更改？', `「${documentName(s)}」有没保存到文件的更改。${action}之前要保存吗？`, [
+  const choice = await askUser('保存更改？', `「${documentName(s)}」有尚未保存到文件的更改。是否在${action}前保存？`, [
     { id: 'save', label: '保存', primary: true },
     { id: 'discard', label: '不保存' },
     { id: 'cancel', label: '取消' },

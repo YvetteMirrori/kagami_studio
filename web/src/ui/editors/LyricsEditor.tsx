@@ -87,7 +87,7 @@ export default function LyricsEditor() {
       if (next) select([next.id], next.id)
       else {
         select([], null)
-        cur.setStatus({ text: `打点打到最后一句了。拖编排区歌词轨上的句子可以微调` })
+        cur.setStatus({ text: `已对最后一句打点。可在编排区歌词轨上拖动句子微调时间` })
       }
     }
     window.addEventListener('keydown', onKey, true)
@@ -141,7 +141,7 @@ export default function LyricsEditor() {
           <button
             className={s.ui.lyricOrig ? 'on' : ''}
             aria-pressed={s.ui.lyricOrig}
-            title="显示原文（双语 LRC 里每个时间戳的第一行）"
+            title="显示原文（双语 LRC 中每个时间戳的第一行）"
             onClick={() => s.setUi((u) => ({ lyricOrig: !u.lyricOrig }))}
           >
             原文
@@ -149,7 +149,7 @@ export default function LyricsEditor() {
           <button
             className={s.ui.lyricTrans ? 'on' : ''}
             aria-pressed={s.ui.lyricTrans}
-            title="显示译文（双语 LRC 里同一时间戳后面的行）"
+            title="显示译文（双语 LRC 中同一时间戳后续的行）"
             onClick={() => s.setUi((u) => ({ lyricTrans: !u.lyricTrans }))}
           >
             译文
@@ -157,7 +157,7 @@ export default function LyricsEditor() {
           <button
             className={s.ui.furigana ? 'on' : ''}
             aria-pressed={s.ui.furigana}
-            title="显示注音（正文后面括号里写假名，会画到汉字上方）"
+            title="显示注音（在正文后括号内写假名，将绘制到汉字上方）"
             onClick={() => s.setUi((u) => ({ furigana: !u.furigana }))}
           >
             注音
@@ -166,7 +166,7 @@ export default function LyricsEditor() {
         <span className="sep" />
         <button
           disabled={!lines.length}
-          onClick={() => confirm('清空所有歌词？（可以撤销）') && s.dispatch({ type: 'patch', patch: { lyrics: [] } })}
+          onClick={() => confirm('清空所有歌词？（可撤销）') && s.dispatch({ type: 'patch', patch: { lyrics: [] } })}
         >
           清空
         </button>
@@ -176,7 +176,7 @@ export default function LyricsEditor() {
               <span className="lyrics-hidden">{`已隐藏 ${hiddenCount} 句`}</span> ·{' '}
             </>
           )}
-          <kbd>{TAP_KEY.toUpperCase()}</kbd> 打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选
+          <kbd>{TAP_KEY.toUpperCase()}</kbd> 打点：将播放头时间赋给选中句并自动选中下一句，可连续操作 · Ctrl / Shift 单击多选
         </span>
       </EditorRow>
 
@@ -188,7 +188,7 @@ export default function LyricsEditor() {
             // 粘贴框同理：整段可能是 RTL 歌词
             dir="auto"
             onChange={(e) => setPaste(e.target.value)}
-            placeholder={'一行一句。也可以直接粘贴 LRC（[00:12.34]歌词），会带上时间'}
+            placeholder={'一行一句。也可直接粘贴 LRC（[00:12.34]歌词），将保留时间信息'}
             aria-label="粘贴歌词"
           />
           <EditorRow>
@@ -208,8 +208,8 @@ export default function LyricsEditor() {
       {lines.length === 0 ? (
         paste === null && (
           <EmptyState>
-            还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下{' '}
-            {TAP_KEY.toUpperCase()}，就对好时间了。
+            还没有歌词。点击「粘贴歌词」，或使用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后会选中第一句，播放歌曲，每句开始演唱时按一下{' '}
+            {TAP_KEY.toUpperCase()}，即可完成时间对齐。
           </EmptyState>
         )
       ) : (
@@ -276,7 +276,7 @@ function LyricRow({
         className="lyric-time mono"
         disabled={l.start === null}
         onClick={() => l.start !== null && engine.seek(l.start)}
-        title={l.start === null ? '还没对时间' : '跳到这句'}
+        title={l.start === null ? '尚未对时间' : '跳转到此句'}
       >
         {l.start === null ? '--:--.--' : lrcTime(l.start)}
       </button>
@@ -296,7 +296,7 @@ function LyricRow({
           onChange={(e) => setLyric(s, l.id, { text: e.target.value }, `lyric-text-${l.id}`)}
         />
         {s.ui.furigana && hasRuby(l.text) && (
-          <div className="lyric-ruby" lang="ja" title="注音预览：在正文后面的括号里写假名，就会显示在汉字上方">
+          <div className="lyric-ruby" lang="ja" title="注音预览：在正文后的括号内写假名，将显示在汉字上方">
             {parseRuby(l.text).map((seg, i) =>
               seg.ruby ? (
                 <ruby key={i}>
@@ -312,7 +312,7 @@ function LyricRow({
       </div>
       <div className="lyric-actions">
         <button
-          title="把这句的开始设成播放头的位置（并选中这句）"
+          title="将此句起始时间设为播放头位置（并选中此句）"
           onClick={() => {
             setLyric(s, l.id, { start: engine.heardSeconds })
             onStamp()
@@ -320,10 +320,10 @@ function LyricRow({
         >
           设到播放头
         </button>
-        <button title="在后面插一句" onClick={() => insertLyric(s, index)}>
+        <button title="在下方插入一句" onClick={() => insertLyric(s, index)}>
           +
         </button>
-        <button title="删除这句" onClick={() => deleteLyrics(s, [l.id])}>
+        <button title="删除此句" onClick={() => deleteLyrics(s, [l.id])}>
           ✕
         </button>
       </div>

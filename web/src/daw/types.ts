@@ -4,7 +4,7 @@ import type { StemId } from '../audio/stems'
 import type { BeatAnalysis } from '../audio/tempo'
 import type { TempoModel } from '../audio/tempoModel'
 
-/** 从第几小节开始换拍号（bar 从 0 起算，0 = 第 1 小节）；beatsPerBar 是每小节几拍 */
+/** 起始小节开始换拍号（bar 从 0 起算，0 = 第 1 小节）；beatsPerBar 是每小节几拍 */
 export interface MeterChange {
   bar: number
   beatsPerBar: number
@@ -82,7 +82,7 @@ export interface ChordSegment {
   bass: number | null
 }
 
-/** 一句歌词：start 是时间线上的秒（null = 还没对时间）；text 为空表示上一句到这里结束（间奏） */
+/** 一句歌词：start 是时间线上的秒（null = 尚未对时间）；text 为空表示上一句到这里结束（间奏） */
 export interface LyricLine {
   id: string
   start: number | null

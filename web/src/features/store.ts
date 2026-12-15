@@ -70,7 +70,7 @@ export function useFeaturePacks(): FeaturePack[] {
 /** 安装 / 更新（同 id 覆盖）一个功能包 */
 export function putFeaturePack(pack: FeaturePack): { ok: boolean; error?: string } {
   const next = [...packs.filter((p) => p.id !== pack.id), pack]
-  if (!save(next)) return { ok: false, error: '存不进本地存储' }
+  if (!save(next)) return { ok: false, error: '无法写入本地存储' }
   packs = next
   emit()
   return { ok: true }

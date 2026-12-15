@@ -2,7 +2,7 @@
  * 段落标记 + 命名循环。
  *
  * 这两个是「练唱」的核心：标记是地图（主歌 / 副歌 / 桥段在哪），
- * 循环是磨一段的工具（这一段反复 30 遍）。Transcribe! 的作者说过，
+ * 循环区间的作用（这一段反复 30 遍）。Transcribe! 的作者说过，
  * 扒歌最烦的不是听不清，而是「在曲子里找位置、反复播放某一句、
  * 并且随时知道自己在哪里」—— 这两样就是解这个的。
  *
@@ -38,7 +38,7 @@ export function addMarker(s: Session, beat: number, name: string): string {
 export function addMarkerAtPlayhead(s: Session): void {
   const beat = playBeat(s)
   if (s.doc.markers.some((m) => Math.abs(m.beat - beat) < 0.01)) {
-    s.setStatus({ text: '这个位置已经有标记了' })
+    s.setStatus({ text: '此位置已有标记' })
     return
   }
   addMarker(s, beat, `标记 ${s.doc.markers.length + 1}`)
@@ -102,7 +102,7 @@ const LOOP_COLOR = 0
 export function addLoopFromRange(s: Session, name?: string): string | null {
   const r = s.ui.range
   if (!r || r.end <= r.start) {
-    s.setStatus({ text: '先在编排区选一段，再存成循环' })
+    s.setStatus({ text: '请先在编排区选择一段，再保存为循环' })
     return null
   }
   const ids = idMaker(s.doc)

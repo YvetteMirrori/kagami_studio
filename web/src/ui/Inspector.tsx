@@ -113,7 +113,7 @@ export default function Inspector() {
             <dd className="insp-flex-badge">{flexState ?? '—'}</dd>
           </dl>
         ) : (
-          <p className="muted">{ui.selected.length > 1 ? '选一个片段查看详情' : '点一个片段'}</p>
+          <p className="muted">{ui.selected.length > 1 ? '选择一个片段查看详情' : '点击一个片段'}</p>
         )}
       </section>
 
@@ -143,7 +143,7 @@ export default function Inspector() {
             </label>
           </>
         ) : (
-          <p className="muted">点一条轨</p>
+          <p className="muted">点击一条轨</p>
         )}
       </section>
     </>

@@ -62,7 +62,7 @@ export function validateTheme(raw: unknown, builtinIds: string[]): ThemeOk | The
     return { ok: false, error: 'id 必须是字母开头的字母 / 数字 / 下划线 / 连字符，不超过 41 个字符' }
   }
   if (builtinIds.includes(id)) {
-    return { ok: false, error: `「${id}」是内置主题，换一个 id 再试` }
+    return { ok: false, error: `「${id}」是内置主题，请更换 id 后重试` }
   }
 
   const label = typeof o.label === 'string' ? o.label.trim() : ''
@@ -114,7 +114,7 @@ export async function parseThemeFile(file: File, builtinIds: string[]): Promise<
   const base = checkPluginManifest(read.pkg.manifest, 'theme')
   if (!base.ok) return { ok: false, error: base.error }
   if (read.pkg.source === 'zip' && base.base.legacy) {
-    return { ok: false, error: 'manifest.json 缺 format 和 type（主题包的 zip 里必须写这两个字段）' }
+    return { ok: false, error: 'manifest.json 缺少 format 和 type（主题包 zip 中必须包含这两个字段）' }
   }
   return validateTheme(read.pkg.manifest, builtinIds)
 }
@@ -142,6 +142,6 @@ export function saveCustomThemes(packs: ThemePack[]): { ok: boolean; error?: str
     localStorage.setItem(STORAGE_KEY, JSON.stringify(packs))
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: `存不进本地存储：${(e as Error).message}` }
+    return { ok: false, error: `无法写入本地存储：${(e as Error).message}` }
   }
 }

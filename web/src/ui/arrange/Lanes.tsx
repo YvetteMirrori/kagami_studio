@@ -65,7 +65,7 @@ export function ChordLane({ view }: { view: View }) {
     const parsed = parseChord(edit.text)
     setEdit(null)
     if (!parsed) {
-      s.setStatus({ text: `看不懂「${edit.text}」，和弦写成 C、F#m7、Bb/D，或 N 表示无和弦`, error: true })
+      s.setStatus({ text: `无法识别「${edit.text}」；和弦请写为 C、F#m7、Bb/D，或 N 表示无和弦`, error: true })
       return
     }
     // 输入的是移调后听到的和弦，存成原调的
@@ -75,7 +75,7 @@ export function ChordLane({ view }: { view: View }) {
   return (
     <div
       className="lane chord-lane"
-      title="点和弦跳到那里；双击改和弦"
+      title="点击和弦跳转；双击修改和弦"
       onPointerDown={(e) => {
         const i = hit(e)
         if (i >= 0) engine.seek(doc.chords[i].start)
@@ -161,7 +161,7 @@ export function LyricsLane({ view }: { view: View }) {
       if (!blocks.length) {
         g.fillStyle = c.textDim
         g.font = '11px -apple-system, sans-serif'
-        g.fillText(doc.lyrics.length ? '歌词还没对时间：在下方「歌词」里打点' : '文件 → 导入歌词，或在下方「歌词」里粘贴', 8, h / 2)
+        g.fillText(doc.lyrics.length ? '歌词尚未对时间：请在下方「歌词」中打点' : '文件 → 导入歌词，或在下方「歌词」里粘贴', 8, h / 2)
       }
     },
     [view, blocks, doc.lyrics.length, doc.tempo, doc.meters, s.ui.furigana],
@@ -179,7 +179,7 @@ export function LyricsLane({ view }: { view: View }) {
   return (
     <div
       className="lane lyrics-lane"
-      title="点一句跳到那里；左右拖动改开始时间；双击改字"
+      title="点击句子跳转；左右拖动修改开始时间；双击修改文字"
       onPointerDown={(e) => {
         const b = hit(e)
         if (!b) return
@@ -242,7 +242,7 @@ export function SignatureLane({ view }: { view: View }) {
   return (
     <div
       className="lane sig-lane"
-      title="双击某个小节，从这里开始换拍号；右键拍号标记删除"
+      title="双击某小节，从该处开始更换拍号；右键点击拍号标记可删除"
       onDoubleClick={(e) => {
         const px = e.clientX - e.currentTarget.getBoundingClientRect().left
         const { bar, beatsPerBar } = barAtBeat(doc.meters, beatOf(doc, view.t(px)) + 0.001)

@@ -88,7 +88,7 @@ export default function MenuBar() {
       { separator: true },
       { label: '保存', shortcut: sc('mod+s'), action: () => void save(s) },
       { label: '另存为…', shortcut: sc('mod+shift+s'), action: () => void saveAs(s, true) },
-      { label: '另存为（不含分轨，文件小）…', action: () => void saveAs(s, false) },
+      { label: '另存为（不含分轨，文件较小）…', action: () => void saveAs(s, false) },
       { separator: true },
       { label: '导入音频…', shortcut: '拖入窗口', action: () => audioInput?.click() },
       { label: '导入歌词（LRC / TXT）…', action: () => lyricsInput?.click() },

@@ -90,7 +90,7 @@ export default function Arrange() {
         { separator: true },
         { label: '在播放头处切开', shortcut: sc('mod+t'), action: () => splitAt(s, at) },
         { label: '按选区两端切开', disabled: !ui.range, action: () => splitRange(s) },
-        { label: '把选区设为循环', disabled: !ui.range, action: () => ui.range && setUi({ cycle: { start: ui.range.start, end: ui.range.end }, cycleOn: true }) },
+        { label: '将选区设为循环', disabled: !ui.range, action: () => ui.range && setUi({ cycle: { start: ui.range.start, end: ui.range.end }, cycleOn: true }) },
       ],
     })
   }
@@ -157,7 +157,7 @@ export default function Arrange() {
         ))}
         {doc.tracks.length === 0 && (
           <div className="empty-hint">
-            把音频拖进窗口，或用「文件 → 导入音频」
+            将音频拖入窗口，或使用「文件 → 导入音频」
             <InlineHelp helpId="arrange.empty" />
           </div>
         )}

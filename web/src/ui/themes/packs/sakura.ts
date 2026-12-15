@@ -12,7 +12,7 @@ import type { ThemePack } from '../index'
 const pack: ThemePack = {
   id: 'sakura',
   label: '樱花',
-  hint: '示例主题：粉紫浅底，演示「一个文件加一套主题」',
+  hint: '示例主题：粉紫浅底；展示如何用单个文件扩展主题',
   dark: false,
   tokens: {
     '--bg0': '#fdf5f8',

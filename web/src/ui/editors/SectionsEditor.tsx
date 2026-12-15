@@ -39,13 +39,13 @@ export default function SectionsEditor() {
         hint={markers.length ? `${markers.length} 个` : '还没有'}
         helpId="sections.markers"
         actions={
-          <button className="sec-add" onClick={() => addMarkerAtPlayhead(s)} title="在播放头位置加一个标记">
-            + 在播放头加
+          <button className="sec-add" onClick={() => addMarkerAtPlayhead(s)} title="在播放头位置添加标记">
+            + 在播放头添加
           </button>
         }
       >
         {markers.length === 0 ? (
-          <EmptyState variant="section">把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。</EmptyState>
+          <EmptyState variant="section">将播放头移到主歌、副歌开始处，点击「+ 在播放头添加」。标记后在标尺上点击名称即可跳转。</EmptyState>
         ) : (
           <ul className="sec-list">
             {markers.map((m) => {
@@ -92,20 +92,20 @@ export default function SectionsEditor() {
         hint={doc.loops.length ? `${doc.loops.length} 条` : '还没有'}
         helpId="sections.loops"
         actions={
-          <button className="sec-add" onClick={() => addLoopFromRange(s)} disabled={!ui.range} title="把编排区里的选区存成一条循环">
-            + 存选区
+          <button className="sec-add" onClick={() => addLoopFromRange(s)} disabled={!ui.range} title="将编排区中的选区保存为循环">
+            + 保存选区
           </button>
         }
       >
         {doc.loops.length === 0 ? (
-          <EmptyState variant="section">在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。</EmptyState>
+          <EmptyState variant="section">在编排区选择一段（或使用底部的小节选择），点击「+ 保存选区」，之后可在这些循环之间切换。</EmptyState>
         ) : (
           <ul className="sec-list">
             {doc.loops.map((l) => {
               const here = ui.cycleId === l.id
               return (
                 <li key={l.id} className={`sec-item ${here ? 'on' : ''}`}>
-                  <button className="sec-jump" onClick={() => { activateLoop(s, l.id); seek(l.start) }} title="切换并从这个循环开头开始播">
+                  <button className="sec-jump" onClick={() => { activateLoop(s, l.id); seek(l.start) }} title="切换并从此循环开头播放">
                     {formatPosition(doc, l.start)}
                   </button>
                   {editing?.kind === 'loop' && editing.id === l.id ? (

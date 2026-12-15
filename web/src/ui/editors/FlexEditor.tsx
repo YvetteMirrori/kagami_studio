@@ -28,7 +28,7 @@ export default function FlexEditor() {
   const g = currentGroup(s)
   const [grid, setGrid] = useState(1)
   const [amount, setAmount] = useState(100)
-  if (!g) return <EmptyState>先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。</EmptyState>
+  if (!g) return <EmptyState>请先导入音频。Flex 按音频组生效：主音轨及其分轨共用同一套 Flex 设置。</EmptyState>
   const flex = g.flex
   const active = flex ? activeMarkers(flex) : []
   const moved = active.filter(isMoved).length

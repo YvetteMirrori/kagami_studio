@@ -19,15 +19,15 @@ export const isLyricsFile = (file: File) => /\.(lrc|txt)$/i.test(file.name)
 export function importLyricsText(s: Session, text: string, replace: boolean): boolean {
   const parsed = parseLyrics(text)
   if (!parsed.length) {
-    s.setStatus({ text: '没找到歌词（空的？）', error: true })
+    s.setStatus({ text: '未找到歌词（内容为空）', error: true })
     return false
   }
   const n = importLyrics(s, parsed, replace)
   const timed = parsed.some((l) => l.start !== null)
   s.setStatus({
     text: timed
-      ? `导入了 ${n} 句歌词（LRC，带时间）。和音频差一点的话，在「歌词」里用「整体提前 / 推后」调`
-      : `导入了 ${n} 句歌词。在「歌词」里选中第一句，放歌，每句开始唱时按 L 打点`,
+      ? `已导入 ${n} 句歌词（LRC，带时间）。如与音频存在偏差，可在「歌词」中使用「提前 0.1 秒 / 推后 0.1 秒」微调`
+      : `已导入 ${n} 句歌词。在「歌词」中选中第一句并播放，每句开始演唱时按 L 打点`,
   })
   s.setUi({ editor: 'lyrics', editorOpen: true })
   return true
@@ -37,9 +37,9 @@ export function importLyricsText(s: Session, text: string, replace: boolean): bo
 export async function importLyricsFile(s: Session, file: File): Promise<void> {
   try {
     const text = await readTextFile(file)
-    importLyricsText(s, text, s.doc.lyrics.length === 0 || confirm('替换现有的歌词？（取消 = 接在后面）'))
+    importLyricsText(s, text, s.doc.lyrics.length === 0 || confirm('替换现有歌词？（取消则接在后面）'))
   } catch (e) {
-    s.setStatus({ text: `读不了「${file.name}」：${(e as Error).message}`, error: true })
+    s.setStatus({ text: `无法读取「${file.name}」：${(e as Error).message}`, error: true })
   }
 }
 

@@ -7,8 +7,8 @@
 
 | 平台 | 状态 | 依据 | 缺口 |
 |---|---|---|---|
-| **Windows x64** | ✅ 已验证 | 0.2.3 安装包构建成功并跑过冒烟测试：节拍 92 拍、分轨 6 轨（bass/drums/guitar/other/piano/vocals）14.9 s | 0.2.4 的包尚未重打 |
-| **Linux x86_64** | ✅ 脚本与关键代码已验证 | 9 个脚本在 Ubuntu 22.04 / Python 3.10 下编译通过；`memory.py`、`launch_io.py` 实跑通过；0.2.3 的 deb / rpm / AppImage 产物齐全 | 0.2.4 包未构建；GUI 运行未在本机验证 |
+| **Windows x64** | ✅ 已验证 | 0.2.3 安装包构建成功并跑过冒烟测试：节拍 92 拍、分轨 6 轨（bass/drums/guitar/other/piano/vocals）14.9 s | 0.2.5 的包尚未重打 |
+| **Linux x86_64** | ✅ 脚本与关键代码已验证 | 9 个脚本在 Ubuntu 22.04 / Python 3.10 下编译通过；`memory.py`、`launch_io.py` 实跑通过；0.2.3 的 deb / rpm / AppImage 产物齐全 | 0.2.5 包未构建；GUI 运行未在本机验证 |
 | **Android arm64** | ✅ 真实构建通过 | `gradlew assembleDebug` → `app-debug.apk` 44.0 MB | release 需签名；debug 包不含 109 MB 模型，本机分轨不可用 |
 | **macOS** | ❌ 不支持 | `desktop/` 下只有 `build.py`（Windows）、`build-linux.py`、`build-deb.py`、`build-rpm.py` | 没有任何 macOS 打包脚本 |
 | **浏览器** | ✅ | 日常开发与全部界面功能都在浏览器里验证 | — |
@@ -141,4 +141,4 @@ AGP 8.7.2 在 `jlink` 阶段处理 `core-for-system-modules.jar` 时与 JDK 26 �
    本次只打了 debug 包。
 4. **平板的「本机分轨」未验证**。它需要 109 MB 的 `htdemucs6s_trunk.onnx` 进 assets，
    gitignore 排除了，本次构建没有放进去。
-5. **0.2.4 的 Windows 与 Linux 包都还没重打**。当前 `desktop/dist` 是 0.2.3 的产物。
+5. **0.2.5 的 Windows 与 Linux 包都还没重打**。当前 `desktop/dist` 是 0.2.3 的产物。

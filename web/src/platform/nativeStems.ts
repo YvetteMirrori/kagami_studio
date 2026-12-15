@@ -124,7 +124,7 @@ export async function separateNative(
   signal: AbortSignal,
 ): Promise<number> {
   const found = start.buffers.get(g.fileSourceId)
-  if (!found) throw new Error('找不到这一组的原始音频')
+  if (!found) throw new Error('未找到该音频组的原始音频')
   const buffer = await toModelRate(found)
 
   // —— 1. 混音写成 WAV ——
@@ -179,7 +179,7 @@ export async function separateNative(
     const uri = `file://${path}`
     decoded.push({ id, buffer: await readWav(uri) })
   }
-  if (decoded.length === 0) throw new Error('本机分轨没有产出任何轨道')
+  if (decoded.length === 0) throw new Error('本机分轨未产出任何轨道')
 
   // —— 5. 加成轨道（和走网络的分轨保持一致的工程结构）——
   const s = start.latest()

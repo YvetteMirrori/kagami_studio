@@ -110,9 +110,9 @@ export type FontSize = 's' | 'm' | 'l'
 /** 三档就够用了。px 写在这里，applyFont 把它设到 --fs 上，
     所有控件的高度/padding 都是 em，所以会整体等比缩放。 */
 export const FONT_SIZES: { id: FontSize; label: string; px: number; hint: string }[] = [
-  { id: 's', label: '小', px: 13, hint: '一屏放得下更多内容' },
+  { id: 's', label: '小', px: 13, hint: '同屏显示更多内容' },
   { id: 'm', label: '标准', px: 15, hint: '默认，平衡' },
-  { id: 'l', label: '大', px: 18, hint: '看得清，按钮也更大' },
+  { id: 'l', label: '大', px: 18, hint: '文字与按钮更大，更易辨认' },
 ]
 
 function readStoredFont(): FontSize {
@@ -221,8 +221,8 @@ export type AppIcon = 'k' | 'crab'
  * 放在白底上几乎看不见，而浅色主题的强调色本来就是蓝紫 #6b4ee6，正好对上。
  */
 export const APP_ICONS: { id: AppIcon; label: string; hint: string }[] = [
-  { id: 'crab', label: '小螃蟹', hint: '最早的像素角色；浅色主题下是蓝紫色。平板上会同步成桌面图标' },
-  { id: 'k', label: 'K 标', hint: '棱角分明的 K，跟主题配黑白或紫白' },
+  { id: 'crab', label: '小螃蟹', hint: '最早的像素角色；浅色主题下为蓝紫色。平板上会同步为桌面图标' },
+  { id: 'k', label: 'K 标', hint: '棱角分明的 K 标，随主题显示黑白或紫白' },
 ]
 
 function readStoredIcon(): AppIcon {

@@ -108,8 +108,8 @@ export default function LogViewer({ onClose }: { onClose: () => void }) {
           {shown.length === 0 ? (
             <div className="log-empty">
               {logs.length === 0
-                ? '还没有记录。在「个性化」里打开测试模式后再操作，日志会记在这里。'
-                : '没有错误。'}
+                ? '暂无记录。在「个性化」中开启测试模式后再操作，日志会显示在此处。'
+                : '无错误。'}
             </div>
           ) : (
             shown.map((e, i) => (

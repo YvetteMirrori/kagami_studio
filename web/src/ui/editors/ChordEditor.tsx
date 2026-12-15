@@ -69,7 +69,7 @@ export default function ChordEditor() {
             级数
           </button>
         </span>
-        <span className="label" title="整首歌升降调：播放和导出的音高都会变，和弦名跟着变">
+        <span className="label" title="整首歌升降调：播放与导出的音高都会改变，和弦名同步更新">
           移调
         </span>
         <TransposeControl />
@@ -82,7 +82,7 @@ export default function ChordEditor() {
         <InlineHelp helpId="chords.detect" />
       </EditorRow>
       {bars.length === 0 ? (
-        <EmptyState>还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。</EmptyState>
+        <EmptyState>还没有和弦。点击「识别和弦」，结果会按小节排列在此处，并显示在编排区上方的和弦轨。</EmptyState>
       ) : (
         <div className="chord-grid">
           {bars.map((b) => {

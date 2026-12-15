@@ -50,7 +50,7 @@ export function checkPluginManifest(
     if (type !== expected) {
       return {
         ok: false,
-        error: `这是「${pluginKindLabel(type)}」，不是「${pluginKindLabel(expected)}」，请到对应的导入入口`,
+        error: `这是「${pluginKindLabel(type)}」，不是「${pluginKindLabel(expected)}」，请使用对应的导入入口`,
       }
     }
   }

@@ -90,7 +90,7 @@ export default function StatusBar() {
           </button>
         ))}
         {status?.cancel && <button onClick={status.cancel}>取消</button>}
-        {(status?.error || !!status?.actions?.length) && <button onClick={() => s.setStatus(null)}>{status?.dismiss ?? '知道了'}</button>}
+        {(status?.error || !!status?.actions?.length) && <button onClick={() => s.setStatus(null)}>{status?.dismiss ?? '关闭'}</button>}
       </div>
 
       <div className="status-right">
@@ -111,7 +111,7 @@ export default function StatusBar() {
           className={`bar-select ${doc.tracks.length ? '' : 'empty'}`}
           title={
             doc.tracks.length
-              ? '按小节选区：选中这几个小节（所有轨），然后可以剪切、拷贝、删除、重复、设为循环'
+              ? '按小节选区：选中这些小节（所有轨），可进行剪切、拷贝、删除、重复或设为循环'
               : '导入音频后才能按小节选区'
           }
         >
@@ -131,8 +131,8 @@ export default function StatusBar() {
             type="button"
             className={`bar-wheel-btn ${wheelOpen ? 'on' : ''}`}
             onClick={() => setWheelOpen((v) => !v)}
-            title="滚轮快速选小节"
-            aria-label="滚轮快速选小节"
+            title="滚轮快速选择小节"
+            aria-label="滚轮快速选择小节"
             aria-expanded={wheelOpen}
           >
             ⇕

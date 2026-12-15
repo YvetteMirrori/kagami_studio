@@ -123,33 +123,33 @@ export default function TempoEditor() {
               }}
             />
           ) : (
-            <button className="value-btn mono" title="点一下修改" onClick={() => setBpmDraft(String(Math.round(averageBpm(doc) * 100) / 100))}>
+            <button className="value-btn mono" title="点击修改" onClick={() => setBpmDraft(String(Math.round(averageBpm(doc) * 100) / 100))}>
               {averageBpm(doc).toFixed(2)} BPM{isTrack ? '（平均）' : ''}
             </button>
           )}
         </EditorRow>
         <EditorRow>
-          <button onClick={() => scaleTempo(s, 2)} title="速度翻倍：每拍变成两拍">
+          <button onClick={() => scaleTempo(s, 2)} title="速度翻倍：每拍拆分为两拍">
             速度 ×2
           </button>
-          <button onClick={() => scaleTempo(s, 0.5)} title="速度减半：两拍并成一拍">
+          <button onClick={() => scaleTempo(s, 0.5)} title="速度减半：两拍合并为一拍">
             速度 ÷2
           </button>
-          <button onClick={() => shiftGrid(s, -1)} title="小节线整体往前挪一拍（第 1 拍提前）">
+          <button onClick={() => shiftGrid(s, -1)} title="小节线整体前移一拍（第 1 拍提前）">
             ← 网格挪 1 拍
           </button>
-          <button onClick={() => shiftGrid(s, 1)} title="小节线整体往后挪一拍">
+          <button onClick={() => shiftGrid(s, 1)} title="小节线整体后移一拍">
             网格挪 1 拍 →
           </button>
         </EditorRow>
         <EditorRow>
-          <button onClick={() => setDownbeatAt(s, engine.seconds)} title="播放头附近的那一拍当成小节的第 1 拍（重拍）">
+          <button onClick={() => setDownbeatAt(s, engine.seconds)} title="将播放头附近的拍设为小节第 1 拍（重拍）">
             把播放头处设为小节首拍
           </button>
           {isTrack ? (
             <button onClick={() => toFixedTempo(s, true)}>转为固定速度（平均，取整）</button>
           ) : (
-            <button onClick={() => toTempoTrack(s)} title="转成速度轨道后，可以在编排区的速度轨上一拍一拍地拖">
+            <button onClick={() => toTempoTrack(s)} title="转为速度轨道后，可在编排区速度轨上逐拍拖动">
               转为速度轨道（逐拍调整）
             </button>
           )}
@@ -214,7 +214,7 @@ export default function TempoEditor() {
             min={2}
             placeholder={String(playheadBar + 1)}
             value={newMeter.bar}
-            aria-label="从第几小节"
+            aria-label="起始小节"
             onChange={(e) => setNewMeter({ ...newMeter, bar: e.target.value })}
           />
           <span>小节起换成</span>

@@ -84,7 +84,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
     id: 'marquee',
     label: '框选',
     icon: <IconMarquee />,
-    title: '选取框：按小节 / 拍选一段范围（跨轨），然后剪切、拷贝、删除',
+    title: '选取框：按小节 / 拍选择跨轨范围，可剪切、拷贝或删除',
     active: (s) => s.ui.tool === 'marquee',
     run: (s) => s.setUi({ tool: 'marquee' }),
   },
@@ -92,7 +92,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
     id: 'scissors',
     label: '剪刀',
     icon: <IconToolScissors />,
-    title: '剪刀工具：点片段在那里切开',
+    title: '剪刀工具：点击片段在该处切开',
     active: (s) => s.ui.tool === 'scissors',
     run: (s) => s.setUi({ tool: 'scissors' }),
   },
@@ -100,7 +100,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
     id: 'glue',
     label: '胶水',
       icon: <IconGlue />,
-    title: '胶水工具：点片段，和首尾相接的片段合并',
+    title: '胶水工具：点击片段，与首尾相接的片段合并',
     active: (s) => s.ui.tool === 'glue',
     run: (s) => s.setUi({ tool: 'glue' }),
   },
@@ -108,7 +108,7 @@ export const QUICK_ACTIONS: QuickAction[] = [
     id: 'eraser',
     label: '橡皮擦',
       icon: <IconEraser />,
-    title: '橡皮擦工具：点片段删除',
+    title: '橡皮擦工具：点击片段删除',
     active: (s) => s.ui.tool === 'eraser',
     run: (s) => s.setUi({ tool: 'eraser' }),
   },
@@ -368,7 +368,7 @@ export function QuickConfig({
         <div className="quick-cfg-body">
         <Section id="quick" title="快速功能区" count={`${ids.length}/${realActions.length}`} open={openSec.quick} onToggle={() => toggleSec('quick')}>
         <div className="quick-cfg-hint">
-          勾选的按钮会出现在菜单栏右侧，竖线 <b>|</b> 之后。
+          勾选的按钮会显示在菜单栏右侧、竖线 <b>|</b> 之后。
         </div>
         <div className="quick-cfg-list">
           {realActions.map((a) => (
@@ -443,9 +443,9 @@ export function QuickConfig({
           ))}
         </div>
         <div className="quick-cfg-hint">
-          菜单栏左上角、「文件」菜单顶部和「关于」里都用这个图标；在平板上还会同步成桌面图标。
-          小螃蟹在浅色主题下会换成蓝紫色版本。切换桌面图标时系统会短暂回到桌面，
-          点一下图标重新打开即可。
+          此图标用于菜单栏左上角、「文件」菜单顶部和「关于」窗口；平板设备上还会同步为桌面图标。
+          小螃蟹图标在浅色主题下会切换为蓝紫色版本。切换桌面图标时，系统会短暂返回桌面，
+          重新点击图标即可。
         </div>
         </Section>
         {/* 快捷键写法已移到「设置 → 快捷键」 */}

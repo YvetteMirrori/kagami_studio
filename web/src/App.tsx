@@ -68,7 +68,7 @@ function Shell() {
     return () => window.removeEventListener('pointermove', onMove)
   }, [])
 
-  // —— 实时自动保存：打开网页先恢复上次的工程，之后一有改动就存进浏览器 ——
+  // —— 实时自动保存：打开网页先恢复上一次的工程，之后一有改动就存进浏览器 ——
   const file = useDocFile()
   const [restored, setRestored] = useState(false)
   useEffect(() => {

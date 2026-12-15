@@ -95,7 +95,7 @@ export default function ControlBar() {
     setBpmDraft(null)
     if (!Number.isFinite(v) || bpmDraft.trim() === '') return
     const bpm = clampBpm(v)
-    if (doc.tempo.kind === 'track') s.setStatus({ text: `项目速度改成固定 ${bpm} BPM（原来是速度轨道，可以撤销）` })
+    if (doc.tempo.kind === 'track') s.setStatus({ text: `项目速度已改为固定 ${bpm} BPM（原为速度轨道，可撤销）` })
     setBpm(s, bpm)
   }
 
@@ -185,7 +185,7 @@ export default function ControlBar() {
         </div>
         <div
           className={`lcd-cell key-cell ${doc.transpose ? 'shifted' : ''}`}
-          title={`调性（和弦识别得出）。♭ / ♯ 升降调：整首歌的音高变、速度不变，节拍器不变，导出也会移调${
+          title={`调性（由和弦识别得出）。♭ / ♯ 升降调：整首歌的音高改变，速度与节拍器不变，导出同样应用移调${
             doc.transpose && doc.key ? `。原调 ${keyName(doc.key)}，现在${transposeText(doc.transpose)}` : ''
           }`}
         >
@@ -202,7 +202,7 @@ export default function ControlBar() {
             <button
               className="lcd-label lcd-reset"
               onClick={() => setTranspose(s, 0)}
-              title={`现在${transposeText(doc.transpose)}，点这里回到原调`}
+              title={`当前${transposeText(doc.transpose)}，点击此处还原为原调`}
               aria-label={`移调 ${doc.transpose > 0 ? '+' : ''}${doc.transpose} 个半音，点击还原`}
             >
               {doc.transpose > 0 ? '+' : ''}
@@ -225,11 +225,11 @@ export default function ControlBar() {
             className="primary one-click"
             disabled={!group || !!s.status?.busy}
             onClick={() => group && void runOneClick(s, group.id)}
-            title="一键扒歌：识别速度并设为项目速度（网格和节拍器跟着歌走），再分成六轨（人声、鼓、贝斯、吉他、钢琴、其他），最后用人声分轨识别人声音高线"
+            title="一键扒歌：识别速度并设为项目速度（网格与节拍器随之同步），再分离为六轨（人声、鼓、贝斯、吉他、钢琴、其他），最后基于人声分轨识别人声音高线"
           >
             一键扒歌
           </button>
-          <button onClick={tap} title="跟着歌敲几下，测出速度（改成固定速度）">
+          <button onClick={tap} title="跟随歌曲敲击，测出速度（设为固定速度）">
             敲击测速
           </button>
         </div>

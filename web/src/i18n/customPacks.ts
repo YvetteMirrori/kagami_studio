@@ -61,7 +61,7 @@ export function validatePack(raw: unknown, builtinCodes: string[]): PackOk | Pac
     return { ok: false, error: 'code 必须是 de、pt-BR 这样的语言标签' }
   }
   if (builtinCodes.includes(code)) {
-    return { ok: false, error: `「${code}」是内置语言，换一个 code 再试` }
+    return { ok: false, error: `「${code}」是内置语言，请更换 code 后重试` }
   }
 
   const nativeName = typeof o.nativeName === 'string' ? o.nativeName.trim() : ''
@@ -113,7 +113,7 @@ export async function parsePackFile(file: File, builtinCodes: string[]): Promise
   const base = checkPluginManifest(read.pkg.manifest, 'lang')
   if (!base.ok) return { ok: false, error: base.error }
   if (read.pkg.source === 'zip' && base.base.legacy) {
-    return { ok: false, error: 'manifest.json 缺 format 和 type（语言包的 zip 里必须写这两个字段）' }
+    return { ok: false, error: 'manifest.json 缺少 format 和 type（语言包 zip 中必须包含这两个字段）' }
   }
   return validatePack(read.pkg.manifest, builtinCodes)
 }
@@ -141,6 +141,6 @@ export function saveCustomPacks(packs: LangPack[]): { ok: boolean; error?: strin
     localStorage.setItem(STORAGE_KEY, JSON.stringify(packs))
     return { ok: true }
   } catch (e) {
-    return { ok: false, error: `存不进本地存储：${(e as Error).message}` }
+    return { ok: false, error: `无法写入本地存储：${(e as Error).message}` }
   }
 }

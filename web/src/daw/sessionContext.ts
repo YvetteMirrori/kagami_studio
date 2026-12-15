@@ -34,9 +34,9 @@ export interface UiState {
   mascots: boolean
   /** 歌词显示注音（振假名）：把 君(きみ) 里括号中的假名画到汉字上方 */
   furigana: boolean
-  /** 歌词时间轴显示原文（双语 LRC 里每个时间戳的第一行） */
+  /** 歌词时间轴显示原文（双语 LRC 中每个时间戳的第一行） */
   lyricOrig: boolean
-  /** 歌词时间轴显示译文（双语 LRC 里同一时间戳后面的行） */
+  /** 歌词时间轴显示译文（双语 LRC 中同一时间戳后续的行） */
   lyricTrans: boolean
   /** 检查器（I） */
   inspector: boolean
@@ -70,7 +70,7 @@ export interface Session {
     progress?: number
     cancel?: () => void
     actions?: { label: string; title?: string; run: () => void }[]
-    /** 关掉提示的按钮文字，默认「知道了」 */
+    /** 关掉提示的按钮文字，默认「关闭」 */
     dismiss?: string
   } | null
   setStatus: (s: Session['status']) => void

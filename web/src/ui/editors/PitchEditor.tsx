@@ -430,7 +430,7 @@ export default function PitchEditor() {
           className="primary"
           disabled={!g || !!s.status?.busy || recording}
           onClick={() => g && void run(s, () => analyzePitch(s, g))}
-          title={sourceLabel === '原始音频' ? '没分轨：伴奏会干扰，先分轨（或一键扒歌）会准很多' : `用${sourceLabel}识别`}
+          title={sourceLabel === '原始音频' ? '未分轨：伴奏会干扰，建议先分轨（或使用「一键扒歌」）' : `用${sourceLabel}识别`}
         >
           {pitch ? '重新识别' : '识别人声音高线'}
         </button>
@@ -471,7 +471,7 @@ export default function PitchEditor() {
         className="pitch-canvas"
         ref={boxRef}
         style={{ cursor: keyDragging ? 'grabbing' : hover && hover.x <= KEYS_W ? 'ns-resize' : undefined }}
-        title={hover && hover.x <= KEYS_W ? '上下拖（或滚轮）挪音高范围，双击回到原位' : undefined}
+        title={hover && hover.x <= KEYS_W ? '上下拖动（或滚轮）调整音高范围，双击复位' : undefined}
         onPointerMove={(e) => {
           const r = e.currentTarget.getBoundingClientRect()
           setHover({ x: e.clientX - r.left, y: e.clientY - r.top })
@@ -499,9 +499,9 @@ export default function PitchEditor() {
         <canvas ref={ref} />
         {!pitch && !recLines.length && !take && (
           <EmptyState variant="pitch">
-            还没有音高线。点「识别人声音高线」：先分轨（或者一键扒歌）再识别会准很多。橙色的线是歌里人声的音高，方块是按半音归好的音。
+            还没有音高线。点击「识别人声音高线」：先分轨（或使用「一键扒歌」）可提高识别准确度。橙色线为歌曲人声音高，方块为按半音归类的音符。
             <br />
-            也可以按左下角的 ● 跟着伴奏唱一段，青色的线是你自己唱的音高，和原唱对比着练。
+            也可点击左下角的 ● 跟随伴奏演唱一段，青色线为你自己演唱的音高，可与原唱对比练习。
           </EmptyState>
         )}
       </div>
@@ -519,8 +519,8 @@ export default function PitchEditor() {
               recording
                 ? '停止录音'
                 : s.ui.countIn
-                  ? `预备 ${s.ui.countIn} 小节后开始录音（在「节拍器」里改）`
-                  : '从播放头开始跟着伴奏录音（实时显示你唱的音高）'
+                  ? `预备 ${s.ui.countIn} 小节后开始录音（可在「节拍器」中修改）`
+                  : '从播放头开始跟随伴奏录音（实时显示演唱音高）'
             }
             aria-label={recording ? '停止录音' : '录音'}
           >
@@ -533,7 +533,7 @@ export default function PitchEditor() {
             {rec.error ? (
               <>
                 <span className="warn">{rec.error}</span>
-                <button onClick={clearRecorderError}>知道了</button>
+                <button onClick={clearRecorderError}>关闭</button>
               </>
             ) : recording ? (
               <span className="rec-live">{rec.phase === 'starting' ? '正在打开麦克风…' : `录音中 ${formatTime(takeSeconds)}`}</span>
@@ -546,14 +546,14 @@ export default function PitchEditor() {
                     addRecording(s, take)
                     discardTake()
                   }}
-                  title={`放进编排区的「${RECORDING_TRACK_NAME}」轨（在人声轨下面），和那里已有的重叠部分会被盖掉`}
+                  title={`放入编排区的「${RECORDING_TRACK_NAME}」轨（位于人声轨下方），与已有录音重叠的部分将被覆盖`}
                 >
                   并入「{RECORDING_TRACK_NAME}」轨
                 </button>
                 <button onClick={discardTake}>删除</button>
               </>
             ) : (
-              <span className="muted">● 从播放头开始跟着伴奏录，再按一下停</span>
+              <span className="muted">● 从播放头开始跟随伴奏录音，再按一次停止</span>
             )}
           </div>
         </div>
