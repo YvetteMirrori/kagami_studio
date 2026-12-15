@@ -4,7 +4,7 @@ import * as Tone from 'tone'
 import { dstToSrc, type MapPoint } from './flex'
 import { barAtBeat, beatOf, timeOf } from '../daw/grid'
 import type { MeterChange } from '../daw/types'
-import { CLICK_SOUND_SPEC, CLICK_VELOCITY, defaultPattern, stepOffset, type ClickSound, type StepLevel } from './metronome'
+import { CLICK_SOUND_SPEC, CLICK_VELOCITY, defaultPattern, type ClickSound, type StepLevel } from './metronome'
 import type { TempoModel } from './tempoModel'
 
 /** 每次往前排多少秒的节拍器声音 */
@@ -106,8 +106,8 @@ class ProjectEngine {
   private clickVolume = -6
   /** 音色（beep 电子音默认） */
   private clickSound: ClickSound = 'beep'
-  /** Swing 0..1（0 平直） */
-  private clickSwing = 0
+  /** 功能包提供的步进时间变换（k 步在拍内 0..1 的位置）；null = 平直 k/sub */
+  private stepTiming: ((k: number, sub: number) => number) | null = null
   private synth: Tone.Synth | null = null
   private master: Tone.Channel | null = null
   private masterMeter: Tone.Meter | null = null
@@ -230,19 +230,23 @@ class ProjectEngine {
     this.reschedule()
   }
 
-  /**
-   * 节拍器开关 / 音量 / 音色 / Swing。
-   * swing 0..1：0 平直；越大，每一对细分里的第二步越往后推（三连音感）。
-   */
-  setClick(on: boolean, db: number, sound: ClickSound = this.clickSound, swing = this.clickSwing): void {
+  /** 节拍器开关 / 音量 / 音色 */
+  setClick(on: boolean, db: number, sound: ClickSound = this.clickSound): void {
     this.clickOn = on
     this.clickVolume = db
     this.clickSound = sound
-    this.clickSwing = Math.min(1, Math.max(0, swing))
     if (this.synth) {
       this.applyClickSound()
       this.synth.volume.value = db
     }
+  }
+
+  /**
+   * 设置步进时间变换：功能包（例如 Swing）可以改写第 k 步在一拍里的位置（0..1）。
+   * null 恢复默认的 k / sub。只影响之后的窗口；当前已排好的 ≤0.1 秒照常响。
+   */
+  setStepTiming(fn: ((k: number, sub: number) => number) | null): void {
+    this.stepTiming = fn
   }
 
   /** 播放一小节试听音（步进图案试听用）；level 0 不响 */
@@ -602,10 +606,6 @@ class ProjectEngine {
     this.scheduledUntil = end
     const { subdivision: sub, meters, pattern } = this.grid
     const base = meters[0]?.beatsPerBar ?? 4
-    const barSteps = Math.max(1, base * sub)
-    // 图案可以占多小节（长度 = bars × 每小节步数）
-    const bars = Math.max(1, Math.round(pattern.length / barSteps))
-    const swing = this.clickSwing
     const spec = CLICK_SOUND_SPEC[this.clickSound]
     // 窗口边界是 0.1 秒的整数倍，拍点（120 BPM 的 0.5 秒）也落在边界上。
     // from / scheduledUntil 的浮点误差会让边界上的那一拍同时不满足前后两个窗口，
@@ -616,24 +616,23 @@ class ProjectEngine {
     for (let n = first; n <= last; n++) {
       const t0 = timeOf(this.grid, n)
       const t1 = timeOf(this.grid, n + 1)
-      const { bar, inBar, beatsPerBar } = barAtBeat(meters, n)
+      const { inBar, beatsPerBar } = barAtBeat(meters, n)
       const beatInBar = Math.round(inBar)
-      // 换了拍号的小节用默认图案（重音、拍、弱）；同拍号的小节按小节号在图案里循环（多小节）
-      const mismatch = beatsPerBar !== base
-      const pat = mismatch ? defaultPattern({ beatsPerBar, beatUnit: this.grid.beatUnit, subdivision: sub }) : pattern
-      const barOffset = mismatch ? 0 : (((bar % bars) + bars) % bars) * barSteps
+      // 换了拍号的小节用默认图案（重音、拍、弱）
+      const pat = beatsPerBar === base ? pattern : defaultPattern({ beatsPerBar, beatUnit: this.grid.beatUnit, subdivision: sub })
       for (let k = 0; k < sub; k++) {
-        // stepOffset 处理 swing：平直时就是 k/sub
-        const t = t0 + (t1 - t0) * stepOffset(k, sub, swing)
+        // 功能包（如 Swing）可以改写每一步在拍内的位置；没有功能包时就是 k / sub
+        const pos = this.stepTiming ? this.stepTiming(k, sub) : k / sub
+        const t = t0 + (t1 - t0) * pos
         if (t < start - EPS || t >= end - EPS) continue
         const when = contextTime + (t - from)
         const index = beatInBar * sub + k
-        const level = pat[barOffset + index] ?? 0
+        const level = pat[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
           this.synth.triggerAttackRelease(spec.pitch[level - 1], spec.dur, when, CLICK_VELOCITY[level as 1 | 2 | 3])
           if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
-        Tone.getDraw().schedule(() => this.emitStep(barOffset + index), when + this.latency)
+        Tone.getDraw().schedule(() => this.emitStep(index), when + this.latency)
       }
     }
   }

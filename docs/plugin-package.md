@@ -1,6 +1,6 @@
 # 插件包格式
 
-Kagami Studio 的语言包、主题包都可以作为「插件包」导入（设置里对应的「导入…」按钮）。
+Kagami Studio 的语言包、主题包、功能包都可以作为「插件包」导入（设置里对应的「导入…」按钮）。
 插件包是 **ZIP 文件**，根目录放一个 `manifest.json`，其余是可选资源。
 
 旧版的**单个 JSON 文件**仍然能导入（等于只有清单、没有资源），不需要改造已有文件。
@@ -10,7 +10,7 @@ Kagami Studio 的语言包、主题包都可以作为「插件包」导入（设
 ```
 kagami-theme-sakura.zip
 ├── manifest.json       必需的清单（也可以放在唯一一层目录里）
-└── ...                 可选的资源文件（现在两种内置插件都没有用）
+└── ...                 可选的资源文件（现在内置插件都没有用）
 ```
 
 - 文件名只是给人看的习惯，**不参与判定**。推荐 `kagami-<type>-<id>.zip`
@@ -68,6 +68,25 @@ zip 包必须写这两个字段。
 
 字段说明见 [i18n/CUSTOM-PACKS.md](i18n/CUSTOM-PACKS.md)。
 
+## 功能包（`"type": "feature"`）
+
+功能包**只启用应用内置的可选功能**（例如 Swing），不携带可执行代码 —— 导入时只校验 `id`。
+
+```json
+{
+  "format": 1,
+  "type": "feature",
+  "version": "1.0.0",
+  "id": "swing",
+  "label": "Swing"
+}
+```
+
+- `id`：要启用的功能，必须是当前版本认识的功能 id（目前：`swing`）
+- `label`：可选，设置页列表里显示的名字
+- 设置 → 功能包里导入 / 删除；安装后功能立即可用（Swing 会出现在节拍器的「更多设置」里），删除后立即恢复
+- 示例文件：[features/swing.json](features/swing.json)、[features/kagami-feature-swing.zip](features/kagami-feature-swing.zip)
+
 ## 怎么做插件包
 
 用导出工具把内置的打包成插件包，改一改就是自己的：
@@ -79,9 +98,12 @@ python tools/export-theme-pack.py sakura --id ocean --label 海洋 -o kagami-the
 
 # 语言包
 python tools/export-lang-pack.py ja -o de.zip --code de --native Deutsch --english German --zip
+
+# 功能包
+python tools/export-feature-pack.py swing -o kagami-feature-swing.zip --zip
 ```
 
 `--zip` 会写一个 ZIP，里面只有 `manifest.json`（带 `format` / `type` / `version`）。
-要加资源文件自己往 zip 里放就行 —— 目前两种内置插件都还不读资源文件。
+要加资源文件自己往 zip 里放就行 —— 目前内置插件都还不读资源文件。
 
 不想用工具也可以手写：一个 `manifest.json` 放进 zip，或者直接存成单个 `.json` 导入。

@@ -210,3 +210,12 @@ export function IconPalette({ size = 14 }: IconProps) {
     </svg>
   )
 }
+
+/** 功能包：拼图块 */
+export function IconPuzzle({ size = 14 }: IconProps) {
+  return (
+    <svg {...base(size)} fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M2.3 5.6h2.1a1.35 1.35 0 1 1 2.35-1.05V5.6h2.4v2.1a1.35 1.35 0 1 0 1.15 2.4h1.3v2.3h-2.4a1.35 1.35 0 1 0-2.45 1.15V14H2.3z" />
+    </svg>
+  )
+}

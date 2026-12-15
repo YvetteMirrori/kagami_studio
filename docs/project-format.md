@@ -40,7 +40,7 @@
 | `tempo` | 项目速度。固定：`{ "kind": "fixed", "bpm": 98, "offset": 0.42 }`（bpm 按四分音符计，第 1 小节从 offset 秒开始）；速度轨道：`{ "kind": "track", "beats": [秒, …], "anchor": 3, "average": 97.6, "source": "歌名" }`（beats 是每一拍的时间，`beats[anchor]` 是第 1 小节第 1 拍）。可选 `nodes: [{ "i": 拍点下标, "bpm": 速度 }, …]`：速度轨上的自动化点，按 i 排序，两个相邻点之间按直线渐变；同一个 i 可以有两个点（左边的值、右边的值）表示跳变。速度以 beats 为准，nodes 只用于编辑 |
 | `beatUnit` | 以几分音符为一拍（全曲统一） |
 | `meters` | 拍号变化 `[{ "bar": 0, "beatsPerBar": 4 }, { "bar": 16, "beatsPerBar": 3 }]`，按 bar 排序，第一个是 bar 0 |
-| `subdivision`, `pattern` | 节拍器：每拍几步；第一个拍号下每一步的强度（0 静音 1 弱 2 拍 3 重音）。图案可以占多小节：长度是 `beatsPerBar × subdivision` 的整数倍（1 / 2 / 4 小节）|
+| `subdivision`, `pattern` | 节拍器：每拍几步；第一个拍号下每一步的强度（0 静音 1 弱 2 拍 3 重音）。长度 = `beatsPerBar × subdivision`（一小节）|
 | `sources` | 每份音频：`{ id, name, groupId, stem, duration }`。stem 是分轨名，原始文件是 null |
 | `groups` | 音频组（一个导入的文件 + 它的分轨，共用 Flex 和分析）：`{ id, name, fileSourceId, flexOn, flex, follow, analysis }` |
 | `tracks` | 音轨：`{ id, name, color, sourceId, regions, volume, pan, mute, solo }`；volume 是推子 dB（-40 以下静音），pan -1～1 |
@@ -51,7 +51,8 @@
 | `pitch` | 人声音高线（可选，没有是 `null`）：`{ sourceId, hop, cents }`，从 sourceId 那份音频（人声分轨）识别，每 hop 秒一个值，MIDI 音分（6000 = C4），0 表示不是人声；时间是那份音频自己的秒 |
 | `recordings` | 自己录的音的音高（没有是 `{}`）：按 sourceId，`{ hop, cents }`，格式同 `pitch`；录音本身是「录音」轨上的普通音频（每条一个 source，存成 WAV） |
 | `lyrics` | 歌词（可选，旧工程没有就是空的）：`[{ id, start, text }]`，按歌里的顺序；start 是时间线上的秒，`null` 表示还没对时间；text 为空表示上一句到这里结束 |
-| `click` | 节拍器通道 `{ volume, mute, sound, swing }`：`sound` 是音色（`beep` / `wood` / `tick` / `rim`），`swing` 是 0–1 的摇摆量（0 平直，1 三连音感）。旧工程没有这两个字段时按 `beep` / 0 处理 |
+| `click` | 节拍器通道 `{ volume, mute, sound }`：`sound` 是音色（`beep` / `wood` / `tick` / `rim`）。旧工程没有 `sound` 时按 `beep` 处理 |
+| `features` | 功能包参数（没有就是 `{}`）：按功能 id 存，例如 `{ "swing": { "amount": 0.5 } }`（amount 0–1）。没安装对应功能包时忽略 |
 | `master` | 主通道 `{ volume }` |
 | `nextId` | 下一个新 id 的序号 |
 

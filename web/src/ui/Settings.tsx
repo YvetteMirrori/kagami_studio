@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { apiUrl } from '../apiBase'
 import { PLUGIN_ACCEPT } from '../plugins'
+import { importFeaturePack, removeFeaturePack, useFeaturePacks } from '../features'
 import { useLang, useT } from '../i18n'
 import { Button, Row, Section, Segmented, Slider, Toggle } from './controls'
 import { PITCH_MODELS, usePitchModel } from './analysisPrefs'
@@ -12,6 +13,7 @@ import {
   IconGlobe,
   IconKeyboard,
   IconPalette,
+  IconPuzzle,
   IconWave,
 } from './icons'
 import { SHORTCUT_OPTIONS, scAs, useShortcutPref, type KeyPlatform } from './keys'
@@ -30,11 +32,12 @@ import { APP_ICONS, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, useTheme } 
  * 用 Unicode 符号会在不同系统上走形。
  */
 
-type CatId = 'appearance' | 'language' | 'keys' | 'pitch' | 'memory' | 'test'
+type CatId = 'appearance' | 'language' | 'features' | 'keys' | 'pitch' | 'memory' | 'test'
 
 const CATS: { id: CatId; labelKey: string; icon: ReactNode }[] = [
   { id: 'appearance', labelKey: 'settings.cat.appearance', icon: <IconPalette /> },
   { id: 'language', labelKey: 'settings.cat.language', icon: <IconGlobe /> },
+  { id: 'features', labelKey: 'settings.cat.features', icon: <IconPuzzle /> },
   { id: 'keys', labelKey: 'settings.cat.keys', icon: <IconKeyboard /> },
   { id: 'pitch', labelKey: 'settings.cat.pitch', icon: <IconWave /> },
   { id: 'memory', labelKey: 'settings.cat.memory', icon: <IconChip /> },
@@ -88,6 +91,7 @@ export default function Settings({
           <div className="settings-panel" role="tabpanel">
             {cat === 'appearance' && <AppearancePanel />}
             {cat === 'language' && <LanguagePanel />}
+            {cat === 'features' && <FeaturesPanel />}
             {cat === 'keys' && <KeysPanel />}
             {cat === 'pitch' && <PitchPanel />}
             {cat === 'memory' && <MemoryPanel />}
@@ -337,6 +341,64 @@ function LanguagePanel() {
   )
 }
 
+
+// ─────────────────────────── 功能包 ───────────────────────────
+
+function FeaturesPanel() {
+  const t = useT()
+  const packs = useFeaturePacks()
+  const [msg, setMsg] = useState<{ ok: boolean; detail: string } | null>(null)
+  const inputRef = useRef<HTMLInputElement | null>(null)
+
+  const onPick = async (file: File | undefined) => {
+    if (!file) return
+    try {
+      const r = await importFeaturePack(file)
+      setMsg({ ok: r.ok, detail: r.message })
+    } catch (e) {
+      setMsg({ ok: false, detail: (e as Error).message })
+    } finally {
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
+  return (
+    <Section title={t('features.title')} hint={t('features.hint')}>
+      <div className="lang-list">
+        {packs.map((p) => (
+          <div key={p.id} className="lang-row">
+            <span className="lang-native">{p.label}</span>
+            <span className="lang-code">{p.version ? `${p.id} · ${p.version}` : p.id}</span>
+            <button
+              className="lang-del"
+              title={t('lang.remove')}
+              aria-label={t('lang.remove')}
+              onClick={() => removeFeaturePack(p.id)}
+            >
+              ✕
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="lang-actions">
+        <Button onClick={() => inputRef.current?.click()}>{t('features.import')}</Button>
+        <span className="lang-actions-hint">{t('features.importHint')}</span>
+      </div>
+      {msg && (
+        <p className={`lang-msg ${msg.ok ? 'ok' : 'err'}`}>
+          <ImportMessage ok={msg.ok} detail={msg.detail} okKey="features.importOk" failKey="features.importFail" t={t} />
+        </p>
+      )}
+      <input
+        ref={inputRef}
+        type="file"
+        accept={PLUGIN_ACCEPT}
+        hidden
+        onChange={(e) => void onPick(e.target.files?.[0])}
+      />
+    </Section>
+  )
+}
 
 // ─────────────────────────── 快捷键 ───────────────────────────
 

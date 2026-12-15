@@ -94,6 +94,13 @@ const pack: LangPack = {
     'test.modeHint': 'يسجّل السجل ومخرجات وحدة التحكم في الخلفية؛ تبقى السجلات بعد إعادة تشغيل التطبيق',
     'test.openLog': 'عرض السجل ({count} عنصر)',
     'test.title': 'الاختبار والسجل',
+    'settings.cat.features': 'حزم الميزات',
+    'features.title': 'حزم الميزات',
+    'features.hint': 'تضيف حزم الميزات ميزات اختيارية إلى الميترونوم ولوحات أخرى. تُفعّل فور التثبيت وتُلغى عند الإزالة.',
+    'features.import': 'استيراد حزمة ميزات…',
+    'features.importHint': 'اختر ملف حزمة ميزات .zip أو .json (مثل Swing).',
+    'features.importOk': 'تم تثبيت «{name}»',
+    'features.importFail': 'فشل التثبيت: {reason}',
   },
   ui,
 }

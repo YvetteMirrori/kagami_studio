@@ -102,6 +102,13 @@ const pack: LangPack = {
     'common.close': '关闭',
     'common.done': '完成',
     'common.reset': '恢复默认',
+      'settings.cat.features': '功能包',
+      'features.title': '功能包',
+      'features.hint': '功能包为节拍器等界面补充可选功能，安装后立即生效，移除后恢复。',
+      'features.import': '导入功能包…',
+      'features.importHint': '选一个 .zip 或 .json 功能包文件（例如 Swing）。',
+      'features.importOk': '已安装「{name}」',
+      'features.importFail': '安装失败：{reason}',
   },
 }
 

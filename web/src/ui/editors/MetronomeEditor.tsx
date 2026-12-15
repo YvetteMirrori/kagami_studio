@@ -3,14 +3,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { engine } from '../../audio/engine'
 import { MAX_DB, MIN_DB } from '../../audio/mixer'
 import { MAX_LATENCY_MS, TAP_COUNT, summarizeTaps, type TapSummary } from '../../audio/latency'
-import { profileForCurrent, rememberProfile } from '../../audio/latencyProfiles'
-import { measureLoopback } from '../../audio/loopback'
 import {
   CLICK_SOUNDS,
   PATTERN_PRESETS,
-  defaultPatternFor,
-  patternBars,
-  patternWithBars,
+  defaultPattern,
   presetPattern,
   resamplePattern,
   type ClickSound,
@@ -18,6 +14,7 @@ import {
   type StepLevel,
 } from '../../audio/metronome'
 import { useSession } from '../../daw/sessionContext'
+import { featureModules, useFeaturePacks } from '../../features'
 import { Collapse, EditorForm, EditorRow, Panel } from '../controls'
 import { isTypingTarget } from '../dom'
 
@@ -30,7 +27,6 @@ const SUBDIVISIONS = [
 type CueMode = 'onbeat' | 'ahead'
 const CUE_KEY = 'kagami.cueMode'
 const LEVEL_NAMES = ['静音', '弱', '拍', '重音']
-const BAR_OPTIONS = [1, 2, 4]
 /** 跟着敲之前先空响几小节，让用户找到节奏再开始计 */
 const WARMUP_BARS = 2
 
@@ -47,27 +43,22 @@ type Phase = 'idle' | 'warmup' | 'counting'
 /**
  * 节拍器：细分、步进图案（每一步的强弱）、格子提示方式、输出延迟补偿。
  *
- * 图案可以占多小节（1/2/4 小节），支持只响拍子 / 只响细分的快捷模板、Swing、音色选择；
- * 格子可点可拖，也能用方向键走、空格循环档位。
- * 延迟可以跟着敲测量（先空响 2 小节再开始计），也可以用麦克风回环测（更准），
- * 按「设备指纹」记住上次的实测值。
+ * 格子可点可拖，也能用方向键走、空格循环档位；音色、音量、模板在「更多设置」里。
+ * 功能包（如 Swing）安装后会在「更多设置」里追加自己的参数。
+ * 延迟可以跟着敲测量（先空响 2 小节再开始计）。
  */
 export default function MetronomeEditor() {
   const s = useSession()
   const { doc } = s
+  const packs = useFeaturePacks()
   const [heard, setHeard] = useState(-1)
   const [cue, setCue] = useState<CueMode>(loadCue)
-  const [latencyMs, setLatencyMs] = useState(() => {
-    const prof = profileForCurrent()
-    return prof ? Math.round(prof.ms) : Math.round(engine.outputLatency * 1000)
-  })
-  const [measuredMs, setMeasuredMs] = useState<number | null>(() => profileForCurrent()?.ms ?? null)
+  const [latencyMs, setLatencyMs] = useState(() => Math.round(engine.outputLatency * 1000))
+  const [measuredMs, setMeasuredMs] = useState<number | null>(null)
   const [phase, setPhase] = useState<Phase>('idle')
   const [taps, setTaps] = useState<number[]>([])
   const [summary, setSummary] = useState<TapSummary | null>(null)
   const [hit, setHit] = useState(false)
-  const [micBusy, setMicBusy] = useState(false)
-  const [micMsg, setMicMsg] = useState<{ ok: boolean; detail: string } | null>(null)
 
   const tapsRef = useRef<number[]>([])
   const phaseRef = useRef<Phase>('idle')
@@ -122,10 +113,11 @@ export default function MetronomeEditor() {
   const sub = doc.subdivision
   const meter = { beatsPerBar: perBar, beatUnit: doc.beatUnit, subdivision: sub }
   const barSteps = perBar * sub
-  const bars = patternBars(doc.pattern, meter)
   const patternLen = Math.max(1, doc.pattern.length)
   const lit = heard < 0 ? -1 : cue === 'ahead' ? (heard + 1) % patternLen : heard
   const reportedMs = Math.round(engine.reportedLatency * 1000)
+  // 已安装功能包对应的模块（参数控件按它渲染）
+  const activeFeatures = featureModules().filter((m) => packs.some((p) => p.id === m.id))
 
   const dispatchPattern = (pattern: StepLevel[], coalesce = 'pattern') =>
     s.dispatch({ type: 'patch', patch: { pattern }, coalesce })
@@ -134,20 +126,19 @@ export default function MetronomeEditor() {
     const oldMeter = meter
     const newMeter = { beatsPerBar: perBar, beatUnit: doc.beatUnit, subdivision: n }
     // 没改过的默认图案直接换默认；改过的按比例重采样保留（别一改细分就把图案清掉）
-    const def = defaultPatternFor(oldMeter, bars)
+    const def = defaultPattern(oldMeter)
     const isDefault = doc.pattern.length === def.length && doc.pattern.every((v, i) => v === def[i])
-    const pattern = isDefault ? defaultPatternFor(newMeter, bars) : resamplePattern(doc.pattern, bars * perBar * n)
+    const pattern = isDefault ? defaultPattern(newMeter) : resamplePattern(doc.pattern, perBar * n)
     s.dispatch({ type: 'patch', patch: { subdivision: n, pattern } })
   }
-  const setBars = (n: number) => dispatchPattern(patternWithBars(doc.pattern, meter, n))
   const applyPreset = (preset: PatternPreset) => {
-    const want = presetPattern(meter, bars, preset)
+    const want = presetPattern(meter, preset)
     const isActive = want.length === doc.pattern.length && want.every((v, i) => v === doc.pattern[i])
     // 已有就是切掉（回到默认图案），不是就切过去
-    dispatchPattern(isActive ? defaultPatternFor(meter, bars) : want)
+    dispatchPattern(isActive ? defaultPattern(meter) : want)
   }
   const presetActive = (preset: PatternPreset) => {
-    const want = presetPattern(meter, bars, preset)
+    const want = presetPattern(meter, preset)
     return want.length === doc.pattern.length && want.every((v, i) => v === doc.pattern[i])
   }
   const cycleStep = (i: number) => {
@@ -188,7 +179,6 @@ export default function MetronomeEditor() {
     if (sum.ok) {
       setLatencyMs(sum.medianMs)
       setMeasuredMs(sum.medianMs)
-      rememberProfile(sum.medianMs)
     }
     if (autoStartedRef.current) {
       engine.stop()
@@ -268,27 +258,6 @@ export default function MetronomeEditor() {
     }
   }, [phase, measureTap])
 
-  const runLoopback = async () => {
-    if (micBusy) return
-    setMicBusy(true)
-    setMicMsg(null)
-    try {
-      const r = await measureLoopback()
-      if (r.ok) {
-        setMicMsg({ ok: true, detail: String(r.ms) })
-        setLatencyMs(r.ms)
-        setMeasuredMs(r.ms)
-        rememberProfile(r.ms)
-      } else {
-        setMicMsg({ ok: false, detail: r.error ?? '测量失败' })
-      }
-    } catch (e) {
-      setMicMsg({ ok: false, detail: (e as Error).message })
-    } finally {
-      setMicBusy(false)
-    }
-  }
-
   const measuredText = measuredMs === null ? '—' : Math.round(measuredMs) + ' ms'
   const clickDb =
     doc.click.volume <= MIN_DB ? '-∞' : (doc.click.volume > 0 ? '+' : '') + doc.click.volume.toFixed(1)
@@ -314,9 +283,7 @@ export default function MetronomeEditor() {
               <option value="ahead">提前一拍</option>
             </select>
           </label>
-          <button title="恢复默认图案（保留当前小节数）" onClick={() => dispatchPattern(defaultPatternFor(meter, bars))}>
-            恢复默认
-          </button>
+          <button onClick={() => dispatchPattern(defaultPattern(meter))}>恢复默认</button>
         </EditorRow>
         <div className="steps" role="group" aria-label="步进音序器" onPointerLeave={() => (paintingRef.current = null)}>
           {doc.pattern.map((level, i) => {
@@ -331,7 +298,7 @@ export default function MetronomeEditor() {
                 ref={(el) => {
                   stepRefs.current[i] = el
                 }}
-                className={`step level-${level} ${i === lit ? 'current' : ''} ${k === 0 ? 'beat-start' : ''} ${barFirst ? 'bar-first' : ''} ${barFirst && i > 0 ? 'bar-gap' : ''}`}
+                className={`step level-${level} ${i === lit ? 'current' : ''} ${k === 0 ? 'beat-start' : ''} ${barFirst ? 'bar-first' : ''}`}
                 aria-label={`第 ${bar + 1} 小节第 ${beat + 1} 拍第 ${k + 1} 步，${LEVEL_NAMES[level]}`}
                 title={LEVEL_NAMES[level]}
                 onPointerDown={(e) => {
@@ -356,18 +323,6 @@ export default function MetronomeEditor() {
         </div>
         <Collapse title="更多设置">
           <EditorRow>
-            <label title="图案长度（小节）">
-              图案长度
-              <select value={bars} onChange={(e) => setBars(Number(e.target.value))} aria-label="图案长度">
-                {Array.from(new Set([...BAR_OPTIONS, bars]))
-                  .sort((a, b) => a - b)
-                  .map((b) => (
-                    <option key={b} value={b}>
-                      {`${b} 小节`}
-                    </option>
-                  ))}
-              </select>
-            </label>
             <label title="节拍器音色">
               音色
               <select
@@ -402,27 +357,45 @@ export default function MetronomeEditor() {
               <span className="mono">{clickDb} dB</span>
             </label>
           </EditorRow>
+          {activeFeatures.length > 0 && (
+            <EditorRow>
+              {activeFeatures.flatMap((f) =>
+                f.params.map((p) => {
+                  const stored = doc.features?.[f.id]?.[p.id]
+                  const value = typeof stored === 'number' ? stored : p.defaultValue
+                  const scale = p.displayScale ?? 1
+                  const shown = Math.round(value * scale * 100) / 100
+                  return (
+                    <label key={`${f.id}:${p.id}`} title={p.hint}>
+                      {p.label}
+                      <input
+                        type="range"
+                        min={p.min}
+                        max={p.max}
+                        step={p.step}
+                        value={value}
+                        disabled={p.disabled?.({ subdivision: sub }) ?? false}
+                        onChange={(e) => {
+                          const v = Number(e.target.value)
+                          s.dispatch({
+                            type: 'patch',
+                            patch: { features: { ...doc.features, [f.id]: { ...(doc.features[f.id] ?? {}), [p.id]: v } } },
+                            coalesce: `feature-${f.id}-${p.id}`,
+                          })
+                        }}
+                        aria-label={p.label}
+                      />
+                      <span className="mono">
+                        {shown}
+                        {p.unit ?? ''}
+                      </span>
+                    </label>
+                  )
+                }),
+              )}
+            </EditorRow>
+          )}
           <EditorRow>
-            <label title="Swing 比例：越大，每对细分的第二步越靠后；0 为平直">
-              Swing
-              <input
-                type="range"
-                min={0}
-                max={100}
-                step={1}
-                value={Math.round(doc.click.swing * 100)}
-                onChange={(e) =>
-                  s.dispatch({
-                    type: 'patch',
-                    patch: { click: { ...doc.click, swing: Number(e.target.value) / 100 } },
-                    coalesce: 'click-swing',
-                  })
-                }
-                disabled={sub < 2 || sub % 2 !== 0}
-                aria-label="Swing"
-              />
-              <span className="mono">{Math.round(doc.click.swing * 100)}%</span>
-            </label>
             <span className="label">模板</span>
             {PATTERN_PRESETS.filter((p) => p.id !== 'default').map((preset) => (
               <button
@@ -487,16 +460,6 @@ export default function MetronomeEditor() {
                 使用实测值
               </button>
             )}
-          </EditorRow>
-          <EditorRow>
-            <button
-              onClick={() => void runLoopback()}
-              disabled={micBusy}
-              title="由扬声器播放测试音并由麦克风采集，测量往返延迟（需使用扬声器）"
-            >
-              {micBusy ? '正在测量…' : '麦克风回环测量'}
-            </button>
-            {micMsg && <span className="hint">{micMsg.ok ? `麦克风回环测得 ${micMsg.detail} ms` : micMsg.detail}</span>}
           </EditorRow>
         </Collapse>
       </Panel>

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, u
 import { engine, type PlayTrack } from '../audio/engine'
 import { identityPoints } from '../audio/flex'
 import { faderToDb } from '../audio/mixer'
+import { buildStepTiming, useFeaturePacks } from '../features'
 import { timeOf } from './grid'
 import { placement, type Ctx } from './regions'
 import { SessionContext, type Session, type UiState } from './sessionContext'
@@ -53,6 +54,7 @@ function loadMascots(): boolean {
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [history, dispatch] = useReducer(reducer, undefined, initialHistory)
   const doc = history.present
+  const featurePacks = useFeaturePacks()
   const [ui, setUiState] = useState<UiState>(initialUi)
   const setUi = useCallback(
     (patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) =>
@@ -82,8 +84,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [doc.tempo, doc.beatUnit, doc.meters, doc.subdivision, doc.pattern])
 
   useEffect(() => {
-    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume), doc.click.sound, doc.click.swing)
+    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume), doc.click.sound)
   }, [doc.click])
+
+  // 功能包（如 Swing）接管步进时间；没装功能包时引擎用平直的 k / sub
+  useEffect(() => {
+    engine.setStepTiming(buildStepTiming(featurePacks, doc.features))
+  }, [featurePacks, doc.features])
 
   useEffect(() => {
     engine.setMasterVolume(faderToDb(doc.master.volume))

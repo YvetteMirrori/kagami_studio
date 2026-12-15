@@ -138,8 +138,10 @@ export interface Doc {
   markers: Marker[]
   /** 存下来的循环区间：可以有好几段，练习时来回切 */
   loops: LoopRange[]
-  /** 节拍器：推子 + 音色 + swing（0..1，0 平直 / 1 三连音感） */
-  click: { volume: number; mute: boolean; sound: ClickSound; swing: number }
+  /** 节拍器：推子 + 音色 */
+  click: { volume: number; mute: boolean; sound: ClickSound }
+  /** 功能包（插件）在工程里的参数，按功能 id 存（例如 swing: { amount }）；没装对应功能包时忽略 */
+  features: Record<string, Record<string, number>>
   master: { volume: number }
   nextId: number
 }

@@ -170,14 +170,30 @@ interface Loaded {
 }
 
 /**
- * 校验存下来的节拍器图案：长度要是「一小节步数」的整数倍（多小节图案 = 整数倍），
- * 每个值必须是 0..3。返回 null 表示不合规，调用方用默认图案兜底。
+ * 校验存下来的节拍器图案：一小节 = beatsPerBar × subdivision 步，每个值必须是 0..3。
+ * 旧版本存过多小节图案（长度是整小节的整数倍），这里只取第一小节。
+ * 返回 null 表示不合规，调用方用默认图案兜底。
  */
 function cleanPattern(p: unknown, meter: { beatsPerBar: number; subdivision: number }): StepLevel[] | null {
   const barLen = Math.max(1, meter.beatsPerBar * meter.subdivision)
   if (!Array.isArray(p) || p.length < barLen || p.length % barLen !== 0) return null
   if (p.some((x) => x !== 0 && x !== 1 && x !== 2 && x !== 3)) return null
-  return p as StepLevel[]
+  return (p as StepLevel[]).slice(0, barLen)
+}
+
+/** 功能包参数：只收 { 功能id: { 参数名: 有限数字 } }，坏数据丢掉 */
+function cleanFeatures(v: unknown): Record<string, Record<string, number>> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  const out: Record<string, Record<string, number>> = {}
+  for (const [id, params] of Object.entries(v as Record<string, unknown>)) {
+    if (!params || typeof params !== 'object' || Array.isArray(params)) continue
+    const clean: Record<string, number> = {}
+    for (const [k, val] of Object.entries(params as Record<string, unknown>)) {
+      if (typeof val === 'number' && Number.isFinite(val)) clean[k] = val
+    }
+    out[id] = clean
+  }
+  return out
 }
 
 const need = (files: Unzipped, path: string) => {
@@ -227,8 +243,9 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
       name: doc.name ?? null,
       groups,
       tempo: cleanTempo(doc.tempo),
-      // 早期工程没有 sound / swing，用默认补上
+      // 早期工程没有 sound，用默认补上
       click: { ...base.click, ...(doc.click ?? {}) },
+      features: cleanFeatures(doc.features),
       pattern,
     },
     buffers,

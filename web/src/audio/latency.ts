@@ -1,6 +1,5 @@
 /**
  * 输出延迟补偿：敲击测量的纯统计部分（中位数 / 预热 / 离群 / 稳定性判断）。
- * 设备 profile 在 latencyProfiles.ts，麦克风回环测量在 loopback.ts。
  *
  * 延迟的作用：引擎在 `heardSeconds` / `heardAt` 里减去它（播放线、录音对齐），
  * 在 `scheduleWindow` 里把格子的 emitStep 推迟它（格子高亮）—— 让看到的对上听到的。

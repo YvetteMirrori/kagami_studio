@@ -84,6 +84,13 @@ const pack: LangPack = {
     'test.modeHint': 'バックグラウンドでログとコンソール出力を記録、App 再起動後も記録は保持',
     'test.openLog': 'ログを表示（{count} 件）',
     'test.title': 'テストとログ',
+    'settings.cat.features': '機能パック',
+    'features.title': '機能パック',
+    'features.hint': '機能パックはメトロノームなどにオプション機能を追加します。インストールするとすぐに有効になり、削除すると元に戻ります。',
+    'features.import': '機能パックをインポート…',
+    'features.importHint': '.zip または .json の機能パックファイルを選択（例：Swing）。',
+    'features.importOk': '「{name}」をインストールしました',
+    'features.importFail': 'インストール失敗：{reason}',
   },
   ui,
 }

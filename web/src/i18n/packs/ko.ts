@@ -84,6 +84,13 @@ const pack: LangPack = {
     'test.modeHint': '백그라운드에서 로그와 콘솔 출력 기록, 앱 재시작 후에도 유지',
     'test.openLog': '로그 보기 ({count}개)',
     'test.title': '테스트 및 로그',
+    'settings.cat.features': '기능 팩',
+    'features.title': '기능 팩',
+    'features.hint': '기능 팩은 메트로놈 등에 선택 기능을 추가합니다. 설치하면 즉시 적용되고, 제거하면 원래대로 돌아갑니다.',
+    'features.import': '기능 팩 가져오기…',
+    'features.importHint': '.zip 또는 .json 기능 팩 파일 선택 (예: Swing).',
+    'features.importOk': '「{name}」 설치됨',
+    'features.importFail': '설치 실패: {reason}',
   },
   ui,
 }

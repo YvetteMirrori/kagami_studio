@@ -103,11 +103,6 @@
   margin-left: var(--s6);
 }
 
-/* 多小节图案：换小节时拉开一点，和普通换拍区分开 */
-.step.bar-gap {
-  margin-left: var(--s10);
-}
-
 /* 小节首拍：格子上方一个小圆点，和「拍 / 弱」的底色区分开（不依赖底色，改档位也还在） */
 .step.bar-first::after {
   content: '';

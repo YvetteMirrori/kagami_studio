@@ -84,6 +84,13 @@ const pack: LangPack = {
     'test.modeHint': 'Enregistre le journal et la sortie console en arrière-plan ; les entrées persistent après redémarrage de l\'App',
     'test.openLog': 'Voir le journal ({count})',
     'test.title': 'Tests et journal',
+    'settings.cat.features': 'Packs de fonctionnalités',
+    'features.title': 'Packs de fonctionnalités',
+    'features.hint': 'Les packs de fonctionnalités ajoutent des fonctions optionnelles au métronome et à d\'autres panneaux. Ils s\'appliquent immédiatement après l\'installation et sont annulés à la suppression.',
+    'features.import': 'Importer un pack de fonctionnalités…',
+    'features.importHint': 'Choisissez un fichier .zip ou .json de pack de fonctionnalités (ex. Swing).',
+    'features.importOk': '« {name} » installé',
+    'features.importFail': 'Échec de l\'installation : {reason}',
   },
   ui,
 }

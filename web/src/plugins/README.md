@@ -7,6 +7,7 @@
 |---|---|---|
 | `theme` | 主题包 | `ui/themes/`（内置 `packs/*.ts` + 导入 `customThemes.ts`） |
 | `lang` | 语言包 | `i18n/`（内置 `packs/*.ts` + 导入 `customPacks.ts`） |
+| `feature` | 功能包 | `features/`（功能模块注册表 + 导入 `featurePack.ts` / `store.ts`） |
 
 ## 一个插件包长什么样
 
@@ -15,9 +16,10 @@
 ```
 kagami-theme-sakura.zip      ← 新格式：zip，根目录有 manifest.json，可带资源
 kagami-lang-de.zip
+kagami-feature-swing.zip
 ──────────────
 manifest.json                ← 必须在根目录（或唯一一层目录里）
-preview.png / icons/...      ← 可选资源（现在两种内置插件都没有）
+preview.png / icons/...      ← 可选资源（现在内置插件都没有）
 ```
 
 ```json
@@ -55,7 +57,7 @@ import {
   （读 zip 目录时按原始大小拦，防 zip 炸弹）；自动忽略 `__MACOSX/`、`.DS_Store`
 - `checkPluginManifest(manifest, 'theme')`：返回 `{ ok, base: { format, type, version, legacy } }`；
   旧版裸 JSON 的 `legacy` 为 `true`
-- `registerPluginKind({ type, label })`：内置两种已在 `kinds.ts` 注册
+- `registerPluginKind({ type, label })`：内置三种（theme / lang / feature）已在 `kinds.ts` 注册
 
 ## 加一种新插件种类
 

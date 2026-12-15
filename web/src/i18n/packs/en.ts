@@ -91,6 +91,13 @@ const pack: LangPack = {
     'common.close': 'Close',
     'common.done': 'Done',
     'common.reset': 'Reset',
+    'settings.cat.features': 'Feature packs',
+    'features.title': 'Feature packs',
+    'features.hint': 'Feature packs add optional features to the metronome and other panels. They take effect immediately after install and are removed with one click.',
+    'features.import': 'Import feature pack…',
+    'features.importHint': 'Pick a .zip or .json feature pack file (e.g. Swing).',
+    'features.importOk': 'Installed “{name}”',
+    'features.importFail': 'Install failed: {reason}',
   },
   ui,
 }

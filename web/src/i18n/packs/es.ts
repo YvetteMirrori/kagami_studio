@@ -84,6 +84,13 @@ const pack: LangPack = {
     'test.modeHint': 'Registra el log y la salida de consola en segundo plano; los registros persisten tras reiniciar la App',
     'test.openLog': 'Ver registro ({count})',
     'test.title': 'Pruebas y registro',
+    'settings.cat.features': 'Paquetes de funciones',
+    'features.title': 'Paquetes de funciones',
+    'features.hint': 'Los paquetes de funciones añaden funciones opcionales al metrónomo y otros paneles. Se aplican al instalar y se revierten al quitarlos.',
+    'features.import': 'Importar paquete de funciones…',
+    'features.importHint': 'Elige un archivo .zip o .json de paquete de funciones (p. ej. Swing).',
+    'features.importOk': '«{name}» instalado',
+    'features.importFail': 'Error de instalación: {reason}',
   },
   ui,
 }

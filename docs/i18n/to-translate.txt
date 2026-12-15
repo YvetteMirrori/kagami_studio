@@ -899,3 +899,14 @@ D296	步进图案（{0}/{1}）	ui/editors/MetronomeEditor.tsx:295
 
 D297	节拍器音量（调音台的节拍器通道同步）	ui/editors/MetronomeEditor.tsx:385	
 D298	音量	ui/editors/MetronomeEditor.tsx:400	
+
+## D 段追加：新增文案（D299 起）
+
+D299	功能包缺少 id	features/featurePack.ts:24	
+D300	manifest.json 缺 format 和 type（功能包的 zip 里必须写这两个字段）	features/featurePack.ts:38	
+D301	当前版本没有「{0}」这个功能包，可能需要更新 Kagami Studio	features/featurePack.ts:26	
+D302	存不进本地存储	features/store.ts:73	
+D303	功能包	plugins/kinds.ts:55	
+D304	模板提供「只响拍子」与「只响细分」两种快捷设置；音色可选电子音、木鱼、滴答、鼓边。	ui/editors/editorHelp.ts:72	
+D305	在「设置 → 功能包」安装功能包后，节拍器会出现对应的附加参数。	ui/editors/editorHelp.ts:73	
+D306	系统报告值为浏览器提供的硬件延迟（baseLatency + outputLatency）。	ui/editors/editorHelp.ts:83	

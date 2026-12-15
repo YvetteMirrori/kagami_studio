@@ -4,10 +4,11 @@ import type { PluginType } from './types'
  * 插件包种类目录。
  *
  * 和音频解码器注册表（`audio/decoders.ts`）一样的思路：种类是**注册出来的**，
- * 不是写死的 if-else。现在登记了两种：
+ * 不是写死的 if-else。现在登记了三种：
  *
- *   theme  主题包   设置 → 外观 → 导入主题包…
- *   lang   语言包   设置 → 语言 → 导入语言包…
+ *   theme    主题包   设置 → 外观 → 导入主题包…
+ *   lang     语言包   设置 → 语言 → 导入语言包…
+ *   feature  功能包   设置 → 功能包 → 导入功能包…（实现在 `features/`）
  *
  * 以后加一种插件（例如音效包、预设包）：
  *   1. 在 `types.ts` 的 `PluginType` 里加上新的 type；
@@ -48,6 +49,7 @@ export function pluginKindLabel(type: string): string {
   return registry.get(type)?.label ?? type
 }
 
-// 内置两种
+// 内置三种
 registerPluginKind({ type: 'theme', label: '主题包' })
 registerPluginKind({ type: 'lang', label: '语言包' })
+registerPluginKind({ type: 'feature', label: '功能包' })
