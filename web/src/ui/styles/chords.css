@@ -86,12 +86,80 @@
    拍号在列头（小节首拍用强调色 + 小三角标出来），下面一排格子，
    格子里不再放数字 —— 之前 1/2/3/4 挤在 40px 格子里只有 10px，看不清。
    .steps / .step 是旧布局的 class，保留以兼容其它引用，但布局已改为按拍分组。 */
+/* 节拍器编辑器：宽屏两列（左 步进图案 / 右 输出延迟补偿），窄屏上下堆叠 */
+.metronome-editor.columns {
+  align-items: stretch;
+}
+
+.metronome-editor.columns .ed-section:first-child {
+  flex: 2 1 0;
+  min-width: 0;
+}
+
+.metronome-editor.columns .ed-section + .ed-section {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .metronome-editor.columns {
+    flex-direction: column;
+  }
+
+  .metronome-editor.columns .ed-section,
+  .metronome-editor.columns .ed-section + .ed-section {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .metronome-editor.columns .ed-section + .ed-section {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding-left: 0;
+  }
+}
+
+.metronome-editor .label {
+  white-space: nowrap;
+}
+
+/* 折叠区里的行间距交给容器，去掉行自带的下边距（最后一行会多一截空白） */
+.metronome-editor .ctl-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+}
+
+.metronome-editor .ctl-collapse-body .ed-row {
+  margin-bottom: 0;
+}
+
+/* 「恢复默认」靠到行尾，和左边的分段选择隔开 */
+.metronome-reset {
+  margin-left: auto;
+}
+
+/* 步进网格的底板：一块浅色卡片，和周围表单控件区分开 */
+.steps-stage {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  margin-top: var(--s6);
+  padding: var(--s10) var(--s14);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  overflow-x: auto;
+}
+
 .steps {
   display: flex;
   align-items: flex-end;
   gap: var(--s12);
-  flex-wrap: wrap;
-  margin-top: var(--s8);
+  flex-wrap: nowrap;
+  margin-top: 0;
 }
 
 .beat {
@@ -162,18 +230,17 @@
   }
 }
 
+/* 档位底色从 --accent 派生：深色下接近原来的三档紫，浅色/主题包下也能自动适配 */
 .steps .step.level-1 {
-  background: #3a3352;
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg2));
 }
 
 .steps .step.level-2 {
-  background: #5a4a99;
-  color: #ddd;
+  background: color-mix(in srgb, var(--accent) 50%, var(--bg2));
 }
 
 .steps .step.level-3 {
-  background: #8f74ff;
-  color: #fff;
+  background: var(--accent);
 }
 
 @media (hover: hover) {
@@ -188,10 +255,59 @@
   box-shadow: 0 0 0 2px var(--lcd-text);
 }
 
+/* —— 输出延迟补偿：大数值 + 通栏滑块的卡片 —— */
+.latency-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin-top: var(--s2);
+  padding: var(--s12) var(--s14);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+}
+
+.latency-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.latency-ms {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.latency-ms small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.latency-head button {
+  margin-left: auto;
+  font-size: 0.867rem;
+}
+
+.latency-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
 .tap-pad {
-  height: 40px;
-  padding: 0 18px;
+  flex: 1 1 auto;
+  height: 2.6rem;
+  padding: 0 var(--s16);
   background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
   transition: background 0.08s, color 0.08s;
 }
 
