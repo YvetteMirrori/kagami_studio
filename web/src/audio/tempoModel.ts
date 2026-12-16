@@ -507,20 +507,18 @@ export function buildTrack(
 interface SmoothBeatOptions {
   /** 对称窗口的半宽（拍）：默认 4，即 9 拍窗口（趋势检测沿用旧口径） */
   half?: number
-  /** 单个拍点相对原始时间允许的最大修正量（秒）；不填则不封顶 */
-  maxShiftSeconds?: number
   /** 先剔除孤立的单拍异常间隔（两端相邻间隔都正常时才替换） */
   cleanIsolated?: boolean
 }
 
-/** 正式跟随速度轨的平滑参数：13 拍窗口 + 孤立毛刺清理 + 拍点最多修正 0.4 秒 */
-const TRACK_SMOOTH_OPTIONS: SmoothBeatOptions = { half: 6, maxShiftSeconds: 0.4, cleanIsolated: true }
+/** 正式跟随速度轨的平滑参数：13 拍窗口 + 孤立毛刺清理 */
+const TRACK_SMOOTH_OPTIONS: SmoothBeatOptions = { half: 6, cleanIsolated: true }
 
 /**
  * 对拍间隔做对称滑动平均，并按比例保持总时长不变。
  * - 默认 9 拍窗口供趋势/模式检测使用；
- * - 正式速度轨用 13 拍更稳的窗口（TRACK_SMOOTH_OPTIONS），并限制单个拍点
- *   相对原始位置的修正量，避免长窗口在速度切换处把网格拖得太远。
+ * - 正式速度轨用 13 拍更稳的窗口（TRACK_SMOOTH_OPTIONS），并先清理孤立毛刺。
+ * 不再对单个拍点做硬性位移截断：连续拍一推一拉反而会制造尖峰。
  */
 function smoothBeatIntervals(beats: number[], opts: SmoothBeatOptions = {}): number[] {
   const n = beats.length
@@ -559,16 +557,13 @@ function smoothBeatIntervals(beats: number[], opts: SmoothBeatOptions = {}): num
   if (!(before > 0) || !(after > 0)) return beats
   const k = before / after
   const out = [beats[0]]
-  const maxShift = opts.maxShiftSeconds
   for (let i = 1; i < n; i++) {
     // 浮点累计误差之外不应漂移：末拍严格回到原始位置
     if (i === n - 1) {
       out.push(beats[n - 1])
       break
     }
-    const target = out[out.length - 1] + smoothed[i - 1] * k
-    if (maxShift === undefined) out.push(target)
-    else out.push(beats[i] + Math.max(-maxShift, Math.min(maxShift, target - beats[i])))
+    out.push(out[out.length - 1] + smoothed[i - 1] * k)
   }
   return out
 }
