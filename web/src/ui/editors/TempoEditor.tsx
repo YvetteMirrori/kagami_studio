@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { engine } from '../../audio/engine'
 import { clampBpm } from '../../audio/metronome'
-import { buildTrack, suggestTempoFactor } from '../../audio/tempoModel'
+import { buildTempo, suggestTempoFactor, suggestTempoMode, type TempoMode } from '../../audio/tempoModel'
 import { barAtBeat, beatOf } from '../../daw/grid'
 import {
   alignToGrid,
@@ -43,10 +43,13 @@ export default function TempoEditor() {
   const a = g?.analysis ?? null
   /** 用户点过 原速 / ÷2 / ×2 后记下来（连同当时的分析结果）；重新识别后自动回到建议值 */
   const [factorPick, setFactorPick] = useState<{ analysis: typeof a; value: number } | null>(null)
+  /** 用户点过 恒速 / 跟随拍点 后记下来；没点过时按识别结果自动选 */
+  const [modePick, setModePick] = useState<{ analysis: typeof a; value: TempoMode } | null>(null)
   const factor = factorPick && factorPick.analysis === a ? factorPick.value : a ? suggestTempoFactor(a) : 1
-  const built = a ? buildTrack(a, factor, '') : null
-  // 和实际应用后的速度轨道用同一份平均速度（含倍频校正与拍间隔平滑）
-  const detected = built && built.model.kind === 'track' ? (built.model.average * 4) / doc.beatUnit : null
+  const mode: TempoMode = modePick && modePick.analysis === a ? modePick.value : a ? suggestTempoMode(a, factor) : 'constant'
+  const built = a ? buildTempo(a, factor, '', { beatUnit: doc.beatUnit, mode }) : null
+  // 和实际应用后的速度用同一份结果（恒速 BPM 或速度轨道平均值）
+  const detected = built ? (built.model.kind === 'fixed' ? built.model.bpm : (built.model.average * 4) / doc.beatUnit) : null
   const meterGuess = built?.beatsPerBar ?? null
   const isTrack = doc.tempo.kind === 'track'
 
@@ -80,6 +83,17 @@ export default function TempoEditor() {
               <Stat label="估计拍号" value={meterGuess ? `${meterGuess}/${doc.beatUnit}` : '—'} />
             </StatGrid>
             <EditorRow>
+              <span className="label">速度模式</span>
+              <span className="seg">
+                <button className={mode === 'constant' ? 'on' : ''} onClick={() => setModePick({ analysis: a, value: 'constant' })}>
+                  恒速
+                </button>
+                <button className={mode === 'follow' ? 'on' : ''} onClick={() => setModePick({ analysis: a, value: 'follow' })}>
+                  跟随拍点
+                </button>
+              </span>
+            </EditorRow>
+            <EditorRow>
               <span className="label">速度倍数</span>
               <span className="seg">
                 {FACTORS.map((f) => (
@@ -90,12 +104,12 @@ export default function TempoEditor() {
               </span>
             </EditorRow>
             <EditorRow>
-              <button className="primary" onClick={() => g && applyDetectedTempo(s, g, factor)}>
-                应用为速度轨道（跟随这首歌）
+              <button className="primary" onClick={() => g && applyDetectedTempo(s, g, factor, true, mode)}>
+                {mode === 'constant' ? '应用为项目速度（恒速）' : '应用为速度轨道（跟随这首歌）'}
               </button>
             </EditorRow>
             <EditorRow>
-              <button className="primary" onClick={() => g && alignToGrid(s, g, factor, round)}>
+              <button className="primary" onClick={() => g && alignToGrid(s, g, factor, round, mode)}>
                 用平均速度对齐（{detected ? (round ? Math.round(detected) : detected.toFixed(1)) : '—'} BPM）
               </button>
               <label>

@@ -1,5 +1,5 @@
 import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
-import { buildTrack, suggestTempoFactor } from '../audio/tempoModel'
+import { buildTempo, suggestTempoFactor, type TempoMode } from '../audio/tempoModel'
 import { analyzePitch, analyzeTempo, applyDetectedTempo, pitchSource, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
 import { isNativeSeparationAvailable, separateNative } from '../platform/nativeStems'
@@ -116,6 +116,7 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   // —— 1. 识别速度并应用 ——
   let tempoOk = false
   let bpm: number | null = null
+  let tempoMode: TempoMode | null = null
   try {
     const pending = analyzeTempo(s, group, controller.signal)
     // analyzeTempo 自己会写状态栏，这里换成带步骤和"取消"的
@@ -127,11 +128,12 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
     // 刚 dispatch 的识别结果不一定已经进了最新的工程，直接带上
     // 自动纠正明显的倍频误判（如把八分脉冲当拍点），再应用速度轨道
     const factor = suggestTempoFactor(analysis)
-    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, factor)
-    if (tempoOk) {
-      const built = buildTrack(analysis, factor, g?.name ?? '')
-      if (built?.model.kind === 'track') bpm = (built.model.average * 4) / cur.doc.beatUnit
-    } else failed.push('应用速度（拍点太少）')
+    const preview = g ? buildTempo(analysis, factor, g.name, { beatUnit: cur.doc.beatUnit }) : null
+    tempoMode = preview?.mode ?? null
+    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, factor, true, tempoMode ?? 'auto')
+    if (tempoOk && preview) {
+      bpm = preview.model.kind === 'fixed' ? preview.model.bpm : (preview.model.average * 4) / cur.doc.beatUnit
+    } else if (!tempoOk) failed.push('应用速度（拍点太少）')
   } catch (e) {
     if (isAbort(e)) return cancelled()
     failed.push(`识别速度：${messageOf(e)}`)
@@ -179,6 +181,7 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   const doc = s.latest().doc
   const done = [
     tempoOk && `${bpm !== null ? `速度约 ${bpm.toFixed(0)} BPM、` : ''}拍号 ${doc.meters[0].beatsPerBar}/${doc.beatUnit}`,
+    tempoOk && tempoMode === 'constant' && '恒速',
     stemsOk && '已分成六轨（主轨已静音）',
     pitchOk && '人声音高线已识别（下方「音高线」页）',
   ].filter(Boolean)

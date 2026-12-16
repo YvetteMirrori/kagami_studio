@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+﻿import { describe, expect, it } from 'vitest'
 
 import type { BeatAnalysis } from './tempo'
-import { buildTrack, suggestTempoFactor } from './tempoModel'
+import { buildTempo, buildTrack, fitConstantTempo, suggestTempoFactor, suggestTempoMode } from './tempoModel'
 
 /**
  * 造一个 BeatAnalysis 的辅助。
@@ -129,5 +129,72 @@ describe('自动倍频校正与拍间隔平滑', () => {
     // 首拍和末拍不动
     expect(model.beats[0]).toBeCloseTo(beats[0], 9)
     expect(model.beats[model.beats.length - 1]).toBeCloseTo(beats[beats.length - 1], 9)
+  })
+})
+
+describe('恒速拟合与模式判断', () => {
+  it('恒速歌（带抖动和局部误检拍点）拟合出稳定 BPM，并判为恒速', () => {
+    const period = 0.51
+    const start = 1.2
+    // 每拍 ±12ms 抖动（相当于 50fps 量化）；再让中间 5 拍整体晚报 0.2 秒
+    const beats = Array.from({ length: 80 }, (_, i) => start + i * period + (i % 2 ? 0.012 : -0.012))
+    for (let i = 40; i <= 44; i++) beats[i] += 0.2
+    const a = analysis(beats)
+    const fit = fitConstantTempo(a, 1, 4)
+    expect(fit).not.toBeNull()
+    expect(fit!.bpm).toBeCloseTo(60 / period, 0)
+    expect(fit!.offset).toBeCloseTo(beats[0], 9)
+    expect(fit!.inlierRatio).toBeGreaterThanOrEqual(0.85)
+    expect(suggestTempoMode(a, 1)).toBe('constant')
+  })
+
+  it('渐快歌曲判为跟随拍点', () => {
+    const beats = [0]
+    for (let i = 0; i < 80; i++) {
+      beats.push(beats[beats.length - 1] + (0.62 - (0.16 * i) / 79))
+    }
+    expect(suggestTempoMode(analysis(beats), 1)).toBe('follow')
+  })
+
+  it('中途整体变速判为跟随拍点', () => {
+    const beats = [0]
+    for (let i = 0; i < 60; i++) beats.push(beats[beats.length - 1] + (i < 30 ? 0.6 : 0.48))
+    expect(suggestTempoMode(analysis(beats), 1)).toBe('follow')
+  })
+
+  it('自动恒速：96 BPM 4/4 歌生成 fixed 模型（BPM、offset、拍号、恒速）', () => {
+    const rawBeats = regularBeats(48, 0.625)
+    const downbeats = Array.from({ length: 12 }, (_, i) => i * 2.5)
+    const built = buildTempo(analysis(rawBeats, downbeats), 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(4)
+    expect(built!.model.kind).toBe('fixed')
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(96, 6)
+    expect(built!.model.offset).toBeCloseTo(0, 9)
+  })
+
+  it('半拍脉冲按 ÷2 后自动判为恒速 3/4（BPM 约 115）', () => {
+    const rawBeats = regularBeats(54, 0.26)
+    const downbeats = Array.from({ length: 9 }, (_, i) => i * 1.56)
+    const built = buildTempo(analysis(rawBeats, downbeats), 0.5, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(3)
+    expect(built!.model.kind).toBe('fixed')
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(60 / 0.52, 4)
+    expect(built!.model.offset).toBeCloseTo(0, 9)
+  })
+
+  it('可以手动选跟随拍点，得到 speed track', () => {
+    const rawBeats = regularBeats(48, 0.625)
+    const built = buildTempo(analysis(rawBeats), 1, 'test.wav', { beatUnit: 4, mode: 'follow' })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('follow')
+    expect(built!.model.kind).toBe('track')
+    if (built!.model.kind !== 'track') return
+    expect(built!.model.average).toBeCloseTo(96, 6)
   })
 })

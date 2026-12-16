@@ -108,16 +108,21 @@ export function tempoAt(model: TempoModel, meter: Meter, t: number): number {
   return (60 / gap) * (4 / meter.beatUnit)
 }
 
+interface PreparedBeatGrid {
+  /** 清理、补漏拍、倍频换算后的拍点时间（秒，未平滑） */
+  beats: number[]
+  /** 第 1 小节第 1 拍在 beats 里的下标 */
+  anchor: number
+  beatsPerBar: number | null
+  firstDown: number
+}
+
 /**
- * 从速度分析结果生成速度轨道。
+ * 清理 + 补漏拍 + 倍频换算。buildTrack（跟随拍点）和恒速拟合共用这一份拍点整理。
  * - factor = 2：在每两拍中间插一拍；factor = 0.5：隔一拍取一拍（保留小节首拍所在的那一组）
  * - 漏拍（间隔明显比正常大）用均分补齐，保证小节数正确
  */
-export function buildTrack(
-  analysis: BeatAnalysis,
-  factor: number,
-  source: string,
-): { model: TempoModel; beatsPerBar: number | null } | null {
+function prepareBeatGrid(analysis: BeatAnalysis, factor: number): PreparedBeatGrid | null {
   let beats = [...analysis.beats]
   if (beats.length < 4) return null
   const firstDown = analysis.downbeats.length ? analysis.downbeats[0] : beats[0]
@@ -184,12 +189,118 @@ export function buildTrack(
     }
   }
 
-  // 检测器逐拍有几十毫秒抖动（50fps 量化 + 前后摇摆）；直接拿单拍间隔画速度轨，
-  // 会让一首恒速歌在 LCD / 速度轨上反复横跳。这里对拍间隔做 ±4 拍滑动平均，
-  // 保持首拍、总时长与拍序号不变，只把高频抖动压下去，慢速的真实速度变化仍保留。
-  const smoothed = smoothBeatIntervals(beats)
+  return { beats, anchor, beatsPerBar, firstDown }
+}
+
+/** 恒速拟合结果 */
+export interface ConstantTempoFit {
+  /** 四分音符计的 BPM */
+  bpm: number
+  /** 固定速度网格第 0 拍（第 1 小节第 1 拍）的时间（秒） */
+  offset: number
+  /** 落在恒速网格容差内的拍点比例（0–1） */
+  inlierRatio: number
+}
+
+/** 速度识别的默认模式：恒速拟合优先；证据不够就保留逐拍速度轨道 */
+export type TempoMode = 'constant' | 'follow'
+
+/** 恒速拟合时，拍间隔与中位间隔相差不超过这个比例就算正常拍（检测抖动在 ±10% 内） */
+const CONSTANT_INTERVAL_TOLERANCE = 0.12
+/** 至少这么多拍间隔落在正常范围内，才把这首歌当作恒速 */
+const CONSTANT_MIN_INLIER_RATIO = 0.85
+
+/**
+ * 恒速拟合：看拍间隔是否集中在同一个周期附近，而不是拿一条直线去对拍点的累计相位。
+ *
+ * Beat This 在中后段偶尔会连续几十拍把拍点报偏（或漏拍 / 多拍），这些误差会累计成
+ * 相位漂移，让整首恒速歌对直线回归的残差很大；但除了这几段，绝大多数拍间隔仍落在
+ * 中位周期附近。所以用「正常间隔占比 + 正常间隔平均周期」判断恒速、算 BPM；
+ * 首拍位置直接取检测到的第一个小节首拍。这样不会被局部误检带偏，也能把真正
+ * 渐快 / 渐慢 / 分段变速（大量拍间隔持续偏离中位周期）判成跟随拍点。
+ */
+function fitConstantFromGrid(grid: PreparedBeatGrid, beatUnit: number): ConstantTempoFit | null {
+  const beats = grid.beats
+  if (beats.length < 4) return null
+  const gaps = beats.slice(1).map((t, i) => t - beats[i]).filter((g) => Number.isFinite(g) && g > 1e-6)
+  if (gaps.length < 3) return null
+  const sorted = [...gaps].sort((a, b) => a - b)
+  const median = sorted[sorted.length >> 1]
+  if (!(median > 0)) return null
+  const lo = median * (1 - CONSTANT_INTERVAL_TOLERANCE)
+  const hi = median * (1 + CONSTANT_INTERVAL_TOLERANCE)
+  const normal = gaps.filter((g) => g >= lo && g <= hi)
+  if (!normal.length) return null
+  const period = normal.reduce((a, b) => a + b, 0) / normal.length
+  if (!(period > 0)) return null
+  return {
+    bpm: (60 / period) * (4 / beatUnit),
+    offset: Math.max(0, beats[grid.anchor]),
+    inlierRatio: normal.length / gaps.length,
+  }
+}
+
+/**
+ * 对识别结果做恒速拟合。适合大多数有节拍器的录音室歌曲；拍点局部误检会被当作
+ * 离群点剔除，结果是一个稳定的 BPM、首拍 offset，以及能落在网格上的拍点比例。
+ */
+export function fitConstantTempo(analysis: BeatAnalysis, factor: number, beatUnit = 4): ConstantTempoFit | null {
+  const grid = prepareBeatGrid(analysis, factor)
+  if (!grid) return null
+  return fitConstantFromGrid(grid, beatUnit)
+}
+
+/**
+ * 自动判断这首歌该用恒速还是跟随拍点：恒速拟合能覆盖至少 85% 的拍点时选恒速；
+ * 速度渐快 / 渐慢 / 分段变速 / 大量拍点持续偏离恒速网格时选跟随拍点。
+ */
+export function suggestTempoMode(analysis: BeatAnalysis, factor: number): TempoMode {
+  const fit = fitConstantTempo(analysis, factor, 4)
+  return fit && fit.inlierRatio >= CONSTANT_MIN_INLIER_RATIO ? 'constant' : 'follow'
+}
+
+/**
+ * 生成要应用到工程里的速度：
+ * - mode = 'constant'：{ kind: 'fixed', bpm, offset }，网格是匀速的（恒速歌曲推荐）
+ * - mode = 'follow'：逐拍速度轨道（现场 / rubato / 确认变速时用）
+ * - mode = 'auto'（默认）：按 suggestTempoMode 的结论选
+ */
+export function buildTempo(
+  analysis: BeatAnalysis,
+  factor: number,
+  source: string,
+  opts: { beatUnit?: number; mode?: TempoMode | 'auto' } = {},
+): { model: TempoModel; beatsPerBar: number | null; mode: TempoMode } | null {
+  const beatUnit = opts.beatUnit ?? 4
+  const grid = prepareBeatGrid(analysis, factor)
+  if (!grid) return null
+  const requested = opts.mode ?? 'auto'
+  const fit = fitConstantFromGrid(grid, beatUnit)
+  const mode: TempoMode =
+    requested === 'auto' ? (fit && fit.inlierRatio >= CONSTANT_MIN_INLIER_RATIO ? 'constant' : 'follow') : requested
+  if (mode === 'constant' && fit) {
+    return { model: { kind: 'fixed', bpm: fit.bpm, offset: fit.offset }, beatsPerBar: grid.beatsPerBar, mode }
+  }
+  const smoothed = smoothBeatIntervals(grid.beats)
   const average = (60 * (smoothed.length - 1)) / (smoothed[smoothed.length - 1] - smoothed[0])
-  return { model: { kind: 'track', beats: smoothed, anchor, average, source }, beatsPerBar }
+  return { model: { kind: 'track', beats: smoothed, anchor: grid.anchor, average, source }, beatsPerBar: grid.beatsPerBar, mode: 'follow' }
+}
+
+/**
+ * 从速度分析结果生成逐拍速度轨道（跟随拍点）。
+ * - factor = 2 / 0.5：倍频换算（见 prepareBeatGrid）
+ * - 对拍间隔做平滑（见 smoothBeatIntervals），不把单拍抖动直接做成速度跳变
+ */
+export function buildTrack(
+  analysis: BeatAnalysis,
+  factor: number,
+  source: string,
+): { model: TempoModel; beatsPerBar: number | null } | null {
+  const grid = prepareBeatGrid(analysis, factor)
+  if (!grid) return null
+  const smoothed = smoothBeatIntervals(grid.beats)
+  const average = (60 * (smoothed.length - 1)) / (smoothed[smoothed.length - 1] - smoothed[0])
+  return { model: { kind: 'track', beats: smoothed, anchor: grid.anchor, average, source }, beatsPerBar: grid.beatsPerBar }
 }
 
 /** 对拍间隔做对称滑动平均（窗口 9 拍），并按比例保持总时长不变 */

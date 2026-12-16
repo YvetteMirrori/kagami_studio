@@ -757,6 +757,12 @@ const ui: Record<string, string> = {
   '节拍型（{0}/{1}）': 'Patrón de pulso ({0}/{1})',
   '调性与移调': 'Tono y transporte',
   '更多操作': 'Más acciones',
+  '，拍号 {0}/{1}': ', compás {0}/{1}',
+  '项目速度已设为恒速 {0} BPM{1}。': 'Tempo del proyecto ajustado a constante {0} BPM{1}.',
+  '应用为项目速度（恒速）': 'Aplicar como tempo del proyecto (constante)',
+  '速度模式': 'Modo de tempo',
+  '恒速': 'Constante',
+  '跟随拍点': 'Seguir pulsos',
 }
 
 export default ui

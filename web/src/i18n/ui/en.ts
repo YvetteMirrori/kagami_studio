@@ -757,6 +757,12 @@ const ui: Record<string, string> = {
   '节拍型（{0}/{1}）': 'Beat pattern ({0}/{1})',
   '调性与移调': 'Key & transposition',
   '更多操作': 'More actions',
+  '，拍号 {0}/{1}': ', meter {0}/{1}',
+  '项目速度已设为恒速 {0} BPM{1}。': 'Project tempo set to constant {0} BPM{1}.',
+  '应用为项目速度（恒速）': 'Apply as project tempo (constant)',
+  '速度模式': 'Tempo mode',
+  '恒速': 'Constant',
+  '跟随拍点': 'Follow beats',
 }
 
 export default ui

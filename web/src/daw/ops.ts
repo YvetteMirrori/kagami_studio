@@ -10,7 +10,7 @@ import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } fr
 import { defaultPattern } from '../audio/metronome'
 import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { analyzeBeats, type BeatAnalysis } from '../audio/tempo'
-import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoModel'
+import { buildTempo, buildTrack, fitConstantTempo, fixedBeatSeconds, suggestTempoMode, type TempoModel, type TempoMode } from '../audio/tempoModel'
 import { barAtBeat, barStart, beatOf, timeOf } from './grid'
 import { clearRange, copyRange, paste, placement, rippleDelete, splitRegion, type Ctx } from './regions'
 import { beatAtPos, finalOf, followAnchors, groupPoints, homeRegion, localOf, localPos } from './follow'
@@ -143,18 +143,29 @@ export async function analyzeTempo(s: Session, g: Group, signal?: AbortSignal): 
   return analysis
 }
 
-/** 把识别出的拍点应用为项目速度（速度轨道，网格跟着歌走，音频不动）；factor 修正 ×2 / ÷2；拍号按识别结果 */
-export function applyDetectedTempo(s: Session, g: Group, factor: number, setMeter = true): boolean {
+/** 把识别出的拍点应用为项目速度；factor 修正 ×2 / ÷2；mode 决定恒速拟合（fixed）还是逐拍速度轨道（跟随拍点）；拍号按识别结果 */
+export function applyDetectedTempo(
+  s: Session,
+  g: Group,
+  factor: number,
+  setMeter = true,
+  mode: TempoMode | 'auto' = 'auto',
+): boolean {
   if (!g.analysis) return false
   const a = g.analysis
   const mapped: BeatAnalysis = { ...a, beats: srcToTimeline(s, g, a.beats), downbeats: srcToTimeline(s, g, a.downbeats) }
-  const built = buildTrack(mapped, factor, g.name)
+  const built = buildTempo(mapped, factor, g.name, { beatUnit: s.doc.beatUnit, mode })
   if (!built) {
     say(s, '拍点太少，无法生成速度轨道', { error: true })
     return false
   }
   setTempo(s, built.model, { rebase: true, meters: setMeter && built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : undefined })
-  say(s, `项目速度已设为跟随「${g.name}」${built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''}。开启该轨的 Flex 后，修改速度时音频将跟随变速`)
+  const meterText = built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''
+  if (built.model.kind === 'fixed') {
+    say(s, `项目速度已设为恒速 ${built.model.bpm.toFixed(2)} BPM${meterText}。`)
+  } else {
+    say(s, `项目速度已设为跟随「${g.name}」${meterText}。开启该轨的 Flex 后，修改速度时音频将跟随变速`)
+  }
   return true
 }
 
@@ -383,14 +394,22 @@ export function removeMeterAt(s: Session, bar: number): void {
  * 用平均速度对齐：项目速度改成固定的平均速度，这一组识别出的每一拍绑定到网格上的对应拍（打开 Flex 和跟随），
  * 所以整首歌被拉成稳定的速度；之后改速度，音频跟着变。第一个小节首拍留在原来的时间位置。
  */
-export function alignToGrid(s: Session, g: Group, factor: number, round: boolean): void {
+export function alignToGrid(
+  s: Session,
+  g: Group,
+  factor: number,
+  round: boolean,
+  mode: TempoMode | 'auto' = 'auto',
+): void {
   if (!g.analysis) return
   const built = buildTrack(g.analysis, factor, g.name)
   if (!built || built.model.kind !== 'track') return
   const { beats, anchor, average } = built.model
-  const exact = (average * 4) / s.doc.beatUnit
+  const resolved = mode === 'auto' ? suggestTempoMode(g.analysis, factor) : mode
+  const fit = resolved === 'constant' ? fitConstantTempo(g.analysis, factor, s.doc.beatUnit) : null
+  const exact = fit ? fit.bpm : (average * 4) / s.doc.beatUnit
   const bpm = round ? Math.round(exact) : Math.round(exact * 10) / 10
-  const offset = srcToTimeline(s, g, [beats[anchor]])[0]
+  const offset = fit ? srcToTimeline(s, g, [fit.offset])[0] : srcToTimeline(s, g, [beats[anchor]])[0]
   const tempo: TempoModel = { kind: 'fixed', bpm, offset }
   const anchors = beats.map((src, i) => ({ pos: localPos(s.doc, g, src), beat: i - anchor }))
   const next: Group = { ...g, flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: { anchors } }

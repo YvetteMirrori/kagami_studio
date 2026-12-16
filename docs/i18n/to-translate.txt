@@ -1098,3 +1098,12 @@ D480	节拍型（{0}/{1}）	ui/editors/MetronomeEditor.tsx:271	Beat pattern ({0}
 
 D481	调性与移调	ui/editors/ChordEditor.tsx:136	Key & transposition
 D482	更多操作	ui/editors/ChordEditor.tsx:182	More actions
+
+## D 段追加：新增文案（D483 起）
+
+D483	，拍号 {0}/{1}	daw/ops.ts:163	
+D484	项目速度已设为恒速 {0} BPM{1}。	daw/ops.ts:165	
+D485	应用为项目速度（恒速）	ui/editors/TempoEditor.tsx:108	
+D486	速度模式	ui/editors/TempoEditor.tsx:86	
+D487	恒速	ui/editors/TempoEditor.tsx:88	
+D488	跟随拍点	ui/editors/TempoEditor.tsx:91	
