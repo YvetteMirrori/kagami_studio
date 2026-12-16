@@ -1,6 +1,6 @@
 /**
  * 标尺：小节数字、循环范围、顶部的段落标记带，以及播放线。
- * 拖动它的上 / 中 / 下三截分别对应「跳标记」「拉循环」「移播放头」。
+ * 顶部标记带点标记跳转，空白处与下方点击 / 拖动移动播放头；中间拖动设置循环。
  */
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react'
 import { engine } from '../../audio/engine'
@@ -88,16 +88,16 @@ export function Ruler({ view }: { view: View }) {
           if (hit) {
             setUi({ currentMarker: hit.id })
             engine.seek(Math.max(0, timeOf(doc, hit.beat)))
+            return
           }
-          return
-        }
-        if (y < MARK_H + 13) {
+          // 标记带空白处（包括播放头顶部的三角）也允许拖动播放头
+        } else if (y < MARK_H + 13) {
           const start = snapFloor(doc.meters, b, snap === 'bar' ? 'bar' : snap)
           drag.current = { kind: 'cycle', start }
-        } else {
-          drag.current = { kind: 'seek', start: b }
-          engine.seek(Math.max(0, timeOf(doc, b)))
+          return
         }
+        drag.current = { kind: 'seek', start: b }
+        engine.seek(Math.max(0, timeOf(doc, b)))
       }}
       onPointerMove={(e) => {
         const d = drag.current

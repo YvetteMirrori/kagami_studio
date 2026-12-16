@@ -68,7 +68,7 @@
 }
 
 .ruler {
-  cursor: text;
+  cursor: default;
 }
 
 .chord-lane,
