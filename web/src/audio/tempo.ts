@@ -1,5 +1,14 @@
 import { analyzeOnBackend } from './api'
 
+/** 后端附带的速度证据：librosa 帧级速度估计落在中位速度 / 两倍 / 一半附近的帧数 */
+export interface TempoEvidence {
+  /** Beat This 拍点的中位速度（BPM） */
+  bpm: number
+  votes: number
+  votesDouble: number
+  votesHalf: number
+}
+
 /** 后端（Beat This!）返回的拍点分析结果，时间都是秒 */
 export interface BeatAnalysis {
   beats: number[]
@@ -9,6 +18,8 @@ export interface BeatAnalysis {
   device: string
   /** 模型推理用时（秒） */
   elapsed: number
+  /** 独立于 Beat This 的速度证据（旧分析结果可能没有；仅用于辅助判断整首半速/倍速） */
+  tempoEvidence?: TempoEvidence
 }
 
 export interface TempoPoint {

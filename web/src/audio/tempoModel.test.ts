@@ -228,3 +228,91 @@ describe('更多速度识别场景（多首真实歌曲回归）', () => {
     expect(built!.model.bpm).toBeCloseTo(184.923, 2)
   })
 })
+
+describe('独立速度证据与半速误判', () => {
+  const evidence = (bpm: number, votes: number, votesDouble: number, votesHalf = 0) => ({
+    bpm,
+    votes,
+    votesDouble,
+    votesHalf,
+  })
+
+  it('4/4 约 80 BPM 且独立证据强烈指向两倍速：自动 ×2 得到 160 BPM / 4/4', () => {
+    const gap = 0.75
+    const rawBeats = regularBeats(48, gap)
+    const downbeats = Array.from({ length: 12 }, (_, i) => i * 4 * gap)
+    const a = { ...analysis(rawBeats, downbeats), tempoEvidence: evidence(80, 100, 900) }
+    expect(suggestTempoFactor(a)).toBe(2)
+    const built = buildTempo(a, 2, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.model.kind).toBe('fixed')
+    expect(built!.beatsPerBar).toBe(4)
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(160, 6)
+  })
+
+  it('2/4 约 72 BPM 且独立证据强烈指向两倍速：自动 ×2 得到 144 BPM / 4/4', () => {
+    const gap = 60 / 72
+    const rawBeats = regularBeats(60, gap)
+    const downbeats = Array.from({ length: 20 }, (_, i) => i * 2 * gap)
+    const a = { ...analysis(rawBeats, downbeats), tempoEvidence: evidence(72, 60, 600) }
+    expect(suggestTempoFactor(a)).toBe(2)
+    const built = buildTempo(a, 2, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(4)
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(144, 6)
+  })
+
+  it('2/4 约 81 BPM 的进行曲不自动 ×2（如实测《Конь》），保留 2/4 原速', () => {
+    const gap = 60 / 81
+    const rawBeats = regularBeats(60, gap)
+    const downbeats = Array.from({ length: 20 }, (_, i) => i * 2 * gap)
+    const a = { ...analysis(rawBeats, downbeats), tempoEvidence: evidence(81, 100, 1000) }
+    expect(suggestTempoFactor(a)).toBe(1)
+    const built = buildTempo(a, 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(2)
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(81, 6)
+  })
+
+  it('4/4 慢歌的独立证据不占优时保持原速（如实测《Ты неси меня река》约 74 BPM）', () => {
+    const gap = 60 / 74
+    const rawBeats = regularBeats(48, gap)
+    const downbeats = Array.from({ length: 12 }, (_, i) => i * 4 * gap)
+    const a = { ...analysis(rawBeats, downbeats), tempoEvidence: evidence(74, 300, 400) }
+    expect(suggestTempoFactor(a)).toBe(1)
+    const built = buildTempo(a, 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.beatsPerBar).toBe(4)
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(74, 6)
+  })
+
+  it('没有独立速度证据的旧分析结果只是没有半速辅助，不会影响既有倍频规则', () => {
+    const rawBeats = regularBeats(54, 0.26)
+    const downbeats = Array.from({ length: 9 }, (_, i) => i * 1.56)
+    const old = analysis(rawBeats, downbeats)
+    expect(suggestTempoFactor(old)).toBe(0.5)
+  })
+})
+
+describe('拍号分组修正', () => {
+  it('1 拍与 2 拍分组计数接近时按 2/4 处理（现场版《Конь》的 1/4 修正）', () => {
+    const gap = 60 / 76
+    const rawBeats = regularBeats(36, gap)
+    // downbeat 间隔在 1 拍与 2 拍之间交替：1 拍略多，但 2 拍达到 80% 以上
+    const downbeatIdx = [0, 1, 3, 4, 6, 7, 9, 10, 12, 13, 15, 16, 18, 19, 21, 22, 24, 25, 27, 28, 30, 31, 33]
+    const downbeats = downbeatIdx.map((i) => rawBeats[i])
+    const built = buildTempo(analysis(rawBeats, downbeats), 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.beatsPerBar).toBe(2)
+    expect(built!.mode).toBe('constant')
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(76, 6)
+  })
+})

@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import contextlib
+import logging
 import os
 import threading
 import time
@@ -113,6 +114,49 @@ def get_beat_model():
     return _beat_model
 
 
+def _tempo_evidence(signal, sr, beats):
+    """独立于 Beat This 的速度证据。
+
+    Beat This 偶尔会整首按一半或两倍速度跟踪；仅凭拍点本身很难分辨「真的慢歌」与
+    「半速误判」。这里用 librosa 的帧级速度估计（带常用速度先验）统计落在 Beat This
+    中位速度、两倍、一半附近的帧数，交给前端只在高置信度时用来翻倍/减半。
+    失败时返回 None，不影响拍点识别本身。
+    """
+    try:
+        import librosa
+
+        if beats is None or len(beats) < 4:
+            return None
+        gaps = np.diff(np.asarray(beats, dtype=float))
+        gaps = gaps[np.isfinite(gaps) & (gaps > 1e-6)]
+        if gaps.size < 3:
+            return None
+        bpm = float(60.0 / np.median(gaps))
+        if not np.isfinite(bpm) or bpm <= 0:
+            return None
+        onset = librosa.onset.onset_strength(y=signal, sr=sr, hop_length=512)
+        if onset.size == 0 or not np.isfinite(onset).any():
+            return None
+        frames = librosa.feature.tempo(onset_envelope=onset, sr=sr, hop_length=512, aggregate=None)
+        frames = np.asarray(frames, dtype=float)
+        frames = frames[np.isfinite(frames) & (frames > 20) & (frames < 400)]
+
+        def votes(target):
+            if frames.size == 0 or not np.isfinite(target):
+                return 0
+            return int(((frames >= target * 0.92) & (frames <= target * 1.08)).sum())
+
+        return {
+            "bpm": round(bpm, 2),
+            "votes": votes(bpm),
+            "votesDouble": votes(bpm * 2.0),
+            "votesHalf": votes(bpm * 0.5),
+        }
+    except Exception:  # 速度提示只是辅助信息
+        logging.warning("tempo evidence failed", exc_info=True)
+        return None
+
+
 def _run_beat(model, signal, sr):
     """统一两种后端的调用方式，都返回 (beats, downbeats)。"""
     kind, impl = model
@@ -186,18 +230,20 @@ async def analyze_beats(request: Request, sr: int = Query(..., ge=8000, le=19200
             model = get_beat_model()
             started = time.perf_counter()
             beats, downbeats = _run_beat(model, signal, sr)
-            return beats, downbeats, time.perf_counter() - started
+            evidence = _tempo_evidence(signal, sr, beats)
+            return beats, downbeats, time.perf_counter() - started, evidence
 
     # 推理是同步的，放到线程里，避免卡住事件循环
     from starlette.concurrency import run_in_threadpool
 
-    beats, downbeats, elapsed = await run_in_threadpool(run)
+    beats, downbeats, elapsed, evidence = await run_in_threadpool(run)
     return {
         "beats": [round(float(t), 4) for t in beats],
         "downbeats": [round(float(t), 4) for t in downbeats],
         "duration": duration,
         "device": _device,
         "elapsed": round(elapsed, 3),
+        "tempoEvidence": evidence,
     }
 
 

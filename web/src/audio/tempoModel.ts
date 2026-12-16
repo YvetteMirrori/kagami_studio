@@ -39,7 +39,7 @@ export interface TempoNode {
  * 高速歌曲（间隔很规整，没有成批的两倍间隔），保持原速。用户仍可在「速度与拍子」里
  * 手动选原速 / ÷2 / ×2 覆盖这里的选择。
  */
-export function suggestTempoFactor(a: BeatAnalysis): 0.5 | 1 {
+export function suggestTempoFactor(a: BeatAnalysis): 0.5 | 1 | 2 {
   if (a.beats.length < 4) return 1
   const gaps = a.beats
     .slice(1)
@@ -49,12 +49,31 @@ export function suggestTempoFactor(a: BeatAnalysis): 0.5 | 1 {
   if (gaps.length < 3) return 1
   const typical = gaps[gaps.length >> 1]
   const bpm = 60 / typical
+  const meter = prepareBeatGrid(a, 1)?.beatsPerBar ?? null
+
   // 干净的 6 拍分组 + 偏快的速度（实测 150–180 之间也会出现）：常见于慢速 3/4
   // 歌被模型按八分脉冲报成 6/4（例如《Позови меня тихо по имени》原始 176.5 拍/分，
   // 实际约为 88 拍/分的 3/4），或者快 6/8 被按 6/4 跟踪。按半速解释更合理；
   // 4/4 的真正高速歌（如 185 拍/分）分组是 4 拍，不会走到这里。
-  if (bpm > 150 && prepareBeatGrid(a, 1)?.beatsPerBar === 6) return 0.5
-  if (bpm <= 180) return 1
+  if (bpm > 150 && meter === 6) return 0.5
+  if (bpm <= 180) {
+    // 整首半速误判：Beat This 只报出约 65–81 BPM，但 librosa 的帧级速度估计绝大多数
+    // 落在两倍速度附近且与 Beat This 的中位速度一致。没有独立证据时不动（避免把真的
+    // 慢歌翻倍）；2/4 且 76 BPM 以上不动（进行曲/慢歌常见，例如《Конь》约 81 BPM）；
+    // 1 拍分组不可靠，也不动。4/4 的慢速歌曲只有在证据明显偏向两倍速度时才 ×2。
+    const ev = a.tempoEvidence
+    if (
+      bpm < 100 &&
+      ev &&
+      Math.abs(ev.bpm - bpm) <= bpm * 0.1 &&
+      ev.votesDouble >= 50 &&
+      ev.votesDouble >= ev.votes * 2 &&
+      (meter === 4 || (meter === 2 && bpm < 76))
+    ) {
+      return 2
+    }
+    return 1
+  }
   // 模型在四分拍与八分拍之间摇摆时，会冒出一批 ~2 倍中位间隔的长间隔；
   // 真正的高速歌曲通常间隔一致，不会成批出现这种两倍间隔。
   const long = gaps.filter((g) => g >= typical * 1.7 && g <= typical * 2.35).length
@@ -164,6 +183,10 @@ function prepareBeatGrid(analysis: BeatAnalysis, factor: number): PreparedBeatGr
   }
   beats = filled
 
+  // ×2 通常用于纠正“半速识别”：拍号也要从半小节回推。先记录变换前的拍号，
+  // 避免把 4/4 慢歌的 2/4（半小节首拍）直接翻成 8/4。
+  const meterBeforeFactor = factor === 2 ? estimateBeatsPerBar(beats, analysis.downbeats) : null
+
   if (factor === 2) {
     const doubled: number[] = []
     beats.forEach((t, i) => {
@@ -179,10 +202,21 @@ function prepareBeatGrid(analysis: BeatAnalysis, factor: number): PreparedBeatGr
   const anchor = nearestIndex(beats, firstDown)
 
   // 拍号：按检测到的小节首拍之间有几拍来估计（用平滑前的拍点，保留检测到的小节分组）
+  let beatsPerBar = estimateBeatsPerBar(beats, analysis.downbeats)
+  if (factor === 2 && meterBeforeFactor !== null) {
+    // 半速纠正：2/4 的半小节首拍回推为 4/4；其他拍号保持不变（避免 4/4 变成 8/4）
+    beatsPerBar = meterBeforeFactor === 2 ? 4 : meterBeforeFactor
+  }
+
+  return { beats, anchor, beatsPerBar, firstDown }
+}
+
+/** 按检测到的拍点估算每小节拍数（忽略 1–12 之外的分组） */
+function estimateBeatsPerBar(beats: number[], downbeats: number[]): number | null {
   const counts = new Map<number, number>()
-  for (let i = 0; i < analysis.downbeats.length - 1; i++) {
-    const a = nearestIndex(beats, analysis.downbeats[i])
-    const b = nearestIndex(beats, analysis.downbeats[i + 1])
+  for (let i = 0; i < downbeats.length - 1; i++) {
+    const a = nearestIndex(beats, downbeats[i])
+    const b = nearestIndex(beats, downbeats[i + 1])
     if (b > a) counts.set(b - a, (counts.get(b - a) ?? 0) + 1)
   }
   let beatsPerBar: number | null = null
@@ -193,8 +227,10 @@ function prepareBeatGrid(analysis: BeatAnalysis, factor: number): PreparedBeatGr
       best = c
     }
   }
-
-  return { beats, anchor, beatsPerBar, firstDown }
+  // 1/4 很罕见；live 录音里 downbeat 抖动时，1 拍与 2 拍的分组计数往往很接近。
+  // 2 拍分组至少有 1 拍的 80% 时按 2/4 处理（实测现场版《Конь》原为 1/4）。
+  if (beatsPerBar === 1 && (counts.get(2) ?? 0) >= best * 0.8) beatsPerBar = 2
+  return beatsPerBar
 }
 
 /** 恒速拟合结果 */
