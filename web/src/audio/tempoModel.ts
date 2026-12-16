@@ -1,4 +1,4 @@
-﻿import type { Meter } from './metronome'
+import type { Meter } from './metronome'
 import type { BeatAnalysis } from './tempo'
 
 /**
@@ -169,14 +169,63 @@ function prepareBeatGrid(analysis: BeatAnalysis, factor: number): PreparedBeatGr
     beats = cleaned
   }
 
-  // 补漏拍
+  // 补漏拍：大多数“长间隔”是检测器漏拍，按全曲中位间隔均分补齐。但真实变速歌
+  // 也可能出现成段的半速/倍速段落（例如 72↔144 BPM 的段落切换）：这类慢段的
+  // 每个拍间隔约 2 倍中位间隔，不能一律当成漏拍补掉，否则整首歌会被抹平成快段
+  // 速度，最后误判为恒速。
+  //
+  // 用“慢段的小节首拍间距是否跟着一起变长”来区分两者：
+  //   · 真慢段：4/4 慢段的小节首拍间距约是快段的 2 倍（≥1.7 倍），保留；
+  //   · 漏拍：拍间隔变长，但小节首拍间距基本还在快段小节长度附近，补齐。
+  // 没有足够的小节首拍证据时按漏拍处理，避免把检测器的半速漂移保留成假变速。
   const gaps = beats.slice(1).map((t, i) => t - beats[i])
-  const typical = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]
+  const globalTypical = [...gaps].sort((a, b) => a - b)[gaps.length >> 1]
+  const downbeatSpacing = (times: number[]): number => {
+    const spacing: number[] = []
+    for (let i = 1; i < times.length; i++) spacing.push(times[i] - times[i - 1])
+    spacing.sort((a, b) => a - b)
+    return spacing.length ? spacing[spacing.length >> 1] : 0
+  }
+  // 候选慢段：把相邻的长间隔合并；中间最多隔两个正常间隔的仍算同一段。
+  const longGap = gaps.map((g) => g > globalTypical * 1.6)
+  const regions: { first: number; last: number }[] = []
+  for (let i = 0; i < longGap.length; i++) {
+    if (!longGap[i]) continue
+    const prev = regions[regions.length - 1]
+    if (prev && i - prev.last <= 3) prev.last = i
+    else regions.push({ first: i, last: i })
+  }
+  const preservedGap = new Set<number>()
+  // 只有整首未做倍频换算（factor === 1）时才保留真实慢段。整首 ÷2/×2 时局部慢段
+  // 会被同一把倍率再翻一次（例如本来是 187 BPM 的段落被先按半速再除 2），
+  // 需要另外的逐段倍频逻辑，这里仍按漏拍补齐，避免把局部段落的八度弄错。
+  if (factor === 1) {
+    const downbeatIdx = analysis.downbeats.map((t) => nearestIndex(beats, t))
+    for (const region of regions) {
+      const longInRegion: number[] = []
+      for (let i = region.first; i <= region.last; i++) if (longGap[i]) longInRegion.push(gaps[i])
+      // 至少连续出现几次长间隔才算一段速度变化；孤立的大空洞是检测/静音问题。
+      if (longInRegion.length < 3) continue
+      longInRegion.sort((a, b) => a - b)
+      if (longInRegion[longInRegion.length >> 1] > globalTypical * 3) continue
+      const inRegion = (i: number) => downbeatIdx[i] >= region.first && downbeatIdx[i] <= region.last + 1
+      const inside = analysis.downbeats.filter((_, i) => inRegion(i))
+      const outsideGaps: number[] = []
+      for (let i = 0; i + 1 < analysis.downbeats.length; i++) {
+        if (!inRegion(i) && !inRegion(i + 1)) outsideGaps.push(analysis.downbeats[i + 1] - analysis.downbeats[i])
+      }
+      if (inside.length < 2 || outsideGaps.length < 2) continue
+      outsideGaps.sort((a, b) => a - b)
+      const outside = outsideGaps[outsideGaps.length >> 1]
+      if (!(outside > 0) || downbeatSpacing(inside) < outside * 1.7) continue
+      for (let i = region.first; i <= region.last; i++) if (longGap[i]) preservedGap.add(i)
+    }
+  }
   const filled: number[] = [beats[0]]
   for (let i = 1; i < beats.length; i++) {
     const gap = beats[i] - beats[i - 1]
-    const parts = Math.round(gap / typical)
-    if (parts >= 2 && gap > typical * 1.6) {
+    const parts = Math.round(gap / globalTypical)
+    if (!preservedGap.has(i - 1) && parts >= 2 && gap > globalTypical * 1.6) {
       for (let k = 1; k < parts; k++) filled.push(beats[i - 1] + (gap * k) / parts)
     }
     filled.push(beats[i])

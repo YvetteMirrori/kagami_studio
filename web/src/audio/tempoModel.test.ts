@@ -1,10 +1,11 @@
-﻿import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import type { BeatAnalysis } from './tempo'
 import { buildTempo, buildTrack, fitConstantTempo, suggestTempoFactor, suggestTempoMode, tempoTrend } from './tempoModel'
 import atamanAcoustic from './__fixtures__/ataman-acoustic.json'
 import belayaKoshka from './__fixtures__/belaya-koshka.json'
 import beryozy from './__fixtures__/beryozy.json'
+import bohemianRhapsody from './__fixtures__/bohemian-rhapsody.json'
 
 /**
  * 造一个 BeatAnalysis 的辅助。
@@ -401,5 +402,51 @@ describe('真实歌曲变速回归（拍点夹具）', () => {
     if (built!.model.kind !== 'fixed') return
     expect(built!.model.bpm).toBeCloseTo(118.03, 1)
     expect(built!.beatsPerBar).toBe(3)
+  })
+})
+
+describe('成段半速 / 倍速切换与补漏拍', () => {
+  it('成段的半速拍不会被当成漏拍补成两拍', () => {
+    const beats = [0]
+    let t = 0
+    // 96 BPM 快段 → 60 BPM 慢段 → 96 BPM 快段
+    for (let i = 0; i < 48; i++) { t += 0.5; beats.push(t) }
+    for (let i = 0; i < 24; i++) { t += 1; beats.push(t) }
+    for (let i = 0; i < 48; i++) { t += 0.5; beats.push(t) }
+    // 慢段的小节首拍也按 4/4 落拍，所以小节间距跟着拍间隔一起翻倍
+    const downbeats = beats.filter((_, i) => i % 4 === 0)
+    const a = analysis(beats, downbeats)
+    expect(suggestTempoMode(a, 1)).toBe('follow')
+    const built = buildTrack(a, 1, 'test.wav')
+    expect(built).not.toBeNull()
+    if (!built || built.model.kind !== 'track') return
+    // 旧逻辑会拿全曲中位数 0.5s 判断，把慢段每个 1s 拍间隔都补成两拍；
+    // 修好后小节首拍间距确认这是真慢段，不补拍，拍点数量不变。
+    expect(built.model.beats).toHaveLength(beats.length)
+  })
+
+  it('Queen - Bohemian Rhapsody：慢段约 70 BPM、快段约 150 BPM 的段落切换判为跟随拍点', () => {
+    const a = bohemianRhapsody as BeatAnalysis
+    expect(suggestTempoFactor(a)).toBe(1)
+    expect(suggestTempoMode(a, 1)).toBe('follow')
+    const built = buildTempo(a, 1, 'bohemian-rhapsody', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('follow')
+    expect(built!.model.kind).toBe('track')
+    expect(built!.beatsPerBar).toBe(4)
+    if (built!.model.kind !== 'track') return
+    const model = built!.model
+    expect(model.average).toBeCloseTo(105.8, 0)
+    const localBpm = (from: number, to: number) => {
+      const gs: number[] = []
+      for (let i = 0; i < model.beats.length - 1; i++) {
+        const mid = (model.beats[i] + model.beats[i + 1]) / 2
+        if (mid >= from && mid < to) gs.push(model.beats[i + 1] - model.beats[i])
+      }
+      gs.sort((x, y) => x - y)
+      return 60 / gs[gs.length >> 1]
+    }
+    expect(localBpm(20, 60)).toBeLessThan(80)
+    expect(localBpm(190, 220)).toBeGreaterThan(130)
   })
 })
