@@ -198,3 +198,33 @@ describe('恒速拟合与模式判断', () => {
     expect(built!.model.average).toBeCloseTo(96, 6)
   })
 })
+
+describe('更多速度识别场景（多首真实歌曲回归）', () => {
+  it('6 拍分组 + 约 176 BPM：干净八分脉冲按 ÷2 得到 3/4 与约 88 BPM', () => {
+    const rawBeats = regularBeats(60, 0.34) // 约 176.5 BPM 的八分脉冲
+    const downbeats = Array.from({ length: 9 }, (_, i) => i * 6 * 0.34) // 每 6 个脉冲一个强拍
+    const a = analysis(rawBeats, downbeats)
+    expect(suggestTempoFactor(a)).toBe(0.5)
+    const built = buildTempo(a, 0.5, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(3)
+    expect(built!.model.kind).toBe('fixed')
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(60 / 0.68, 2)
+  })
+
+  it('4 拍分组的真正高速歌（约 185 BPM）保持原速，不误判成 ÷2', () => {
+    const gap = 60 / 184.923
+    const rawBeats = regularBeats(100, gap)
+    const downbeats = Array.from({ length: 20 }, (_, i) => i * 4 * gap)
+    const a = analysis(rawBeats, downbeats)
+    expect(suggestTempoFactor(a)).toBe(1)
+    const built = buildTempo(a, 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.beatsPerBar).toBe(4)
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(184.923, 2)
+  })
+})

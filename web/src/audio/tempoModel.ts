@@ -49,6 +49,11 @@ export function suggestTempoFactor(a: BeatAnalysis): 0.5 | 1 {
   if (gaps.length < 3) return 1
   const typical = gaps[gaps.length >> 1]
   const bpm = 60 / typical
+  // 干净的 6 拍分组 + 偏快的速度（实测 150–180 之间也会出现）：常见于慢速 3/4
+  // 歌被模型按八分脉冲报成 6/4（例如《Позови меня тихо по имени》原始 176.5 拍/分，
+  // 实际约为 88 拍/分的 3/4），或者快 6/8 被按 6/4 跟踪。按半速解释更合理；
+  // 4/4 的真正高速歌（如 185 拍/分）分组是 4 拍，不会走到这里。
+  if (bpm > 150 && prepareBeatGrid(a, 1)?.beatsPerBar === 6) return 0.5
   if (bpm <= 180) return 1
   // 模型在四分拍与八分拍之间摇摆时，会冒出一批 ~2 倍中位间隔的长间隔；
   // 真正的高速歌曲通常间隔一致，不会成批出现这种两倍间隔。
