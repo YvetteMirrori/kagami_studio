@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { engine, usePlayhead, usePlaying } from '../audio/engine'
 import { clampBpm } from '../audio/metronome'
-import { barAtBeat, beatOf, formatPosition, formatTime, tempoAtTime } from '../daw/grid'
+import { barAtBeat, barAverageTempo, beatOf, formatPosition, formatTime } from '../daw/grid'
 import { averageBpm, currentGroup, setBpm, setTranspose, TRANSPOSE_RANGE } from '../daw/ops'
 import { useSession } from '../daw/sessionContext'
 import type { Snap } from '../daw/types'
@@ -86,7 +86,7 @@ export default function ControlBar() {
     // font.font 变了说明根字号换了，溢出情况跟着变
   }, [font.font])
 
-  const bpmNow = tempoAtTime(doc, t)
+  const bpmNow = barAverageTempo(doc, t)
   const following = doc.tempo.kind === 'track'
 
   const commitBpm = () => {

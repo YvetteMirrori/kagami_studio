@@ -482,7 +482,7 @@ export function buildTempo(
   if (mode === 'constant' && fit) {
     return { model: { kind: 'fixed', bpm: fit.bpm, offset: fit.offset }, beatsPerBar: grid.beatsPerBar, mode }
   }
-  const smoothed = smoothBeatIntervals(grid.beats)
+  const smoothed = smoothBeatIntervals(grid.beats, TRACK_SMOOTH_OPTIONS)
   const average = (60 * (smoothed.length - 1)) / (smoothed[smoothed.length - 1] - smoothed[0])
   return { model: { kind: 'track', beats: smoothed, anchor: grid.anchor, average, source }, beatsPerBar: grid.beatsPerBar, mode: 'follow' }
 }
@@ -499,22 +499,57 @@ export function buildTrack(
 ): { model: TempoModel; beatsPerBar: number | null } | null {
   const grid = prepareBeatGrid(analysis, factor)
   if (!grid) return null
-  const smoothed = smoothBeatIntervals(grid.beats)
+  const smoothed = smoothBeatIntervals(grid.beats, TRACK_SMOOTH_OPTIONS)
   const average = (60 * (smoothed.length - 1)) / (smoothed[smoothed.length - 1] - smoothed[0])
   return { model: { kind: 'track', beats: smoothed, anchor: grid.anchor, average, source }, beatsPerBar: grid.beatsPerBar }
 }
 
-/** 对拍间隔做对称滑动平均（窗口 9 拍），并按比例保持总时长不变 */
-function smoothBeatIntervals(beats: number[]): number[] {
+interface SmoothBeatOptions {
+  /** 对称窗口的半宽（拍）：默认 4，即 9 拍窗口（趋势检测沿用旧口径） */
+  half?: number
+  /** 单个拍点相对原始时间允许的最大修正量（秒）；不填则不封顶 */
+  maxShiftSeconds?: number
+  /** 先剔除孤立的单拍异常间隔（两端相邻间隔都正常时才替换） */
+  cleanIsolated?: boolean
+}
+
+/** 正式跟随速度轨的平滑参数：13 拍窗口 + 孤立毛刺清理 + 拍点最多修正 0.4 秒 */
+const TRACK_SMOOTH_OPTIONS: SmoothBeatOptions = { half: 6, maxShiftSeconds: 0.4, cleanIsolated: true }
+
+/**
+ * 对拍间隔做对称滑动平均，并按比例保持总时长不变。
+ * - 默认 9 拍窗口供趋势/模式检测使用；
+ * - 正式速度轨用 13 拍更稳的窗口（TRACK_SMOOTH_OPTIONS），并限制单个拍点
+ *   相对原始位置的修正量，避免长窗口在速度切换处把网格拖得太远。
+ */
+function smoothBeatIntervals(beats: number[], opts: SmoothBeatOptions = {}): number[] {
   const n = beats.length
-  const half = 4
+  const half = opts.half ?? 4
   const gaps = beats.slice(1).map((t, i) => t - beats[i])
   if (gaps.length < 5) return beats
-  const smoothed = gaps.map((_, i) => {
+  let source = gaps
+  if (opts.cleanIsolated) {
+    // 只处理孤立的单拍毛刺：前后相邻拍都在正常范围、只有这一拍突然偏离才替换。
+    // 真正的变速段通常连续多拍都偏离，不会走到这里，避免把段切换抹平。
+    source = gaps.map((g, i) => {
+      if (i === 0 || i === gaps.length - 1) return g
+      const near: number[] = []
+      for (let j = Math.max(0, i - 2); j <= Math.min(gaps.length - 1, i + 2); j++) if (j !== i) near.push(gaps[j])
+      near.sort((a, b) => a - b)
+      const med = near[near.length >> 1]
+      const dev = near.map((v) => Math.abs(v - med)).sort((a, b) => a - b)
+      const limit = Math.max(med * 0.25, dev[dev.length >> 1] * 1.4826 * 4)
+      if (Math.abs(g - med) <= limit) return g
+      const prevNormal = Math.abs(gaps[i - 1] - med) <= limit
+      const nextNormal = Math.abs(gaps[i + 1] - med) <= limit
+      return prevNormal && nextNormal ? med : g
+    })
+  }
+  const smoothed = source.map((_, i) => {
     let sum = 0
     let count = 0
     for (let j = Math.max(0, i - half); j <= Math.min(gaps.length - 1, i + half); j++) {
-      sum += gaps[j]
+      sum += source[j]
       count++
     }
     return sum / count
@@ -524,9 +559,17 @@ function smoothBeatIntervals(beats: number[]): number[] {
   if (!(before > 0) || !(after > 0)) return beats
   const k = before / after
   const out = [beats[0]]
-  for (const g of smoothed) out.push(out[out.length - 1] + g * k)
-  // 浮点累计误差之外不应漂移：末拍严格回到原始位置
-  out[out.length - 1] = beats[n - 1]
+  const maxShift = opts.maxShiftSeconds
+  for (let i = 1; i < n; i++) {
+    // 浮点累计误差之外不应漂移：末拍严格回到原始位置
+    if (i === n - 1) {
+      out.push(beats[n - 1])
+      break
+    }
+    const target = out[out.length - 1] + smoothed[i - 1] * k
+    if (maxShift === undefined) out.push(target)
+    else out.push(beats[i] + Math.max(-maxShift, Math.min(maxShift, target - beats[i])))
+  }
   return out
 }
 

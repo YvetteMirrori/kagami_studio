@@ -158,6 +158,26 @@ export function tempoAtTime(g: Grid, t: number): number {
   return (60 / gap) * (4 / g.beatUnit)
 }
 
+/**
+ * 当前小节（t 所在小节）的稳健平均 BPM：至少 3 拍时去掉最高/最低各一拍再平均。
+ * 用于 LCD 等展示，避免相邻拍间隔的瞬时抖动静止跳动；固定速度直接返回 bpm。
+ */
+export function barAverageTempo(g: Grid, t: number): number {
+  if (g.tempo.kind === 'fixed') return g.tempo.bpm
+  const b = beatOf(g, t)
+  const { bar, beatsPerBar } = barAtBeat(g.meters, b)
+  const start = barStart(g.meters, bar)
+  const values: number[] = []
+  for (let k = 0; k < beatsPerBar; k++) {
+    const gap = timeOf(g, start + k + 1) - timeOf(g, start + k)
+    if (gap > 0) values.push((60 / gap) * (4 / g.beatUnit))
+  }
+  if (!values.length) return tempoAtTime(g, t)
+  values.sort((a, b) => a - b)
+  const trimmed = values.length >= 3 ? values.slice(1, -1) : values
+  return trimmed.reduce((a, b) => a + b, 0) / trimmed.length
+}
+
 /** 时间区间 [t0, t1] 里的每个小节开头：{bar（0 起算）, beat, time} */
 export function barsInRange(g: Grid, t0: number, t1: number): { bar: number; beat: number; time: number }[] {
   const out: { bar: number; beat: number; time: number }[] = []

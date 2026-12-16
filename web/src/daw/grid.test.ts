@@ -4,6 +4,7 @@ import type { TempoModel } from '../audio/tempoModel'
 import type { MeterChange } from './types'
 import {
   barAtBeat,
+  barAverageTempo,
   barStart,
   barsInRange,
   beatOf,
@@ -298,6 +299,32 @@ describe('tempoAtTime', () => {
   it('以八分音符为一拍时，瞬时 BPM 按拍号单位换算', () => {
     const g = grid({ tempo: track([0, 0.5, 1, 1.5]), beatUnit: 8 })
     expect(tempoAtTime(g, 0.2)).toBeCloseTo(60, 9)
+  })
+})
+
+describe('barAverageTempo', () => {
+  it('固定速度直接返回 BPM', () => {
+    expect(barAverageTempo(grid(), 0)).toBe(120)
+    expect(barAverageTempo(grid({ tempo: fixed(90, 5) }), 0)).toBe(90)
+    expect(barAverageTempo(grid({ beatUnit: 8 }), 3)).toBe(120)
+  })
+
+  it('速度轨道按当前小节平均，并去掉最高/最低各一拍', () => {
+    // 拍间隔 0.52 / 0.48 交替，瞬时 BPM 在 115.38 和 125 之间跳；
+    // 4/4 一小节去掉最高、最低后平均 ≈ 120.19，而不是跟着每拍抖动
+    const g = grid({ tempo: track([0, 0.52, 1.0, 1.52, 2.0]) })
+    expect(barAverageTempo(g, 0.5)).toBeCloseTo(120.19, 1)
+  })
+
+  it('以八分音符为一拍时按拍号单位换算', () => {
+    const g = grid({ tempo: track([0, 0.5, 1, 1.5, 2]), beatUnit: 8 })
+    expect(barAverageTempo(g, 0.2)).toBeCloseTo(60, 9)
+  })
+
+  it('进入下一小节后按新小节的拍间隔平均', () => {
+    const g = grid({ tempo: track([0, 0.5, 1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0]) })
+    expect(barAverageTempo(g, 0.5)).toBeCloseTo(120, 9)
+    expect(barAverageTempo(g, 2.5)).toBeCloseTo(60, 9)
   })
 })
 
