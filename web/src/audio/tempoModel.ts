@@ -1,4 +1,4 @@
-import type { Meter } from './metronome'
+﻿import type { Meter } from './metronome'
 import type { BeatAnalysis } from './tempo'
 
 /**
@@ -291,13 +291,125 @@ export function fitConstantTempo(analysis: BeatAnalysis, factor: number, beatUni
   return fitConstantFromGrid(grid, beatUnit)
 }
 
+/** 局部速度趋势：用于发现「整体虽然都在 ±12% 容差内，但一路渐快 / 渐慢或明显分段变速」的歌 */
+export interface TempoTrend {
+  /** p10–p90 局部速度的跨度（相对局部速度中位数的比例，例如 0.09 = 9%） */
+  spread: number
+  /** 线性趋势在整首上的变化比例（正数 = 越来越快，如 0.08 = 加快 8%） */
+  slope: number
+  /** 参与统计的局部窗口数（每 20 秒一个窗口） */
+  windows: number
+}
+
+const TREND_WINDOW_SECONDS = 20
+const TREND_MIN_GAPS = 6
+const TREND_MIN_WINDOWS = 3
+/** 只看中位速度 0.75–1.33 倍范围内的局部窗口，忽略局部八度误判（70↔140） */
+const TREND_OCTAVE_LOW = 0.75
+const TREND_OCTAVE_HIGH = 1.33
+/** 有明显速度趋势：局部跨度 ≥5% 且整首趋势 ≥4%；或局部跨度本身 ≥15%（如 A→B→A） */
+const TREND_SPREAD_WITH_SLOPE = 0.05
+const TREND_SLOPE_MIN = 0.04
+const TREND_SPREAD_STEP = 0.15
+
+function medianOf(values: number[]): number {
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = sorted.length >> 1
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
+
+/** 从已经平滑/倍频换算好的拍点里算局部速度趋势（返回 null 表示窗口太少，无法判断） */
+function trendFromBeats(beats: number[]): TempoTrend | null {
+  const gaps: number[] = []
+  for (let i = 1; i < beats.length; i++) {
+    const g = beats[i] - beats[i - 1]
+    if (Number.isFinite(g) && g > 1e-6) gaps.push(g)
+  }
+  if (gaps.length < TREND_MIN_GAPS * TREND_MIN_WINDOWS) return null
+  const global = 60 / medianOf(gaps)
+  if (!(global > 0)) return null
+  const bins = new Map<number, number[]>()
+  for (let i = 0; i < gaps.length; i++) {
+    const mid = (beats[i] + beats[i + 1]) / 2
+    const k = Math.floor(mid / TREND_WINDOW_SECONDS)
+    const list = bins.get(k)
+    if (list) list.push(60 / gaps[i])
+    else bins.set(k, [60 / gaps[i]])
+  }
+  let local: { t: number; bpm: number }[] = []
+  for (const [k, values] of bins) {
+    if (values.length < TREND_MIN_GAPS) continue
+    const bpm = medianOf(values)
+    if (bpm >= global * TREND_OCTAVE_LOW && bpm <= global * TREND_OCTAVE_HIGH) {
+      local.push({ t: k * TREND_WINDOW_SECONDS, bpm })
+    }
+  }
+  if (local.length < TREND_MIN_WINDOWS) return null
+  local.sort((a, b) => a.t - b.t)
+  const vals = local.map((x) => x.bpm).sort((a, b) => a - b)
+  const m = medianOf(vals)
+  if (!(m > 0)) return null
+  const p10 = vals[Math.floor((vals.length - 1) * 0.1)]
+  const p90 = vals[Math.floor((vals.length - 1) * 0.9)]
+  let mt = 0
+  let mb = 0
+  for (const x of local) {
+    mt += x.t
+    mb += x.bpm
+  }
+  mt /= local.length
+  mb /= local.length
+  let num = 0
+  let den = 0
+  for (const x of local) {
+    num += (x.t - mt) * (x.bpm - mb)
+    den += (x.t - mt) ** 2
+  }
+  const slopeBpmPerSec = den > 0 ? num / den : 0
+  const span = Math.max(1, local[local.length - 1].t - local[0].t)
+  return {
+    spread: (p90 - p10) / m,
+    slope: (slopeBpmPerSec * span) / m,
+    windows: local.length,
+  }
+}
+
 /**
- * 自动判断这首歌该用恒速还是跟随拍点：恒速拟合能覆盖至少 85% 的拍点时选恒速；
- * 速度渐快 / 渐慢 / 分段变速 / 大量拍点持续偏离恒速网格时选跟随拍点。
+ * 这首歌的局部速度趋势（用和跟随拍点相同的平滑后拍点计算）。
+ * 返回 null 表示歌太短，窗口数不够。
+ */
+export function tempoTrend(analysis: BeatAnalysis, factor: number): TempoTrend | null {
+  const grid = prepareBeatGrid(analysis, factor)
+  if (!grid) return null
+  return trendFromBeats(smoothBeatIntervals(grid.beats))
+}
+
+function isVariableTrend(trend: TempoTrend | null): boolean {
+  if (!trend) return false
+  return (
+    (trend.spread >= TREND_SPREAD_WITH_SLOPE && Math.abs(trend.slope) >= TREND_SLOPE_MIN) ||
+    trend.spread >= TREND_SPREAD_STEP
+  )
+}
+
+/** 在已经算好的拍点与恒速拟合上判断模式：间隔在容差内、但一路渐快/渐慢也算变速 */
+function decideTempoMode(grid: PreparedBeatGrid, fit: ConstantTempoFit | null): TempoMode {
+  if (!fit || fit.inlierRatio < CONSTANT_MIN_INLIER_RATIO) return 'follow'
+  const trend = trendFromBeats(smoothBeatIntervals(grid.beats))
+  return isVariableTrend(trend) ? 'follow' : 'constant'
+}
+
+/**
+ * 自动判断这首歌该用恒速还是跟随拍点：
+ * - 恒速拟合覆盖不到 85% 拍点 → 跟随拍点；
+ * - 间隔都在容差内、但局部速度一路渐快/渐慢（≥5% 跨度且 ≥4% 趋势），或明显分段变化（≥15% 跨度）→ 跟随拍点；
+ * - 其余选恒速。
  */
 export function suggestTempoMode(analysis: BeatAnalysis, factor: number): TempoMode {
-  const fit = fitConstantTempo(analysis, factor, 4)
-  return fit && fit.inlierRatio >= CONSTANT_MIN_INLIER_RATIO ? 'constant' : 'follow'
+  const grid = prepareBeatGrid(analysis, factor)
+  if (!grid) return 'follow'
+  const fit = fitConstantFromGrid(grid, 4)
+  return decideTempoMode(grid, fit)
 }
 
 /**
@@ -317,8 +429,7 @@ export function buildTempo(
   if (!grid) return null
   const requested = opts.mode ?? 'auto'
   const fit = fitConstantFromGrid(grid, beatUnit)
-  const mode: TempoMode =
-    requested === 'auto' ? (fit && fit.inlierRatio >= CONSTANT_MIN_INLIER_RATIO ? 'constant' : 'follow') : requested
+  const mode: TempoMode = requested === 'auto' ? decideTempoMode(grid, fit) : requested
   if (mode === 'constant' && fit) {
     return { model: { kind: 'fixed', bpm: fit.bpm, offset: fit.offset }, beatsPerBar: grid.beatsPerBar, mode }
   }

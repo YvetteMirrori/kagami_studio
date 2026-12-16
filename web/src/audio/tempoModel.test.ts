@@ -1,7 +1,10 @@
 ﻿import { describe, expect, it } from 'vitest'
 
 import type { BeatAnalysis } from './tempo'
-import { buildTempo, buildTrack, fitConstantTempo, suggestTempoFactor, suggestTempoMode } from './tempoModel'
+import { buildTempo, buildTrack, fitConstantTempo, suggestTempoFactor, suggestTempoMode, tempoTrend } from './tempoModel'
+import atamanAcoustic from './__fixtures__/ataman-acoustic.json'
+import belayaKoshka from './__fixtures__/belaya-koshka.json'
+import beryozy from './__fixtures__/beryozy.json'
 
 /**
  * 造一个 BeatAnalysis 的辅助。
@@ -314,5 +317,89 @@ describe('拍号分组修正', () => {
     expect(built!.mode).toBe('constant')
     if (built!.model.kind !== 'fixed') return
     expect(built!.model.bpm).toBeCloseTo(76, 6)
+  })
+})
+
+describe('局部速度趋势（渐变/分段变速）', () => {
+  it('整首渐快但仍全部落在 ±12% 恒速容差内：趋势检测判为跟随拍点', () => {
+    const beats = [0]
+    for (let i = 0; i < 200; i++) beats.push(beats[beats.length - 1] + (0.54 - (0.06 * i) / 199))
+    const a = analysis(beats)
+    // 每个拍间隔都在中位间隔 ±12% 内：只看恒速拟合的 inlier 覆盖率会误判成恒速
+    expect(fitConstantTempo(a, 1, 4)!.inlierRatio).toBeGreaterThanOrEqual(0.85)
+    const trend = tempoTrend(a, 1)
+    expect(trend).not.toBeNull()
+    expect(trend!.windows).toBeGreaterThanOrEqual(3)
+    expect(trend!.spread).toBeGreaterThan(0.05)
+    expect(trend!.slope).toBeGreaterThan(0.04)
+    expect(suggestTempoMode(a, 1)).toBe('follow')
+    const built = buildTempo(a, 1, 'test.wav', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('follow')
+    expect(built!.model.kind).toBe('track')
+  })
+
+  it('长一点的恒速歌带轻微局部波动：仍在恒速范围，不误判成变速', () => {
+    const beats = [0]
+    let t = 0
+    for (let i = 0; i < 160; i++) {
+      // 约 120 BPM，局部 ±1.5% 的轻微抖动（像演奏中的自然呼吸，但不足以算变速）
+      t += 0.5 * (1 + 0.015 * Math.sin(i * 0.35))
+      beats.push(t)
+    }
+    const a = analysis(beats)
+    expect(suggestTempoMode(a, 1)).toBe('constant')
+    const trend = tempoTrend(a, 1)
+    expect(trend).not.toBeNull()
+    expect(trend!.spread).toBeLessThan(0.05)
+  })
+
+})
+
+describe('真实歌曲变速回归（拍点夹具）', () => {
+  it('Атаман (Acoustic Version)：约 91→103 BPM 的渐快判为跟随拍点', () => {
+    const a = atamanAcoustic as BeatAnalysis
+    expect(suggestTempoFactor(a)).toBe(1)
+    const trend = tempoTrend(a, 1)
+    expect(trend).not.toBeNull()
+    expect(trend!.spread).toBeGreaterThanOrEqual(0.05)
+    expect(trend!.slope).toBeGreaterThanOrEqual(0.04)
+    expect(suggestTempoMode(a, 1)).toBe('follow')
+    const built = buildTempo(a, 1, 'ataman-acoustic', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('follow')
+    expect(built!.model.kind).toBe('track')
+    expect(built!.beatsPerBar).toBe(4)
+  })
+
+  it('Белая кошка：约 152→172 BPM 的分段变化判为跟随拍点', () => {
+    const a = belayaKoshka as BeatAnalysis
+    expect(suggestTempoFactor(a)).toBe(1)
+    const trend = tempoTrend(a, 1)
+    expect(trend).not.toBeNull()
+    expect(trend!.spread).toBeGreaterThanOrEqual(0.05)
+    expect(trend!.slope).toBeGreaterThanOrEqual(0.04)
+    expect(suggestTempoMode(a, 1)).toBe('follow')
+    const built = buildTempo(a, 1, 'belaya-koshka', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('follow')
+    expect(built!.model.kind).toBe('track')
+  })
+
+  it('Берёзы - Lube：局部误检造成约 6.5% 的局部跨度但没有趋势，仍判恒速', () => {
+    const a = beryozy as BeatAnalysis
+    expect(suggestTempoFactor(a)).toBe(0.5)
+    const trend = tempoTrend(a, 0.5)
+    expect(trend).not.toBeNull()
+    expect(trend!.spread).toBeLessThan(0.08)
+    expect(Math.abs(trend!.slope)).toBeLessThan(0.04)
+    expect(suggestTempoMode(a, 0.5)).toBe('constant')
+    const built = buildTempo(a, 0.5, 'beryozy', { beatUnit: 4 })
+    expect(built).not.toBeNull()
+    expect(built!.mode).toBe('constant')
+    expect(built!.model.kind).toBe('fixed')
+    if (built!.model.kind !== 'fixed') return
+    expect(built!.model.bpm).toBeCloseTo(118.03, 1)
+    expect(built!.beatsPerBar).toBe(3)
   })
 })
