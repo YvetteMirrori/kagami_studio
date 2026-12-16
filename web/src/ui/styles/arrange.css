@@ -311,8 +311,8 @@ button.ms.solo-on {
 
 .hscroll-row {
   height: 14px;
-  border-bottom: none;
-  border-top: 1px solid #111;
+  border-top: none;
+  border-bottom: 1px solid #111;
 }
 
 .hscroll {
@@ -333,8 +333,8 @@ button.ms.solo-on {
 
 .playhead {
   position: absolute;
-  top: 0;
-  bottom: 14px;
+  top: 14px;
+  bottom: 0;
   left: 0;
   width: 1px;
   background: var(--playhead);

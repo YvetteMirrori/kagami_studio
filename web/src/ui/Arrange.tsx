@@ -127,6 +127,20 @@ export default function Arrange() {
 
   return (
     <div className="arrange" ref={lanesRef}>
+      <div className="arr-row hscroll-row">
+        <div className="arr-head" />
+        <div
+          className="hscroll"
+          ref={scrollbarRef}
+          onScroll={(e) => {
+            scrollingRef.current = true
+            setScrollT(e.currentTarget.scrollLeft / zoom - 2)
+            requestAnimationFrame(() => (scrollingRef.current = false))
+          }}
+        >
+          <div style={{ width: (projectLen + 60) * zoom + laneW, height: 1 }} />
+        </div>
+      </div>
       <div className="arr-row ruler-row">
         <CornerHead count={doc.tracks.length} />
         <Ruler view={view} />
@@ -164,20 +178,6 @@ export default function Arrange() {
         <div className="stage">
           <div className="arr-head stage-head" />
           <MascotStage on={ui.mascots} />
-        </div>
-      </div>
-      <div className="arr-row hscroll-row">
-        <div className="arr-head" />
-        <div
-          className="hscroll"
-          ref={scrollbarRef}
-          onScroll={(e) => {
-            scrollingRef.current = true
-            setScrollT(e.currentTarget.scrollLeft / zoom - 2)
-            requestAnimationFrame(() => (scrollingRef.current = false))
-          }}
-        >
-          <div style={{ width: (projectLen + 60) * zoom + laneW, height: 1 }} />
         </div>
       </div>
       <Playhead viewRef={viewRef} playing={playing} setScrollT={setScrollT} />
