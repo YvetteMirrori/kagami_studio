@@ -58,6 +58,8 @@
 导入歌曲 → 一键扒歌 → 升降调到自己的调 → 对歌词 → 看音高线、跟唱录音 → 导出伴奏
 ```
 
+从「文件 → 导入音频」选择 `.ncm` 文件，或直接拖进窗口，就能导入网易云音乐歌曲。内含 MP3 时直接提取，内含 FLAC 时在本机转为 320 kbps MP3。保存工程时会打包 MP3，原 `.ncm` 文件保持不变。
+
 ### 一键扒歌
 
 点控制条上的「一键扒歌」，依次完成三步：
@@ -317,6 +319,8 @@ kagami_studio/
 | 和弦识别 | [BTC](https://github.com/jayg996/BTC-ISMIR19)（代码在 `server/app/btc/`） | MIT | 后端 |
 | 人声音高识别 | [torchcrepe](https://github.com/maxrmorrison/torchcrepe) | MIT | 后端 |
 | 瞬变检测 | [librosa](https://github.com/librosa/librosa) | ISC | 后端 |
+| NCM 音频提取 | [ncmdump-js](https://www.npmjs.com/package/ncmdump-js) | MIT | 前端 |
+| FLAC 转 MP3 编码 | [@breezystack/lamejs](https://www.npmjs.com/package/@breezystack/lamejs) | LGPL-3.0 | 前端 |
 | 变速不变调、移调 | [Signalsmith Stretch](https://signalsmith-audio.co.uk/code/stretch/) | MIT | 前端 |
 | 播放引擎 | [Tone.js](https://tonejs.github.io/) | MIT | 前端 |
 | 波形 | [wavesurfer.js](https://wavesurfer.xyz/) | BSD-3-Clause | 前端 |
