@@ -1,5 +1,6 @@
 package studio.kagami.tablet;
 
+import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -29,6 +30,12 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ShellThemePlugin.class);
         registerPlugin(AppIconPlugin.class);
         registerPlugin(LanDiscoveryPlugin.class);
+        // 手机连接后是面板控制台，不能沿用平板的 sensorLandscape 锁定。
+        // 最小宽度 < 600dp 的设备跟随系统方向/自动旋转；平板仍保持横屏，避免
+        // 主机的编排与检查器被强制挤进竖屏。网页侧会按短边自行切换手机面板外壳。
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        }
         // 在 super.onCreate 之前按上次保存的主题把窗口底色画好：WebView 还没跑起来，
         // 这段窗口期露出来的就是这里的颜色。不设的话浅色用户每次启动先闪一下深色。
         // 注意只能设颜色——DecorView 这会儿还不存在，碰 getInsetsController() 会崩。

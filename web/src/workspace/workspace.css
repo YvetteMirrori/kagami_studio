@@ -800,3 +800,90 @@
 .shell.phone-guest.remote-module-stage .module-toast {
   bottom: calc(6.2rem + env(safe-area-inset-bottom));
 }
+
+/* 手机横屏：可用高度很短，传输条收成一行、面板页签改为左侧竖栏，
+   把高度留给当前面板；竖屏仍保持两行传输条和底部页签。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .shell.phone-guest .control-bar.remote-control-bar.remote-control-compact {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--s8);
+    row-gap: 0.2rem;
+    padding-top: 0.22rem;
+    padding-bottom: 0.22rem;
+  }
+  .shell.phone-guest .remote-compact-row:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .shell.phone-guest .remote-compact-row-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .shell.phone-guest .remote-compact-row .remote-status {
+    flex: 0 1 auto;
+    max-width: 13em;
+  }
+  .shell.phone-guest .remote-compact-row .remote-stage-toggle {
+    margin-left: 0;
+  }
+  .shell.phone-guest .phone-panel-empty {
+    overflow-y: auto;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    padding: 0.9rem 1.25rem calc(0.9rem + env(safe-area-inset-bottom));
+  }
+  .shell.phone-guest .phone-panel-empty p,
+  .shell.phone-guest .phone-panel-empty span {
+    max-width: 34rem;
+  }
+  .shell.phone-guest.remote-module-stage .module-toast {
+    bottom: calc(3.2rem + env(safe-area-inset-bottom));
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    justify-content: flex-start;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0.35rem 0.3rem calc(0.35rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .bottom-tab-list {
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    gap: 0.3rem;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .module-tab-wrap {
+    width: 100%;
+    justify-content: center;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .side-tab.side-bottom {
+    flex: 1;
+    border-radius: var(--r6) 0 0 var(--r6);
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .module-tab-grip {
+    border-radius: 0 var(--r6) var(--r6) 0;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom > .editor-pane {
+    grid-column: 2;
+    grid-row: 1;
+    height: auto;
+    min-height: 0;
+    order: 0;
+  }
+}
