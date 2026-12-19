@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 扫描电脑主机上的协同邀请二维码（应用内扫码连接） -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <!-- 跟唱录音 -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- 让 WebView 能申请音频焦点、设置低延迟输出 -->
@@ -28,6 +30,8 @@
     <!-- 平板是主要目标：没有麦克风也能看谱、播放、看音高线 -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <application
         android:allowBackup="true"

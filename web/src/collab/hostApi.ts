@@ -2,7 +2,7 @@
 
 import { apiUrl } from '../apiBase'
 import { gatewayRequest } from './client'
-import type { ComputeNode, HostStartInfo, HostState, PairingInfo } from './protocol'
+import type { ComputeNode, HostStartInfo, HostState, PairingInfo, UsbSetupResult } from './protocol'
 
 async function mainJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
@@ -39,6 +39,11 @@ export async function startHostGateway(name: string): Promise<HostStartInfo> {
 
 export async function stopHostGateway(): Promise<void> {
   await mainJson<unknown>('/api/collab/host/stop', { method: 'POST' })
+}
+
+/** 手动重新为当前 USB 设备配置 adb reverse（主机开启期间可用）。 */
+export async function configureHostUsb(): Promise<UsbSetupResult> {
+  return mainJson<UsbSetupResult>('/api/collab/host/usb/configure', { method: 'POST' })
 }
 
 export async function fetchMainHealth(): Promise<Record<string, unknown> | null> {

@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 import json
+import socket
 import threading
 import time
 import urllib.error
@@ -12,14 +13,18 @@ import urllib.request
 from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import uvicorn
 
 from app.collab.app import create_collab_app
 from app.collab.blobs import BlobError, BlobStore
+from app.collab.discovery import LanBeacon
 from app.collab.jobs import JobManager
+from app.collab.net import classify_ip
 from app.collab.runtime import CollabError, CollabRuntime
+from app.collab.usb import configure_usb_reverse
 
 HOST_TOKEN = "test-host-token-123456"
 
@@ -49,9 +54,9 @@ def http_json_error(base: str, method: str, path: str, body: object | None = Non
 
 
 @contextmanager
-def run_gateway(runtime: CollabRuntime):
+def run_gateway(runtime: CollabRuntime, app=None):
     config = uvicorn.Config(
-        create_collab_app(runtime),
+        app if app is not None else create_collab_app(runtime),
         host="127.0.0.1",
         port=0,
         log_level="warning",
@@ -421,3 +426,70 @@ def test_remote_compute_node_routes_jobs(tmp_path: Path):
     finally:
         fake.shutdown()
         fake.server_close()
+
+
+def test_guest_web_serving(tmp_path: Path):
+    """协同网关可直接托管前端：/guest/ 访客入口、相对资源与绝对 /assets 都可用。"""
+    web = tmp_path / "web"
+    (web / "assets").mkdir(parents=True)
+    (web / "index.html").write_text("<!doctype html><title>guest-app</title>", encoding="utf-8")
+    (web / "logo.png").write_bytes(b"PNG")
+    (web / "assets" / "app.js").write_text("console.log(1)", encoding="utf-8")
+    runtime = make_runtime(tmp_path)
+    with run_gateway(runtime, create_collab_app(runtime, web_dir=web)) as (base, _port):
+        with urllib.request.urlopen(base + "/guest/", timeout=10) as resp:
+            assert resp.status == 200
+            assert "guest-app" in resp.read().decode("utf-8")
+        with urllib.request.urlopen(base + "/guest/logo.png", timeout=10) as resp:
+            assert resp.read() == b"PNG"
+        with urllib.request.urlopen(base + "/assets/app.js", timeout=10) as resp:
+            assert resp.read() == b"console.log(1)"
+        with urllib.request.urlopen(base + "/logo.png", timeout=10) as resp:
+            assert resp.read() == b"PNG"
+        # 访客前端不遮挡 /api
+        status, pong = http_json(base, "GET", "/api/collab/ping")
+        assert status == 200 and pong["app"] == "kagami_studio_collab"
+
+
+def test_network_classification_usb_and_udp_discovery(tmp_path: Path):
+    assert classify_ip("192.168.137.1")[0] == "hotspot"
+    assert classify_ip("192.168.1.20")[0] == "lan"
+    assert classify_ip("100.64.0.7")[0] == "tailscale"
+    assert classify_ip("8.8.8.8")[0] == "other"
+
+    calls: list[list[str]] = []
+
+    def runner(args, **kwargs):
+        calls.append(list(args))
+        if args[1:] == ["devices"]:
+            return SimpleNamespace(returncode=0, stdout="List of devices attached\nSER123\tdevice\nBAD1\tunauthorized\n", stderr="")
+        if "reverse" in args:
+            return SimpleNamespace(returncode=0 if "SER123" in args else 1, stdout="", stderr="" if "SER123" in args else "failed")
+        return SimpleNamespace(returncode=1, stdout="", stderr="unexpected")
+
+    usb = configure_usb_reverse(18766, adb_path="C:/fake/adb.exe", runner=runner)
+    assert usb["available"] is True and usb["ports"] == [18766]
+    by_serial = {d["serial"]: d for d in usb["devices"]}
+    assert by_serial["SER123"]["reversed"] is True
+    assert by_serial["BAD1"]["reversed"] is False and by_serial["BAD1"]["error"]
+    assert ["C:/fake/adb.exe", "-s", "SER123", "reverse", "tcp:18766", "tcp:18766"] in calls
+
+    # adb 可执行文件缺失/启动失败时只返回错误，不影响主机模式
+    result = configure_usb_reverse(18766, adb_path="C:/fake/adb.exe", runner=lambda *a, **k: (_ for _ in ()).throw(FileNotFoundError("adb")))
+    assert result["available"] is True and result["error"] and result["devices"] == []
+
+    beacon = LanBeacon("host-test", "测试主机", 18766, addresses=[], discovery_port=0)
+    status = beacon.start()
+    try:
+        assert status["running"] is True, status
+        probe_port = int(status["port"])
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as client:
+            client.settimeout(3)
+            client.sendto(json.dumps({"kagami": "collab.discover", "v": 1}).encode("utf-8"), ("127.0.0.1", probe_port))
+            data, _addr = client.recvfrom(4096)
+        message = json.loads(data.decode("utf-8"))
+        assert message["kagami"] == "collab.host"
+        assert message["id"] == "host-test" and message["name"] == "测试主机" and message["port"] == 18766
+    finally:
+        beacon.stop()
+    assert beacon.status()["running"] is False

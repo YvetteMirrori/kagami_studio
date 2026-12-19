@@ -8,11 +8,14 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
 from .blobs import BlobError
@@ -24,7 +27,35 @@ def _http_error(err: CollabError) -> HTTPException:
     return HTTPException(status_code=err.status, detail=err.message)
 
 
-def create_collab_app(runtime: CollabRuntime) -> FastAPI:
+def _resolve_web_dir(web_dir: str | Path | None = None) -> Path | None:
+    """找到浏览器访客前端（web/dist 或桌面版的 app/web）。
+
+    优先显式传入/环境变量 KAGAMI_WEB_DIST；否则按仓库开发布局和桌面打包布局猜。
+    """
+    candidates: list[Path] = []
+    if web_dir is not None:
+        candidates.append(Path(web_dir))
+    override = os.environ.get("KAGAMI_WEB_DIST") or os.environ.get("KAGAMI_WEB_DIR")
+    if override:
+        candidates.append(Path(override))
+    here = Path(__file__).resolve()
+    # 开发仓库：<repo>/server/app/collab/app.py → <repo>/web/dist
+    # 桌面版：<app>/server/app/collab/app.py → <app>/web
+    candidates += [
+        here.parents[3] / "web" / "dist",
+        here.parents[3] / "web",
+        Path.cwd() / "web" / "dist",
+    ]
+    for candidate in candidates:
+        try:
+            if (candidate / "index.html").is_file():
+                return candidate
+        except OSError:
+            continue
+    return None
+
+
+def create_collab_app(runtime: CollabRuntime, web_dir: str | Path | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         runtime.bind_loop(asyncio.get_running_loop())
@@ -272,5 +303,44 @@ def create_collab_app(runtime: CollabRuntime) -> FastAPI:
             pass
         finally:
             await runtime.unregister(conn)
+
+    # ── 浏览器免安装访客页面 ──
+    # 网关同时托管构建好的前端：GET /guest/ 返回 index.html，前端检测到 /guest 路径后
+    # 进入浏览器访客流程（读取邀请码 -> 配对 -> 只读副本 + 远端控制）。所有接口路由都在
+    # 这些挂载之前注册，/api 与 /ws 优先匹配。
+    resolved_web = _resolve_web_dir(web_dir)
+    if resolved_web is not None and (resolved_web / "assets").is_dir():
+        index_file = resolved_web / "index.html"
+
+        @app.get("/", include_in_schema=False)
+        async def guest_root():
+            return RedirectResponse(url="/guest/", status_code=307)
+
+        @app.get("/guest", include_in_schema=False)
+        async def guest_entry_redirect():
+            return RedirectResponse(url="/guest/", status_code=307)
+
+        @app.get("/guest/", include_in_schema=False)
+        async def guest_entry():
+            return FileResponse(index_file, media_type="text/html", headers={"Cache-Control": "no-cache"})
+
+        # 前端里的 ./logo.png 等相对路径在 /guest/ 下会请求 /guest/logo.png；同时保留
+        # /assets 挂载，因为 Vite 构建产物使用绝对 /assets/... 路径。
+        app.mount("/guest", StaticFiles(directory=resolved_web, html=True), name="collab-guest-root")
+        app.mount("/assets", StaticFiles(directory=resolved_web / "assets"), name="collab-guest-assets")
+
+        @app.get("/{asset_name}", include_in_schema=False)
+        async def guest_root_asset(asset_name: str):
+            if asset_name == "index.html" or not re.fullmatch(r"[A-Za-z0-9._-]+", asset_name):
+                raise HTTPException(status_code=404)
+            path = resolved_web / asset_name
+            if not path.is_file():
+                raise HTTPException(status_code=404)
+            return FileResponse(path)
+    else:
+        @app.get("/guest", include_in_schema=False)
+        @app.get("/guest/", include_in_schema=False)
+        async def guest_unavailable():
+            raise HTTPException(status_code=404, detail="浏览器访客前端尚未构建：请先运行 npm run build，或在桌面版中使用")
 
     return app

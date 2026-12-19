@@ -3,13 +3,30 @@
  * 和平板连接主机（地址 + 配对码、等待批准、断开）。
  */
 
-import { useState } from 'react'
+import QRCode from 'qrcode'
+import { useEffect, useState } from 'react'
 
 import { isNativeApp } from '../platform/saveFile'
 import { Button, Section, Toggle } from '../ui/controls'
 import CollabJobs from './CollabJobs'
+import { normalizeHostUrl } from './client'
 import { useCollab } from './context'
 import { capabilitySummary } from './capabilities'
+import { discoverNearbyHosts, type NearbyHost } from './discovery'
+import { buildInviteUrl, parseInviteLink } from './invite'
+import QrScannerOverlay from './QrScannerOverlay'
+import type { UsbSetupResult } from './protocol'
+
+function usbStatusText(usb: UsbSetupResult | undefined): string {
+  if (!usb) return '等待主机启动'
+  if (!usb.available) return usb.error || '未找到 adb（可安装 Android platform-tools 或设置 KAGAMI_ADB）'
+  if (usb.error) return usb.error
+  if (usb.devices.length === 0) return '未发现 USB 调试设备；连接平板并允许 USB 调试后可重试'
+  const reversed = usb.devices.filter((d) => d.reversed).length
+  const failed = usb.devices.filter((d) => !d.reversed)
+  if (failed.length === 0) return `已为 ${reversed} 台 USB 设备自动配置 adb reverse`
+  return `已配置 ${reversed} 台，${failed.length} 台失败：${failed.map((d) => `${d.serial} ${d.error || d.state}`).join('；')}`
+}
 
 function permissionsText(permissions: string[]): string {
   const names: Record<string, string> = {
@@ -23,22 +40,35 @@ function permissionsText(permissions: string[]): string {
 }
 
 const LAST_HOST_URL_KEY = 'kagami.collab.lastHostUrl'
+const INVITE_CHOICE_KEY = 'kagami.collab.inviteChoice'
+const INVITE_CUSTOM_KEY = 'kagami.collab.inviteCustomBase'
 
-function rememberedHostUrl(): string {
+function readLocal(key: string): string {
   try {
-    return localStorage.getItem(LAST_HOST_URL_KEY) || ''
+    return localStorage.getItem(key) || ''
   } catch {
     return ''
   }
 }
 
-function rememberHostUrl(url: string): void {
+function writeLocal(key: string, value: string): void {
   try {
-    localStorage.setItem(LAST_HOST_URL_KEY, url)
+    if (value) localStorage.setItem(key, value)
+    else localStorage.removeItem(key)
   } catch {
     /* ignore */
   }
 }
+
+function rememberedHostUrl(): string {
+  return readLocal(LAST_HOST_URL_KEY)
+}
+
+function rememberHostUrl(url: string): void {
+  writeLocal(LAST_HOST_URL_KEY, url)
+}
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
 export default function CollabSettings() {
   const { host, guest } = useCollab()
@@ -48,6 +78,16 @@ export default function CollabSettings() {
   const [nodeUrl, setNodeUrl] = useState('')
   const [nodeName, setNodeName] = useState('')
   const [nodeBusy, setNodeBusy] = useState(false)
+  const [nearbyHosts, setNearbyHosts] = useState<NearbyHost[]>([])
+  const [discovering, setDiscovering] = useState(false)
+  const [discoverError, setDiscoverError] = useState<string | null>(null)
+  const [scanning, setScanning] = useState(false)
+  const [scanError, setScanError] = useState<string | null>(null)
+  const [inviteChoice, setInviteChoice] = useState(() => readLocal(INVITE_CHOICE_KEY) || 'auto')
+  const [customBase, setCustomBase] = useState(() => readLocal(INVITE_CUSTOM_KEY))
+  const [qr, setQr] = useState<{ url: string; data: string; error: string | null } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const [usbBusy, setUsbBusy] = useState(false)
 
   const hostState = host.state
   const guestState = guest.state
@@ -55,6 +95,108 @@ export default function CollabSettings() {
   const devices = hostState.gateway?.devices ?? []
   const pending = hostState.gateway?.pending ?? []
   const computeNodes = hostState.gateway?.nodes ?? []
+  const addressOptions = hostState.info?.addresses?.length
+    ? hostState.info.addresses.map((a) => ({ url: a.url, label: `${a.label} · ${a.ip}` }))
+    : (hostState.info?.lanUrls ?? []).map((url) => ({ url, label: '局域网' }))
+  const effectiveInviteChoice =
+    inviteChoice === 'custom'
+      ? 'custom'
+      : addressOptions.some((o) => o.url === inviteChoice)
+        ? inviteChoice
+        : 'auto'
+  const autoBase = addressOptions[0]?.url ?? ''
+  const selectedBase = effectiveInviteChoice === 'custom' ? customBase.trim() : effectiveInviteChoice === 'auto' ? autoBase : effectiveInviteChoice
+  let inviteBase = ''
+  try {
+    inviteBase = selectedBase ? normalizeHostUrl(selectedBase) : ''
+  } catch {
+    inviteBase = ''
+  }
+  const inviteUrl = inviteBase && pairing?.code ? buildInviteUrl(inviteBase, pairing.code) : ''
+
+  useEffect(() => {
+    if (!inviteUrl) return
+    let alive = true
+    void QRCode.toDataURL(inviteUrl, {
+      width: 260,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#111318', light: '#ffffff' },
+    })
+      .then((data) => {
+        if (alive) setQr({ url: inviteUrl, data, error: null })
+      })
+      .catch((err: unknown) => {
+        if (alive) setQr({ url: inviteUrl, data: '', error: messageOf(err) })
+      })
+    return () => {
+      alive = false
+    }
+  }, [inviteUrl])
+
+  const setInviteBaseChoice = (value: string) => {
+    setInviteChoice(value)
+    writeLocal(INVITE_CHOICE_KEY, value)
+  }
+
+  const updateCustomBase = (value: string) => {
+    setCustomBase(value)
+    writeLocal(INVITE_CUSTOM_KEY, value)
+    if (value.trim()) {
+      setInviteChoice('custom')
+      writeLocal(INVITE_CHOICE_KEY, 'custom')
+    }
+  }
+
+  const copyInviteLink = async () => {
+    if (!inviteUrl) return
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    } catch {
+      setQr((prev) => (prev && prev.url === inviteUrl ? { ...prev, error: '复制失败，请手动选中邀请链接复制' } : prev))
+    }
+  }
+
+  const findNearbyHosts = async () => {
+    if (discovering) return
+    setDiscovering(true)
+    setDiscoverError(null)
+    try {
+      const hosts = await discoverNearbyHosts()
+      setNearbyHosts(hosts)
+      if (hosts.length === 0) setDiscoverError('未发现附近主机：请确认电脑已开启主机模式，且平板与电脑在同一局域网或热点下')
+    } catch (err) {
+      setDiscoverError(messageOf(err))
+    } finally {
+      setDiscovering(false)
+    }
+  }
+
+  const handleScanResult = (text: string) => {
+    setScanning(false)
+    const invite = parseInviteLink(text)
+    if (!invite) {
+      setScanError('二维码不是有效的 Kagami 协同邀请链接，请扫描电脑「设置 → 多设备协同」中的二维码')
+      return
+    }
+    setScanError(null)
+    setHostUrl(invite.hostUrl)
+    rememberHostUrl(invite.hostUrl)
+    setPairCode(invite.code)
+    void guest.actions.pair(invite.hostUrl, invite.code)
+  }
+
+  const retryUsb = async () => {
+    if (usbBusy) return
+    setUsbBusy(true)
+    try {
+      await host.actions.configureUsb()
+    } finally {
+      setUsbBusy(false)
+    }
+  }
 
   const addComputeNode = async () => {
     if (!nodeUrl.trim() || nodeBusy) return
@@ -85,6 +227,10 @@ export default function CollabSettings() {
         : hostState.sync === 'error'
           ? '工程同步失败'
           : '等待设备连接后自动同步'
+
+  const usb = hostState.info?.usb
+  const discovery = hostState.info?.discovery
+  const inviteQr = qr && qr.url === inviteUrl ? qr : null
 
   return (
     <div className="collab-settings">
@@ -150,7 +296,7 @@ export default function CollabSettings() {
       ) : (
         <Section
           title="连接到电脑主机"
-          hint="先在电脑上开启主机模式，再把电脑显示的地址和 6 位配对码填到这里。主机批准后，平板会自动载入电脑当前的工程并进入远端查看/控制。"
+          hint="先在电脑上开启主机模式。可以扫描电脑上的邀请二维码，或填写地址和 6 位配对码；主机批准后，平板会自动载入电脑当前的工程并进入远端查看/控制。"
         >
           {guestState.status === 'pairing' || guestState.status === 'pending' || guestState.pending ? (
             <div className="collab-card">
@@ -166,6 +312,48 @@ export default function CollabSettings() {
             </div>
           ) : (
             <div className="collab-form">
+              {native && (
+                <div className="collab-connect-tools">
+                  <div className="collab-btn-row">
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        setScanError(null)
+                        setScanning(true)
+                      }}
+                    >
+                      扫码连接
+                    </Button>
+                    <Button disabled={discovering} onClick={() => void findNearbyHosts()}>
+                      {discovering ? '正在搜索附近主机…' : '搜索附近主机'}
+                    </Button>
+                  </div>
+                  <p className="collab-hint">
+                    扫描电脑主机上的邀请二维码，或搜索同一局域网/热点中已开启主机模式的电脑；也可以让平板浏览器直接扫码打开免安装访客页面。
+                  </p>
+                  {nearbyHosts.length > 0 && (
+                    <div className="collab-nearby-list">
+                      {nearbyHosts.map((host) => (
+                        <button
+                          type="button"
+                          className="collab-nearby-host"
+                          key={`${host.id}:${host.url}`}
+                          onClick={() => {
+                            setHostUrl(host.url)
+                            rememberHostUrl(host.url)
+                            setDiscoverError(null)
+                          }}
+                        >
+                          <strong>{host.name || 'Kagami 主机'}</strong>
+                          <span>{host.url}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {discoverError && <p className="collab-err">{discoverError}</p>}
+                  {scanError && <p className="collab-err">{scanError}</p>}
+                </div>
+              )}
               <label className="collab-field">
                 <span>主机地址</span>
                 <input
@@ -206,8 +394,10 @@ export default function CollabSettings() {
           )}
           {guestState.error && <p className="collab-err">{guestState.error}</p>}
           <ul className="collab-help">
-            <li>同一局域网：直接填电脑上显示的 http://局域网 IP:18766 地址。</li>
-            <li>USB 连接：电脑执行 adb reverse tcp:18766 tcp:18766 后，地址填 http://localhost:18766。</li>
+            <li>同一局域网/热点：点「搜索附近主机」，或扫描电脑上「多设备协同」里的邀请二维码。</li>
+            <li>USB 连接：电脑开启主机模式时会自动尝试 adb reverse（可在主机设置里重试），地址填 http://localhost:18766。</li>
+            <li>跨网络：用 Tailscale、ZeroTier、WireGuard 等虚拟局域网，或让电脑通过自建反向代理/隧道暴露 18766 端口，再填对应地址。</li>
+            <li>平板浏览器或系统相机直接扫邀请二维码，可以不安装 App 打开免安装访客页面。</li>
             <li>配对请求需要电脑上的主机在「设置 → 多设备协同」里点击允许。</li>
           </ul>
         </Section>
@@ -266,6 +456,20 @@ export default function CollabSettings() {
                   <span>工程同步</span>
                   <span>{syncText}</span>
                 </div>
+                <div className="collab-kv">
+                  <span>USB 自动转发</span>
+                  <span>{usbStatusText(usb)}</span>
+                </div>
+                <div className="collab-kv">
+                  <span>附近发现</span>
+                  <span>
+                    {discovery
+                      ? discovery.running
+                        ? `已开启（UDP ${discovery.port}）`
+                        : discovery.error || '不可用'
+                      : '等待主机启动'}
+                  </span>
+                </div>
                 {capabilitySummary(hostState.gateway?.hostCapabilities) && (
                   <div className="collab-kv">
                     <span>主机能力</span>
@@ -282,11 +486,84 @@ export default function CollabSettings() {
               <div className="collab-btn-row">
                 <Button onClick={() => void host.actions.rotatePairing()}>换一个配对码</Button>
                 <Button onClick={() => void host.actions.refresh()}>刷新设备列表</Button>
+                <Button disabled={usbBusy} onClick={() => void retryUsb()}>
+                  {usbBusy ? '正在配置 USB…' : '重新配置 USB'}
+                </Button>
               </div>
               <p className="collab-help">
-                USB 连接时可在电脑执行 adb reverse tcp:18766 tcp:18766，平板地址填写 {hostState.info.localUrl}。
+                USB 连接时主机启动会自动尝试 adb reverse tcp:18766 tcp:18766（需要本机有 adb 且平板允许 USB 调试）；平板 App 地址填{' '}
+                {hostState.info.localUrl}。
               </p>
             </>
+          )}
+
+          {hostState.desired && hostState.info && (
+            <div className="collab-subsection">
+              <div className="collab-subtitle">邀请平板连接</div>
+              <p className="collab-hint">
+                平板 App 在「设置 → 多设备协同」点「扫码连接」；用平板浏览器或系统相机直接扫码，会打开免安装的浏览器访客页面。二维码里包含当前一次性配对码，主机批准后才会建立连接。
+              </p>
+              <div className="collab-invite">
+                <div className="collab-qr-wrap">
+                  {inviteUrl && inviteQr?.data ? (
+                    <img className="collab-qr" src={inviteQr.data} alt="主机邀请二维码" />
+                  ) : (
+                    <div className="collab-qr-empty">
+                      {inviteUrl ? '正在生成二维码…' : selectedBase ? '等待配对码…' : '没有可用地址，请在右侧填写自定义地址'}
+                    </div>
+                  )}
+                </div>
+                <div className="collab-invite-side">
+                  <label className="collab-field">
+                    <span>二维码 / 邀请链接使用的地址</span>
+                    <select className="collab-input" value={effectiveInviteChoice} onChange={(e) => setInviteBaseChoice(e.target.value)}>
+                      <option value="auto">自动（{addressOptions[0]?.label ?? '暂无局域网地址'}）</option>
+                      {addressOptions.map((opt) => (
+                        <option key={opt.url} value={opt.url}>
+                          {opt.label} · {opt.url}
+                        </option>
+                      ))}
+                      <option value="custom">自定义外部地址（Tailscale / 反向代理等）</option>
+                    </select>
+                  </label>
+                  {effectiveInviteChoice === 'custom' && (
+                    <label className="collab-field">
+                      <span>外部访问地址</span>
+                      <input
+                        className="collab-input"
+                        type="url"
+                        inputMode="url"
+                        placeholder="例如 https://kagami.example.com"
+                        value={customBase}
+                        onChange={(e) => updateCustomBase(e.target.value)}
+                        autoCapitalize="off"
+                        autoCorrect="off"
+                        spellCheck={false}
+                      />
+                    </label>
+                  )}
+                  {addressOptions.length === 0 && effectiveInviteChoice === 'auto' && (
+                    <p className="collab-hint">没有检测到局域网地址；可选择「自定义外部地址」填写 Tailscale/虚拟网卡或反向代理地址。</p>
+                  )}
+                  {inviteUrl ? (
+                    <>
+                      <code className="collab-address collab-invite-url">{inviteUrl}</code>
+                      <div className="collab-btn-row">
+                        <Button size="sm" onClick={() => void copyInviteLink()}>
+                          {copied ? '已复制邀请链接' : '复制邀请链接'}
+                        </Button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="collab-hint">填入可用地址后生成邀请二维码；配对码过期或点击「换一个配对码」后二维码会自动更新。</p>
+                  )}
+                  {inviteQr?.error && <p className="collab-err">{inviteQr.error}</p>}
+                  <p className="collab-hint">
+                    跨网络建议使用 Tailscale/ZeroTier/WireGuard 的虚拟网卡地址，或把自建反向代理/隧道指向本机 18766 端口后填外部 HTTPS 地址。
+                  </p>
+                </div>
+              </div>
+            </div>
           )}
 
           {hostState.desired && hostState.info && (
@@ -407,6 +684,7 @@ export default function CollabSettings() {
       {!native && guestState.mode && (
         <p className="collab-hint">当前正在查看主机工程；结束查看后才能再次开启这台电脑的主机模式。</p>
       )}
+      {scanning && <QrScannerOverlay onResult={handleScanResult} onClose={() => setScanning(false)} />}
     </div>
   )
 }

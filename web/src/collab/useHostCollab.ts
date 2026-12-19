@@ -13,10 +13,11 @@ import { isNativeApp } from '../platform/saveFile'
 import { uploadBytes } from './blobs'
 import { CollabSocket } from './client'
 import { makeDeviceInfo, platformLabel } from './device'
-import { hostEnabledPreference, readGuestConfig, setHostEnabledPreference } from './flags'
+import { hostEnabledPreference, isBrowserGuest, readGuestConfig, setHostEnabledPreference } from './flags'
 import {
   addComputeNode as apiAddComputeNode,
   approvePair as apiApprovePair,
+  configureHostUsb as apiConfigureHostUsb,
   denyPair as apiDenyPair,
   fetchHostGatewayStatus,
   fetchHostState,
@@ -60,6 +61,7 @@ export interface HostCollabActions {
   revoke: (deviceId: string) => Promise<void>
   addNode: (name: string, url: string) => Promise<boolean>
   removeNode: (nodeId: string) => Promise<boolean>
+  configureUsb: () => Promise<void>
   refresh: () => Promise<void>
 }
 
@@ -491,13 +493,27 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     }
   }
 
+  async function configureUsb(): Promise<void> {
+    try {
+      const usb = await apiConfigureHostUsb()
+      const hostInfo = infoRef.current
+      if (hostInfo) {
+        const next = { ...hostInfo, usb }
+        infoRef.current = next
+        setInfo(next)
+      }
+    } catch (err) {
+      setError(messageOf(err))
+    }
+  }
+
   const refresh = () => refreshGateway(true)
 
-  // 自动启动上次打开的主机模式（平板有 guest 配置时不会触发）
+  // 自动启动上次打开的主机模式（平板有 guest 配置或浏览器访客页面时不会触发）
   useEffect(() => {
     if (autoInitRef.current) return
     autoInitRef.current = true
-    if (readGuestConfig()) return
+    if (readGuestConfig() || isBrowserGuest()) return
     if (!isNativeApp() && hostEnabledPreference()) {
       // 推迟到 effect 之后启动，避免在 effect 内同步触发一串 setState
       window.setTimeout(() => void start(), 0)
@@ -548,6 +564,6 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
 
   return {
     state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, refresh },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh },
   }
 }

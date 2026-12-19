@@ -14,7 +14,7 @@ import { openProjectFile } from '../project/projectFile'
 import { downloadBytes } from './blobs'
 import { CollabSocket, fetchPairStatus, normalizeHostUrl, requestPairing } from './client'
 import { makeDeviceInfo } from './device'
-import { clearGuestConfig, readGuestConfig, saveGuestConfig, setGuestActive, type GuestConfig } from './flags'
+import { clearGuestConfig, isBrowserGuest, readGuestConfig, saveGuestConfig, setGuestActive, type GuestConfig } from './flags'
 import type { ControlCommand, GatewayMessage, SessionSnapshot, TransportState, WelcomePayload } from './protocol'
 
 export type GuestStatus = 'idle' | 'pairing' | 'pending' | 'connecting' | 'connected' | 'error'
@@ -339,6 +339,14 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
           setPending(null)
           saveGuestConfig(cfg)
           setGuestActive(true)
+          if (isBrowserGuest()) {
+            // 邀请码已兑换成设备 token，清掉地址栏里的配对码，避免刷新/断开后重复自动配对
+            try {
+              window.history.replaceState(null, '', window.location.pathname)
+            } catch {
+              /* ignore */
+            }
+          }
           latestSnapshotRef.current = null
           appliedBlobRef.current = null
           loadedRef.current = false
@@ -458,6 +466,13 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     hostOnlineRef.current = true
     setHostOnline(true)
     setHostCapabilities({})
+    if (isBrowserGuest()) {
+      try {
+        window.history.replaceState(null, '', window.location.pathname)
+      } catch {
+        /* ignore */
+      }
+    }
     // 刷新后 autosave 才会从平板本机工程恢复；远端副本从未写入本机自动保存
     window.location.reload()
   }

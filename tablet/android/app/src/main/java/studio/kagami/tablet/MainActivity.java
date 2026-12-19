@@ -28,6 +28,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(OnnxBenchPlugin.class);
         registerPlugin(ShellThemePlugin.class);
         registerPlugin(AppIconPlugin.class);
+        registerPlugin(LanDiscoveryPlugin.class);
         // 在 super.onCreate 之前按上次保存的主题把窗口底色画好：WebView 还没跑起来，
         // 这段窗口期露出来的就是这里的颜色。不设的话浅色用户每次启动先闪一下深色。
         // 注意只能设颜色——DecorView 这会儿还不存在，碰 getInsetsController() 会崩。

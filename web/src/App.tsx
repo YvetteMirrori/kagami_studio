@@ -3,8 +3,9 @@ import SignalsmithStretch from 'signalsmith-stretch'
 import * as Tone from 'tone'
 import { engine } from './audio/engine'
 import { CollabProvider } from './collab/CollabProvider'
+import BrowserGuestGate from './collab/BrowserGuestGate'
 import { useCollab } from './collab/context'
-import { isGuestActive } from './collab/flags'
+import { isBrowserGuest, isGuestActive } from './collab/flags'
 import RemoteControlBar from './collab/RemoteControlBar'
 import { beatOf, snapBeat, snapStep, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
@@ -51,6 +52,7 @@ export default function App() {
   return (
     <SessionProvider>
       <CollabProvider>
+        <BrowserGuestGate />
         <Shell />
       </CollabProvider>
     </SessionProvider>
@@ -128,8 +130,13 @@ function Shell() {
       const s = sRef.current
       const mod = e.metaKey || e.ctrlKey
       const key = e.key.toLowerCase()
+      // 浏览器访客还没拿到主机工程前，页面只是等待层，不响应本机编辑快捷键
+      if (isBrowserGuest() && !collabRef.current.guest.state.sessionLoaded) return
+      const remoteGuest = collabRef.current.guest.state.mode
       if (mod && !e.altKey && (key === 's' || key === 'o')) {
         e.preventDefault()
+        // 远端副本不是本机工程：Ctrl+S / Ctrl+O 不保存或打开本机文件
+        if (remoteGuest) return
         if (key === 'o') void run(s, () => openProject(s))
         else if (e.shiftKey) void saveAs(s)
         else void save(s)
@@ -139,7 +146,6 @@ function Shell() {
         if (isTypingTarget(target)) return
       const at = () => snapBeat(s.doc.meters, beatOf(s.doc, engine.seconds), s.ui.snap)
       const handled = () => e.preventDefault()
-      const remoteGuest = collabRef.current.guest.state.mode
       if (remoteGuest) {
         // 远端副本只读：空格/回车转成主机走带命令，其余编辑快捷键不作用在本机副本上
         if (key === ' ') {

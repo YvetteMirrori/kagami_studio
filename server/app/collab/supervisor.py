@@ -9,7 +9,6 @@ from __future__ import annotations
 
 import os
 import secrets
-import socket
 import threading
 import time
 from pathlib import Path
@@ -18,7 +17,10 @@ from typing import Any
 import uvicorn
 
 from .app import create_collab_app
+from .discovery import LanBeacon
+from .net import addresses_for_port, lan_urls_for_port
 from .runtime import CollabRuntime
+from .usb import configure_usb_reverse
 
 
 def _default_data_dir() -> Path:
@@ -29,23 +31,8 @@ def _default_data_dir() -> Path:
 
 
 def _lan_urls(port: int) -> list[str]:
-    """本机可供其它设备访问的 IPv4 地址（过滤回环）。"""
-    ips: set[str] = set()
-    try:
-        hostname = socket.gethostname()
-        for info in socket.getaddrinfo(hostname, None, socket.AF_INET):
-            ips.add(info[4][0])
-    except OSError:
-        pass
-    # 没有可路由的网卡时 getaddrinfo 可能只有回环；用 UDP connect 再探一次默认出口
-    try:
-        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
-            s.connect(("8.8.8.8", 80))
-            ips.add(s.getsockname()[0])
-    except OSError:
-        pass
-    out = sorted(ip for ip in ips if ip and not ip.startswith("127.") and ip != "0.0.0.0")
-    return [f"http://{ip}:{port}" for ip in out]
+    """本机可供其它设备访问的 IPv4 地址（兼容旧字段 lanUrls）。"""
+    return lan_urls_for_port(port)
 
 
 class CollabSupervisor:
@@ -54,6 +41,7 @@ class CollabSupervisor:
         self._server: uvicorn.Server | None = None
         self._thread: threading.Thread | None = None
         self._runtime: CollabRuntime | None = None
+        self._discovery: LanBeacon | None = None
         self._info: dict[str, Any] = {}
 
     def status(self) -> dict[str, Any]:
@@ -98,9 +86,14 @@ class CollabSupervisor:
                     pass
                 raise RuntimeError(f"协同网关无法在 {bind}:{port} 启动（端口可能被占用）")
 
+            addresses = addresses_for_port(port)
+            beacon = LanBeacon(runtime.store.host_id, runtime.host_name, port, addresses)
+            discovery_status = beacon.start()
+            usb_status = configure_usb_reverse(port)
             self._server = server
             self._thread = thread
             self._runtime = runtime
+            self._discovery = beacon
             self._info = {
                 "hostId": runtime.store.host_id,
                 "hostName": runtime.host_name,
@@ -109,12 +102,36 @@ class CollabSupervisor:
                 "hostToken": token,
                 "localUrl": f"http://127.0.0.1:{port}",
                 "lanUrls": _lan_urls(port),
+                "addresses": addresses,
+                "usb": usb_status,
+                "discovery": discovery_status,
                 "dataDir": str(data_dir),
             }
             return {"running": True, **self._info}
 
+    def configure_usb(self) -> dict[str, Any]:
+        """重新尝试为当前 USB 连接的平板配置 adb reverse（主机开启期间可手动触发）。"""
+        with self._lock:
+            if not (self._server and self._thread and self._thread.is_alive()):
+                return {
+                    "available": False,
+                    "adb": None,
+                    "ports": [],
+                    "devices": [],
+                    "error": "主机模式未开启",
+                }
+            result = configure_usb_reverse(int(self._info.get("port") or 18766))
+            self._info["usb"] = result
+            return result
+
     def stop(self) -> dict[str, Any]:
         with self._lock:
+            beacon, self._discovery = self._discovery, None
+            if beacon is not None:
+                try:
+                    beacon.stop()
+                except Exception:
+                    pass
             server = self._server
             thread = self._thread
             if server is not None:

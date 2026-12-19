@@ -63,9 +63,19 @@ export function clearGuestConfig(): void {
 
 let guestActive: boolean | null = null
 
+/**
+ * 浏览器免安装访客页面：由协同网关在 /guest/ 下托管前端。
+ * 该路径永远不承载本机工程，也不能作为主机；自动保存/恢复都必须跳过。
+ */
+export function isBrowserGuest(): boolean {
+  if (typeof window === 'undefined') return false
+  const path = window.location.pathname
+  return path === '/guest' || path === '/guest/' || path.startsWith('/guest/')
+}
+
 /** 当前页面是否正在作为主机工程的远端查看副本（用于 autosave 守卫）。 */
 export function isGuestActive(): boolean {
-  if (guestActive === null) guestActive = !!readGuestConfig()
+  if (guestActive === null) guestActive = !!readGuestConfig() || isBrowserGuest()
   return guestActive
 }
 

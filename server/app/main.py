@@ -244,6 +244,12 @@ def collab_host_stop():
     return collab_supervisor.stop()
 
 
+@app.post("/api/collab/host/usb/configure")
+def collab_host_usb_configure():
+    """重新为当前 USB 连接的 Android 设备配置 adb reverse（需要本机有 adb）。"""
+    return collab_supervisor.configure_usb()
+
+
 # 桌面版（desktop/）：前端打包好的文件由后端直接提供，网页和接口同一个地址，不需要 Vite。
 # 由启动器在加完自己的接口（检查更新等）之后调用：挂在 "/" 上的网页要放在所有接口后面
 def mount_web(web_dir: str) -> None:

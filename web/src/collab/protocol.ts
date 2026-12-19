@@ -84,6 +84,38 @@ export interface HostState {
 }
 
 /** 主后端 /api/collab/host/status 与 /start 的返回。 */
+/** 主后端识别到的可供访客连接的地址（局域网 / 热点 / Tailscale / 其它）。 */
+export interface HostAddress {
+  url: string
+  ip: string
+  kind: 'lan' | 'hotspot' | 'tailscale' | 'other' | string
+  label: string
+}
+
+export interface UsbDeviceInfo {
+  serial: string
+  state: string
+  reversed: boolean
+  error: string | null
+}
+
+/** 主机启动时自动尝试 adb reverse 的结果（没有 adb 也不影响主机运行）。 */
+export interface UsbSetupResult {
+  available: boolean
+  adb: string | null
+  ports: number[]
+  devices: UsbDeviceInfo[]
+  error: string | null
+}
+
+export interface DiscoveryStatus {
+  running: boolean
+  port: number
+  error: string | null
+  service?: string
+  targets?: string[]
+}
+
 export interface HostStartInfo {
   running: boolean
   hostId?: string
@@ -93,6 +125,9 @@ export interface HostStartInfo {
   hostToken?: string
   localUrl?: string
   lanUrls?: string[]
+  addresses?: HostAddress[]
+  usb?: UsbSetupResult
+  discovery?: DiscoveryStatus
   dataDir?: string
 }
 
