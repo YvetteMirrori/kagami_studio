@@ -763,6 +763,27 @@ const ui: Record<string, string> = {
   '速度模式': 'Modo de tempo',
   '恒速': 'Constante',
   '跟随拍点': 'Seguir pulsos',
+
+  // Módulos entre dispositivos y roles de permiso
+  '布局预设': 'Preajustes de diseño',
+  '横排': 'En fila',
+  '竖排': 'En columna',
+  '恢复默认布局': 'Restaurar diseño predeterminado',
+  '模块归属': 'Propiedad de módulos',
+  '没有模块': 'Sin módulos',
+  '召回主机': 'Recuperar al anfitrión',
+  '拖到设备卡片，或窗口边缘': 'Soltar en una tarjeta de dispositivo o en el borde de la ventana',
+  '把模块拖到目标设备卡片': 'Arrastra el módulo a una tarjeta de dispositivo de destino',
+  '只读': 'Solo lectura',
+  '允许控制': 'Permitir control',
+  '允许协作编辑': 'Permitir edición colaborativa',
+  '允许编辑': 'Permitir edición',
+  '取消编辑': 'Desactivar edición',
+  '查看主机编排': 'Ver organización del anfitrión',
+  '返回模块工作台': 'Volver al espacio de trabajo de módulos',
+  '正在载入主机工程…': 'Cargando proyecto del anfitrión…',
+  '正在更新主机工程…': 'Actualizando proyecto del anfitrión…',
+  '正在同步模块修改…': 'Sincronizando cambios de módulos…',
 }
 
 export default ui

@@ -280,6 +280,7 @@ export function Dock({
                 type="button"
                 className={`side-tab side-bottom remote-module-tab ${t.deviceOnline ? '' : 'offline'}`}
                 title={`${t.label} 在「${t.deviceName}」${t.deviceOnline ? '（在线）' : '（离线，等待重连；点击可召回）'}`}
+                aria-label={`${t.label}，在「${t.deviceName}」${t.deviceOnline ? '在线' : '离线'}；打开移动/召回菜单`}
                 onClick={(e) => onRemoteSelect?.(t.id, e)}
               >
                 <span>{t.label}</span>

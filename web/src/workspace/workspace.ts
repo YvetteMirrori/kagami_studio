@@ -84,6 +84,23 @@ export function findDevice(workspace: WorkspaceState, deviceId: string): Workspa
   return workspace.devices.find((d) => d.id === deviceId)
 }
 
+export type WorkspaceLayoutPreset = 'row' | 'column' | 'default'
+
+/**
+ * 布局预设：主机固定在原点，访客按当前顺序横排或竖排在主机旁边。
+ * default 把尺寸/位置也恢复默认，调用方同时把 layoutManual 设回 false。
+ */
+export function layoutPresetDevices(devices: WorkspaceDevice[], preset: WorkspaceLayoutPreset): WorkspaceDevice[] {
+  const hostIndex = devices.findIndex((d) => d.kind === 'host')
+  const ordered = hostIndex >= 0 ? [devices[hostIndex], ...devices.filter((_, index) => index !== hostIndex)] : devices
+  return ordered.map((device, index) => {
+    const base = { ...device, w: CARD_WIDTH, h: CARD_HEIGHT }
+    if (device.kind === 'host') return { ...base, x: 0, y: 0 }
+    if (preset === 'column') return { ...base, x: 0, y: index * (CARD_HEIGHT + CARD_GAP) }
+    return { ...base, x: index * (CARD_WIDTH + CARD_GAP), y: 0 }
+  })
+}
+
 export function nextAutoPosition(devices: WorkspaceDevice[]): { x: number; y: number } {
   if (devices.length === 0) return { x: 0, y: 0 }
   const right = Math.max(...devices.map((d) => d.x + d.w))

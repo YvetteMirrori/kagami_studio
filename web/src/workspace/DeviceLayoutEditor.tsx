@@ -105,8 +105,25 @@ export default function DeviceLayoutEditor() {
   return (
     <div className="layout-editor">
       <p className="collab-hint">
-        拖动设备卡片，摆成窗口在桌面上的实际相对位置（例如平板在电脑左侧就放到左边；主机固定在原点）。之后在任意设备按住模块页签旁的 ⠿ 手柄，把模块拖到目标设备卡片（鼠标/触控笔也可以继续拖到窗口边缘）松手即可；右击或长按页签也能直接选择目标设备。布局会自动保存并同步。手动摆过位置后，方向只按摆好的相对位置判断；还没手动摆过时，如果只有一台其它设备，朝某个空边缘拖拽会让主机自动记住它在那个方向（首次拖拽自动推断）。设备卡片上的名字可以点击「改名」修改，会用于布局、目标卡片和模块归属。
+        拖动设备卡片，摆成窗口在桌面上的实际相对位置（例如平板在电脑左侧就放到左边；主机固定在原点）。之后在任意设备按住模块页签旁的 ⠿ 手柄，把模块拖到目标设备卡片（鼠标/触控笔也可以继续拖到窗口边缘）松手即可；右击或长按页签也能直接选择目标设备。布局会保存在主机并同步到网关，换一台电脑或浏览器打开主机也能恢复；也可用下面的布局预设一键排列，或恢复默认。手动摆过位置后，方向只按摆好的相对位置判断；还没手动摆过时，如果只有一台其它设备，朝某个空边缘拖拽会让主机自动记住它在那个方向（首次拖拽自动推断）。设备卡片上的名字可以点击「改名」修改，会用于布局、目标卡片和模块归属。
       </p>
+      <div className="layout-presets" role="group" aria-label="布局预设">
+        <span>布局预设</span>
+        <button type="button" className="layout-recall" onClick={() => host.actions.applyLayoutPreset('row')}>
+          横排
+        </button>
+        <button type="button" className="layout-recall" onClick={() => host.actions.applyLayoutPreset('column')}>
+          竖排
+        </button>
+        <button
+          type="button"
+          className="layout-recall"
+          title="设备卡片回到默认位置（保留设备名称和模块归属）"
+          onClick={() => host.actions.applyLayoutPreset('default')}
+        >
+          恢复默认布局
+        </button>
+      </div>
       <div
         className="layout-canvas"
         ref={canvasRef}

@@ -8,6 +8,7 @@ import {
   directionCandidate,
   edgeDirection,
   inferDevicePosition,
+  layoutPresetDevices,
   mergeWorkspaceDevices,
   modulesOwnedBy,
   normalizeStoredWorkspace,
@@ -78,6 +79,19 @@ describe('工作区布局', () => {
     const normalized = normalizeStoredWorkspace(JSON.parse(JSON.stringify(merged)), HOST_ID, '新主机名')
     expect(normalized.devices.find((d) => d.id === 'tablet')).toMatchObject({ name: '主唱平板', nameCustom: true, canEdit: true })
     expect(normalized.devices.find((d) => d.id === HOST_ID)?.name).toBe('录音室主机')
+  })
+
+  it('横排/竖排/恢复默认把主机固定在原点，访客按顺序排列', () => {
+    const ws = twoDevices()
+    const row = layoutPresetDevices(ws.devices, 'row')
+    expect(row[0]).toMatchObject({ kind: 'host', x: 0, y: 0 })
+    expect(row[1]).toMatchObject({ x: 720 + CARD_GAP, y: 0 })
+    const column = layoutPresetDevices(ws.devices, 'column')
+    expect(column[1]).toMatchObject({ x: 0, y: 450 + CARD_GAP })
+    const reset = layoutPresetDevices([ws.devices[1], ws.devices[0]], 'default')
+    expect(reset[0].kind).toBe('host')
+    expect(reset[0]).toMatchObject({ x: 0, y: 0 })
+    expect(reset[1]).toMatchObject({ x: 720 + CARD_GAP, y: 0, w: 720, h: 450 })
   })
 
   it('方向候选选择已布置的邻居，只有一个其它设备时允许首次推断', () => {

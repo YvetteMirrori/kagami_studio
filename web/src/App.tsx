@@ -524,7 +524,7 @@ function Shell() {
         />
       )}
       {moduleToast && (
-        <div className="module-toast" role="status">
+        <div className="module-toast" role="status" aria-live="polite" aria-atomic="true">
           <span>{moduleToast.text}</span>
           {moduleToast.undo && (
             <button

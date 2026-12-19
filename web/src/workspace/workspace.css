@@ -560,3 +560,12 @@
   height: auto;
   min-height: 0;
 }
+
+.layout-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+  font-size: var(--font-xs);
+  color: var(--muted);
+}

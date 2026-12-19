@@ -80,6 +80,8 @@ export interface HostState {
   devices: DeviceSummary[]
   session: SessionSnapshot | null
   transport: TransportState | null
+  /** 网关持久保存的最近一次主机工作区（布局/模块归属）；主机可据此恢复 */
+  workspace?: unknown
   serverTime: number
 }
 
@@ -158,6 +160,8 @@ export interface WelcomePayload {
   hostCapabilities?: Record<string, unknown>
   peers?: { id: string; name: string; platform: string }[]
   pairing?: PairingInfo
+  /** 主机 welcome 中携带的持久工作区；访客不依赖它（会单独请求 workspace.state） */
+  workspace?: unknown
   serverTime?: number
 }
 

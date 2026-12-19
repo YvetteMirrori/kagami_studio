@@ -152,6 +152,31 @@ class GatewayStore:
                 rec["lastSeen"] = time.time()
                 self._save_devices()
 
+    def get_workspace(self) -> dict[str, Any] | None:
+        with self._lock:
+            raw = self._settings.get("workspace")
+            if not isinstance(raw, dict):
+                return None
+            try:
+                return json.loads(json.dumps(raw, ensure_ascii=False))
+            except (TypeError, ValueError):
+                return None
+
+    def set_workspace(self, workspace: Any) -> bool:
+        if not isinstance(workspace, dict):
+            return False
+        if not isinstance(workspace.get("devices"), list) or not isinstance(workspace.get("modules"), dict):
+            return False
+        try:
+            if len(json.dumps(workspace, ensure_ascii=False)) > 500_000:
+                return False
+        except (TypeError, ValueError):
+            return False
+        with self._lock:
+            self._settings["workspace"] = workspace
+            self._save_settings()
+            return True
+
     def update_device_permissions(self, device_id: str, permissions: list[str] | None) -> dict[str, Any] | None:
         with self._lock:
             rec = self._devices.get(device_id)

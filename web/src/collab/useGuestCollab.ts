@@ -41,6 +41,8 @@ export interface GuestCollabState {
   workspace: WorkspaceState | null
   /** 是否有本机产生、尚未被主机确认的工程修改 */
   syncing: boolean
+  /** 正在下载/应用一份新的主机工程快照 */
+  snapshotLoading: boolean
 }
 
 export interface GuestCollabActions {
@@ -77,6 +79,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const [rttMs, setRttMs] = useState<number | null>(null)
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
   const [syncing, setSyncing] = useState(false)
+  const [snapshotLoading, setSnapshotLoading] = useState(false)
 
   const configRef = useRef<GuestConfig | null>(config)
   const statusRef = useRef<GuestStatus>(status)
@@ -272,33 +275,38 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   async function doApplySnapshot(snapshot: SessionSnapshot): Promise<void> {
     const cfg = configRef.current
     if (!cfg) return
-    setError(null)
-    const bytes = await downloadBytes(cfg.hostUrl, cfg.token, snapshot.project.blob)
-    if (latestSnapshotRef.current?.project.blob !== snapshot.project.blob) return
-    if (configRef.current !== cfg) return
+    setSnapshotLoading(true)
     try {
-      engine.pause()
-    } catch {
-      /* 引擎还没启动过 */
-    }
-    loadedRef.current = false
-    setSessionLoaded(false)
-    const file = new File([bytes], snapshot.project.name || 'host.kagami', { type: 'application/zip' })
-    applyingRemoteRef.current = true
-    try {
-      await openProjectFile(sessionRef.current.latest(), file)
+      setError(null)
+      const bytes = await downloadBytes(cfg.hostUrl, cfg.token, snapshot.project.blob)
+      if (latestSnapshotRef.current?.project.blob !== snapshot.project.blob) return
+      if (configRef.current !== cfg) return
+      try {
+        engine.pause()
+      } catch {
+        /* 引擎还没启动过 */
+      }
+      loadedRef.current = false
+      setSessionLoaded(false)
+      const file = new File([bytes], snapshot.project.name || 'host.kagami', { type: 'application/zip' })
+      applyingRemoteRef.current = true
+      try {
+        await openProjectFile(sessionRef.current.latest(), file)
+      } finally {
+        applyingRemoteRef.current = false
+      }
+      if (configRef.current !== cfg) return
+      clearGuestPendingDocFields()
+      appliedBlobRef.current = snapshot.project.blob
+      loadedRef.current = true
+      setSessionLoaded(true)
+      // 工程刚 dispatch 进 React state，等引擎的 setTracks effect 跑完再跟上主机走带
+      window.setTimeout(() => {
+        if (loadedRef.current) requestGuestSync()
+      }, 150)
     } finally {
-      applyingRemoteRef.current = false
+      setSnapshotLoading(false)
     }
-    if (configRef.current !== cfg) return
-    clearGuestPendingDocFields()
-    appliedBlobRef.current = snapshot.project.blob
-    loadedRef.current = true
-    setSessionLoaded(true)
-    // 工程刚 dispatch 进 React state，等引擎的 setTracks effect 跑完再跟上主机走带
-    window.setTimeout(() => {
-      if (loadedRef.current) requestGuestSync()
-    }, 150)
   }
 
   function queueGuestSnapshot(snapshot: SessionSnapshot | null | undefined): void {
@@ -720,6 +728,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       rttMs,
       workspace,
       syncing,
+      snapshotLoading,
     },
     actions: { pair, cancelPairing, disconnect, sendControl, requestModuleMove },
   }

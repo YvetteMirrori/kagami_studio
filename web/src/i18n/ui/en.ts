@@ -763,6 +763,27 @@ const ui: Record<string, string> = {
   '速度模式': 'Tempo mode',
   '恒速': 'Constant',
   '跟随拍点': 'Follow beats',
+
+  // 跨设备模块与新权限角色（原有语言包没有的词条；其它语言未补时回落中文）
+  '布局预设': 'Layout presets',
+  '横排': 'Row',
+  '竖排': 'Column',
+  '恢复默认布局': 'Reset layout',
+  '模块归属': 'Module ownership',
+  '没有模块': 'No modules',
+  '召回主机': 'Recall to host',
+  '拖到设备卡片，或窗口边缘': 'Drop on a device card or at the window edge',
+  '把模块拖到目标设备卡片': 'Drag the module onto a target device card',
+  '只读': 'View only',
+  '允许控制': 'Allow control',
+  '允许协作编辑': 'Allow editing',
+  '允许编辑': 'Allow editing',
+  '取消编辑': 'Disable editing',
+  '查看主机编排': 'View host arrange',
+  '返回模块工作台': 'Back to module workspace',
+  '正在载入主机工程…': 'Loading host project…',
+  '正在更新主机工程…': 'Updating host project…',
+  '正在同步模块修改…': 'Syncing module edits…',
 }
 
 export default ui

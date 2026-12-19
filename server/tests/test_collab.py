@@ -378,6 +378,10 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
                     )
                     ws_broadcast = await recv_until(guest, "workspace.state")
                     assert ws_broadcast["payload"] == {"revision": 2, "devices": [], "modules": {}}
+                    # 网关持久保存主机工作区，host_state 供主机换浏览器后恢复
+                    status, host_view = http_json(base, "GET", "/api/collab/host/state", token=HOST_TOKEN)
+                    assert status == 200
+                    assert host_view["workspace"] == {"revision": 2, "devices": [], "modules": {}}
 
                     # 主机随时调整已配对设备权限：在线访客立即收到 permissions.state，编辑网关开始拒绝
                     status, updated = http_json(

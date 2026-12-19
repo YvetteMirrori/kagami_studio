@@ -15,10 +15,12 @@ import { applyDocDeltaOps, docFieldPatch, sanitizeDocDeltaOps } from '../workspa
 import {
   WORKSPACE_STORAGE_KEY,
   inferDevicePosition,
+  layoutPresetDevices,
   mergeWorkspaceDevices,
   normalizeStoredWorkspace,
   workspaceContentEqual,
   type WorkspaceDirection,
+  type WorkspaceLayoutPreset,
   type WorkspacePeer,
   type WorkspaceState,
 } from '../workspace/workspace'
@@ -88,9 +90,40 @@ export interface HostCollabActions {
   setDevicePosition: (deviceId: string, x: number, y: number) => boolean
   /** 给设备起一个固定显示名（布局、目标提示和模块归属都用它） */
   renameDevice: (deviceId: string, name: string) => boolean
+  /** 横排/竖排预设，或恢复默认布局；只移动卡片、不改模块归属 */
+  applyLayoutPreset: (preset: WorkspaceLayoutPreset) => boolean
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+/** 读取本机缓存的主机工作区；缓存不存在或属于另一台主机时返回 null。 */
+function readLocalWorkspace(hostId: string, hostName: string): WorkspaceState | null {
+  try {
+    const raw = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || 'null') as unknown
+    if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { devices?: unknown }).devices)) return null
+    const list = (raw as { devices: unknown[] }).devices
+    if (
+      !list.some(
+        (d) =>
+          d &&
+          typeof d === 'object' &&
+          (d as { id?: unknown }).id === hostId &&
+          (d as { kind?: unknown }).kind === 'host',
+      )
+    ) {
+      return null
+    }
+    return normalizeStoredWorkspace(raw, hostId, hostName)
+  } catch {
+    return null
+  }
+}
+
+/** 网关存储的工作区不合法时返回 null，避免把坏数据覆盖到本机。 */
+function serverWorkspace(raw: unknown, hostId: string, hostName: string): WorkspaceState | null {
+  if (!raw || typeof raw !== 'object' || !Array.isArray((raw as { devices?: unknown }).devices)) return null
+  return normalizeStoredWorkspace(raw, hostId, hostName)
+}
 
 export function useHostCollab(): { state: HostCollabState; actions: HostCollabActions } {
   const session = useSession()
@@ -281,6 +314,18 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     return true
   }
 
+  function applyLayoutPreset(preset: WorkspaceLayoutPreset): boolean {
+    const base = workspaceRef.current
+    if (!base) return false
+    commitWorkspace({
+      ...base,
+      revision: base.revision + 1,
+      layoutManual: preset !== 'default',
+      devices: layoutPresetDevices(base.devices, preset),
+    })
+    return true
+  }
+
   function handleGuestWorkspaceMove(message: GatewayMessage): void {
     const from = typeof message.from === 'string' ? message.from : ''
     const payload = message.payload && typeof message.payload === 'object' ? (message.payload as Record<string, unknown>) : {}
@@ -375,6 +420,21 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
       const count = Array.isArray(welcome.peers) ? welcome.peers.length : 0
       peersRef.current = count
       setPeers(count)
+      // 网关保存过工作区时优先恢复它（例如换了浏览器/清了本地缓存）；本机离线期间
+      // 产生的更高 revision 布局仍然优先，连接后会推给网关。
+      const hostId = infoRef.current?.hostId || welcome.host?.id
+      const hostName = infoRef.current?.hostName || welcome.host?.name || '电脑主机'
+      const stored = hostId ? serverWorkspace(welcome.workspace, hostId, hostName) : null
+      const local = hostId ? (workspaceRef.current ?? readLocalWorkspace(hostId, hostName)) : null
+      if (stored && (!local || stored.revision >= local.revision)) {
+        workspaceRef.current = stored
+        setWorkspace(stored)
+        try {
+          localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(stored))
+        } catch {
+          /* 存不了就每次连上网关时再恢复 */
+        }
+      }
       sendHostTransport(true)
       return
     }
@@ -774,25 +834,23 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     const hostId = info?.hostId
     if (!hostId) return
     const hostName = info?.hostName || '电脑主机'
+    const stored = serverWorkspace(gateway?.workspace, hostId, hostName)
     let base = workspaceRef.current
     if (!base || !base.devices.some((d) => d.id === hostId && d.kind === 'host')) {
-      let stored: unknown = null
-      try {
-        const raw = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || 'null') as unknown
-        if (raw && typeof raw === 'object' && Array.isArray((raw as { devices?: unknown }).devices)) {
-          const list = (raw as { devices: unknown[] }).devices
-          if (list.some((d) => d && typeof d === 'object' && (d as { id?: unknown; kind?: unknown }).id === hostId && (d as { kind?: unknown }).kind === 'host')) {
-            stored = raw
-          }
-        }
-      } catch {
-        stored = null
-      }
-      base = normalizeStoredWorkspace(stored, hostId, hostName)
+      const local = readLocalWorkspace(hostId, hostName)
+      base = stored && (!local || stored.revision >= local.revision) ? stored : normalizeStoredWorkspace(local, hostId, hostName)
+      workspaceRef.current = base
+      setWorkspace(base)
+    } else if (stored && stored.revision > base.revision) {
+      // 主机在别处连上网关后保存了更新的布局：以更高 revision 的网关状态为准。
+      base = stored
       workspaceRef.current = base
       setWorkspace(base)
     }
-    const peerList: WorkspacePeer[] = gateway?.devices
+    // 网关设备列表还没取回来时不能拿空列表做合并，否则页面刷新/启动的瞬间会把
+    // 本机缓存里的设备和模块归属全部当成“已移除”。等第一次 host_state 到达后再合并。
+    if (!gateway) return
+    const peerList: WorkspacePeer[] = gateway.devices
       ? gateway.devices.map((d) => ({ id: d.id, name: d.name, online: d.online, permissions: d.permissions }))
       : []
     const merged = mergeWorkspaceDevices(base, hostId, hostName, peerList)
@@ -829,6 +887,6 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
 
   return {
     state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs, workspace },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, setDevicePermissions, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition, renameDevice },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, setDevicePermissions, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition, renameDevice, applyLayoutPreset },
   }
 }

@@ -320,6 +320,7 @@ class CollabRuntime:
             "devices": devices,
             "session": self.snapshot,
             "transport": self.transport,
+            "workspace": self.store.get_workspace(),
             "serverTime": time.time(),
         }
 
@@ -386,6 +387,7 @@ class CollabRuntime:
                     "session": self.snapshot,
                     "transport": self.transport,
                     "hostOnline": True,
+                    "workspace": self.store.get_workspace(),
                     "peers": await self._peer_list(),
                     "pairing": self._ensure_pair_code(),
                 },
@@ -467,7 +469,13 @@ class CollabRuntime:
                     await self._host_publish(conn, msg)
                 elif mtype == "transport.state":
                     await self._host_transport(conn, msg)
-                elif mtype in ("workspace.state", "session.doc.patch"):
+                elif mtype == "workspace.state":
+                    # 网关同时持久保存主机工作区，换浏览器/清缓存后主机 welcome 能恢复布局。
+                    payload = msg.get("payload")
+                    if isinstance(payload, dict):
+                        self.store.set_workspace(payload)
+                    await self._host_broadcast(conn, msg, mtype)
+                elif mtype == "session.doc.patch":
                     await self._host_broadcast(conn, msg, mtype)
                 else:
                     await self._send_error(conn, "E_UNSUPPORTED", f"主机消息不支持：{mtype}")

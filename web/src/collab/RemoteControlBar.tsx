@@ -48,6 +48,7 @@ export default function RemoteControlBar({
   else if (state.status === 'pairing' || state.status === 'pending') subtitle = '等待主机批准…'
   else if (!state.connected) subtitle = '连接已断开，正在重连…'
   else if (!state.hostOnline) subtitle = '主机离线，等待主机重新上线…'
+  else if (state.snapshotLoading) subtitle = state.sessionLoaded ? '正在更新主机工程…' : '正在载入主机工程…'
   else if (!state.sessionLoaded) subtitle = '正在载入主机工程…'
   else subtitle = state.syncing ? '远端控制 · 正在同步模块修改…' : '远端控制 · 已同步'
   const hostOnline = !!state.hostOnline && state.connected
@@ -59,7 +60,9 @@ export default function RemoteControlBar({
         <span className={`collab-dot ${hostOnline ? 'on' : ''}`} />
         <div className="remote-host">
           <div className="remote-host-name">{state.hostName || '主机'}</div>
-          <div className={`remote-host-sub ${state.status === 'error' ? 'err' : ''}`}>{subtitle}</div>
+          <div className={`remote-host-sub ${state.status === 'error' ? 'err' : ''}`} aria-live="polite">
+            {subtitle}
+          </div>
         </div>
       </div>
 
