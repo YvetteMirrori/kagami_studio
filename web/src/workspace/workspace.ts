@@ -14,8 +14,12 @@ export interface WorkspaceDevice {
   name: string
   kind: 'host' | 'guest'
   online: boolean
+  /** 该设备是否拥有 edit 权限（与在线状态无关；离线但仍有编辑权限的设备保留模块归属） */
+  canEdit: boolean
   /** 该设备当前是否允许接收模块（主机，或在线且拥有 edit 权限的访客） */
   canReceive: boolean
+  /** 主机是否给这台设备改过名字；改过的名字不会被设备 hello 上报的通用名覆盖 */
+  nameCustom: boolean
   /** 虚拟桌面里的卡片坐标与尺寸 */
   x: number
   y: number
@@ -57,7 +61,9 @@ export function defaultWorkspace(hostId: string, hostName: string): WorkspaceSta
         name: hostName || '电脑主机',
         kind: 'host',
         online: true,
+        canEdit: true,
         canReceive: true,
+        nameCustom: false,
         x: 0,
         y: 0,
         w: CARD_WIDTH,
@@ -192,9 +198,9 @@ export interface WorkspacePeer {
 }
 
 /**
- * 把网关里的已配对设备合并进工作区：保留已有卡片坐标，新设备排在右边；
- * 离线/被撤销编辑权限的设备把模块归还主机。返回的新对象不含 revision 自增，
- * 由调用方在内容比较后决定是否递增。
+ * 把网关里的已配对设备合并进工作区：保留已有卡片坐标和自定义名字，新设备排在右边。
+ * 离线设备不清空模块归属（重连后自动恢复）；只有设备被移除或失去 edit 权限时
+ * 才把模块归还主机。返回的新对象不含 revision 自增，由调用方决定是否递增。
  */
 export function mergeWorkspaceDevices(base: WorkspaceState, hostId: string, hostName: string, peers: WorkspacePeer[]): WorkspaceState {
   const previous = new Map(base.devices.map((d) => [d.id, d]))
@@ -202,10 +208,12 @@ export function mergeWorkspaceDevices(base: WorkspaceState, hostId: string, host
   const devices: WorkspaceDevice[] = [
     {
       id: hostId,
-      name: hostName || hostPrev?.name || '电脑主机',
+      name: hostPrev?.nameCustom ? hostPrev.name : hostName || hostPrev?.name || '电脑主机',
       kind: 'host',
       online: true,
+      canEdit: true,
       canReceive: true,
+      nameCustom: hostPrev?.nameCustom === true,
       x: hostPrev?.x ?? 0,
       y: hostPrev?.y ?? 0,
       w: hostPrev?.w ?? CARD_WIDTH,
@@ -222,12 +230,16 @@ export function mergeWorkspaceDevices(base: WorkspaceState, hostId: string, host
       x = pos.x
       y = pos.y
     }
+    const online = Boolean(peer.online)
+    const canEdit = Array.isArray(peer.permissions) && peer.permissions.includes('edit')
     devices.push({
       id: peer.id,
-      name: (peer.name || prev?.name || peer.id).slice(0, 128),
+      name: (prev?.nameCustom ? prev.name : peer.name || prev?.name || peer.id).slice(0, 128),
       kind: 'guest',
-      online: Boolean(peer.online),
-      canReceive: Boolean(peer.online) && Array.isArray(peer.permissions) && peer.permissions.includes('edit'),
+      online,
+      canEdit,
+      canReceive: online && canEdit,
+      nameCustom: prev?.nameCustom === true,
       x,
       y,
       w: prev?.w ?? CARD_WIDTH,
@@ -238,7 +250,7 @@ export function mergeWorkspaceDevices(base: WorkspaceState, hostId: string, host
   for (const id of MODULE_IDS) {
     const owner = modules[id]
     const device = devices.find((d) => d.id === owner)
-    if (!device || (device.id !== hostId && !(device.online && device.canReceive))) modules[id] = hostId
+    if (!device || (device.id !== hostId && !device.canEdit)) modules[id] = hostId
   }
   return { revision: base.revision, layoutManual: base.layoutManual, devices, modules }
 }
@@ -255,7 +267,9 @@ export function workspaceContentEqual(a: WorkspaceState, b: WorkspaceState): boo
       x.name !== y.name ||
       x.kind !== y.kind ||
       x.online !== y.online ||
+      x.canEdit !== y.canEdit ||
       x.canReceive !== y.canReceive ||
+      x.nameCustom !== y.nameCustom ||
       x.x !== y.x ||
       x.y !== y.y ||
       x.w !== y.w ||
@@ -286,7 +300,9 @@ export function normalizeStoredWorkspace(raw: unknown, hostId: string, hostName:
         name: d.name.slice(0, 128) || d.id,
         kind: d.kind === 'guest' ? 'guest' : 'host',
         online: d.kind === 'guest' ? Boolean(d.online) : true,
-        canReceive: d.kind === 'guest' ? Boolean(d.canReceive) : true,
+        canEdit: d.kind === 'guest' ? (typeof d.canEdit === 'boolean' ? d.canEdit : Boolean(d.canReceive)) : true,
+        canReceive: d.kind === 'guest' ? Boolean(d.online) && (typeof d.canEdit === 'boolean' ? d.canEdit : Boolean(d.canReceive)) : true,
+        nameCustom: d.kind === 'guest' ? d.nameCustom === true : d.nameCustom === true,
         x: d.x!,
         y: d.y!,
         w: d.w!,

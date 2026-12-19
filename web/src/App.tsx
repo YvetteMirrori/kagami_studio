@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SignalsmithStretch from 'signalsmith-stretch'
 import * as Tone from 'tone'
 import { engine } from './audio/engine'
@@ -33,20 +33,21 @@ import { isProjectFile } from './project/projectFile'
 import AskDialog from './ui/AskDialog'
 import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
-import ContextMenu from './ui/ContextMenu'
+import ContextMenu, { type MenuItem } from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
 import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
-import { Dock } from './ui/Dock'
+import { Dock, type RemoteDockTab } from './ui/Dock'
 import Inspector from './ui/Inspector'
 import { usePanelSize } from './ui/panelSize'
 import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
 import { run } from './ui/tasks'
 import { TOOLS } from './ui/tools'
-import { moduleLabel } from './workspace/modules'
+import { MODULE_IDS, moduleLabel, type ModuleId } from './workspace/moduleIds'
 import ModuleDragOverlay from './workspace/ModuleDragOverlay'
 import { useModuleDrag } from './workspace/useModuleDrag'
 import { useModuleWorkspace } from './workspace/useModuleWorkspace'
+import type { WorkspaceState } from './workspace/workspace'
 import './ui/tokens.css'
 import './ui/daw.css'
 import './ui/controls/controls.css'
@@ -90,6 +91,105 @@ function Shell() {
   })
   const moduleTabs = moduleView.visibleModules.map((id) => ({ id, label: moduleLabel(id) }))
   const activeModule = moduleTabs.find((t) => t.id === s.ui.editor) ?? moduleTabs[0]
+  const remoteTabs: RemoteDockTab[] = !moduleView.isGuest
+    ? moduleView.remoteModules.map((rm) => ({
+        id: rm.id,
+        label: moduleLabel(rm.id),
+        deviceName: rm.deviceName,
+        deviceOnline: rm.deviceOnline,
+      }))
+    : []
+  const dropTargets = moduleView.workspace
+    ? moduleView.workspace.devices.filter((d) => d.id !== moduleView.selfId && d.online && d.canReceive)
+    : []
+  const [moduleMenu, setModuleMenu] = useState<{
+    moduleId: ModuleId
+    x: number
+    y: number
+    source: 'tab' | 'remote'
+  } | null>(null)
+  const [moduleToast, setModuleToast] = useState<{ id: number; text: string; undo?: () => void } | null>(null)
+  const moduleToastTimerRef = useRef<number | null>(null)
+  const moduleToastSeqRef = useRef(0)
+  const moduleViewRef = useRef(moduleView)
+  useLayoutEffect(() => {
+    moduleViewRef.current = moduleView
+  })
+  const prevWorkspaceRef = useRef<WorkspaceState | null>(null)
+  const showModuleToast = useCallback((text: string, undo?: () => void) => {
+    if (moduleToastTimerRef.current !== null) window.clearTimeout(moduleToastTimerRef.current)
+    const id = ++moduleToastSeqRef.current
+    setModuleToast({ id, text, undo })
+    moduleToastTimerRef.current = window.setTimeout(() => {
+      moduleToastTimerRef.current = null
+      setModuleToast((cur) => (cur?.id === id ? null : cur))
+    }, 6000)
+  }, [setModuleToast])
+  useEffect(() => {
+    return () => {
+      if (moduleToastTimerRef.current !== null) window.clearTimeout(moduleToastTimerRef.current)
+    }
+  }, [])
+  // 工作区归属变化 → 提示移动结果、给目标端自动打开新收到的模块、提供短暂撤回。
+  // 主机和访客共用这套逻辑，避免拖拽/菜单/召回/远端拖回各写一遍通知。
+  useEffect(() => {
+    const ws = moduleView.workspace
+    const prev = prevWorkspaceRef.current
+    prevWorkspaceRef.current = ws
+    if (!ws || !moduleView.selfId) return
+    const selfId = moduleView.selfId
+    if (!prev) {
+      // 访客首次拿到（或刷新页面后拿到）工作区时，如果已经有分配给它的模块，
+      // 自动打开第一个，避免平板停在空编排区找不到模块。
+      if (moduleView.isGuest) {
+        const owned = MODULE_IDS.find((id) => ws.modules[id] === selfId)
+        if (owned) sRef.current.setUi({ editorOpen: true, editor: owned })
+      }
+      return
+    }
+    const changes: { id: ModuleId; prevOwner: string; newOwner: string }[] = []
+    for (const id of MODULE_IDS) {
+      const prevOwner = prev.modules[id]
+      const newOwner = ws.modules[id]
+      if (prevOwner !== newOwner) changes.push({ id, prevOwner, newOwner })
+    }
+    if (changes.length === 0) return
+    const involved = changes.filter((c) => c.prevOwner === selfId || c.newOwner === selfId)
+    if (involved.length === 0) return
+    const nameOf = (id: string) =>
+      ws.devices.find((d) => d.id === id)?.name || prev.devices.find((d) => d.id === id)?.name || '另一台设备'
+    const arrived = involved.filter((c) => c.newOwner === selfId)
+    const left = involved.filter((c) => c.prevOwner === selfId)
+    if (moduleView.isGuest && arrived.length > 0) {
+      sRef.current.setUi({ editorOpen: true, editor: arrived[0].id })
+    }
+    const parts: string[] = []
+    if (left.length === 1) parts.push(`已把「${moduleLabel(left[0].id)}」移到「${nameOf(left[0].newOwner)}」`)
+    else if (left.length > 1) parts.push(`已移出 ${left.length} 个模块`)
+    if (arrived.length === 1) parts.push(`收到模块「${moduleLabel(arrived[0].id)}」（来自「${nameOf(arrived[0].prevOwner)}」）`)
+    else if (arrived.length > 1) parts.push(`收到 ${arrived.length} 个模块`)
+    let undo: (() => void) | undefined
+    if (involved.length === 1) {
+      const change = involved[0]
+      if (change.prevOwner === selfId) {
+        // 发起方：只有主机能主动召回，访客离开自己的模块后不能强行搬回。
+        if (!moduleView.isGuest) undo = () => moduleViewRef.current.recallModule(change.id)
+      } else {
+        // 接收方：如果来源设备仍然在线且可接收，可把模块退回去。
+        const source = ws.devices.find((d) => d.id === change.prevOwner)
+        if (source && source.online && source.canReceive) {
+          undo = () => {
+            const latest = moduleViewRef.current
+            if (latest.workspace?.modules[change.id] !== latest.selfId) return
+            latest.moveModule(change.id, change.prevOwner, undefined, false)
+          }
+        }
+      }
+    }
+    showModuleToast(parts.join('；'), undo)
+    // moduleViewRef 始终持有最新值；这里只关心归属变化
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [moduleView.workspace, moduleView.isGuest, moduleView.selfId, showModuleToast])
   const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)
   const mouse = useRef({ x: 300, y: 200 })
   useEffect(() => {
@@ -275,6 +375,34 @@ function Shell() {
     }
   }
 
+  let moduleMenuItems: MenuItem[] = []
+  if (moduleMenu) {
+    const moduleId = moduleMenu.moduleId
+    if (moduleMenu.source === 'remote') {
+      const remote = moduleView.remoteModules.find((rm) => rm.id === moduleId)
+      moduleMenuItems = [
+        {
+          label: `${moduleLabel(moduleId)} · ${remote?.deviceName ?? '其它设备'}${remote ? (remote.deviceOnline ? ' · 在线' : ' · 离线') : ''}`,
+          disabled: true,
+        },
+        { separator: true },
+        { label: '召回主机', action: () => moduleViewRef.current.recallModule(moduleId) },
+      ]
+    } else {
+      moduleMenuItems = [
+        { label: `移动「${moduleLabel(moduleId)}」到…`, disabled: true },
+        ...(dropTargets.length > 0
+          ? dropTargets.map(
+              (device): MenuItem => ({
+                label: `移动到「${device.name}」`,
+                action: () => moduleViewRef.current.moveModule(moduleId, device.id, undefined, false),
+              }),
+            )
+          : [{ label: '没有可接收的在线设备', disabled: true } as MenuItem]),
+      ]
+    }
+  }
+
   return (
     <div
       className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''}`}
@@ -320,11 +448,16 @@ function Shell() {
         下方编辑部：所有下方面板（调音台 / Flex / 速度 / 和弦 / 歌词 / 音高线 /
         节拍器 / 段落）都在这一排页签里切换。点当前页签 = 收起；点别的 = 切换过去。
       */}
-      {moduleTabs.length > 0 && (
+      {(moduleTabs.length > 0 || remoteTabs.length > 0) && (
         <Dock
           side="bottom"
-          open={s.ui.editorOpen}
+          open={s.ui.editorOpen && moduleTabs.length > 0}
           tabs={moduleTabs}
+          remoteTabs={remoteTabs}
+          onRemoteSelect={(id, event) => {
+            setModuleMenu({ moduleId: id as ModuleId, x: event.clientX, y: event.clientY, source: 'remote' })
+            setToolMenu(null)
+          }}
           active={activeModule?.id}
           onSelect={(id) =>
             s.setUi((u) =>
@@ -339,8 +472,16 @@ function Shell() {
           panelClass="editor-pane"
           ariaLabel="下方面板"
           onTabDragStart={moduleView.canDrag ? startModuleDrag : undefined}
+          onTabMenu={
+            moduleView.workspace && moduleView.selfId
+              ? (id, x, y) => {
+                  setModuleMenu({ moduleId: id as ModuleId, x, y, source: 'tab' })
+                  setToolMenu(null)
+                }
+              : undefined
+          }
         >
-          <EditorPane moduleId={activeModule?.id as EditorTab | undefined} />
+          {moduleTabs.length > 0 ? <EditorPane moduleId={activeModule?.id as EditorTab | undefined} /> : null}
         </Dock>
       )}
 
@@ -358,9 +499,38 @@ function Shell() {
           }))}
         />
       )}
+      {moduleMenu && (
+        <ContextMenu
+          x={moduleMenu.x}
+          y={moduleMenu.y}
+          onClose={() => setModuleMenu(null)}
+          items={moduleMenuItems}
+        />
+      )}
+      {moduleToast && (
+        <div className="module-toast" role="status">
+          <span>{moduleToast.text}</span>
+          {moduleToast.undo && (
+            <button
+              type="button"
+              className="module-toast-action"
+              onClick={() => {
+                const undo = moduleToast.undo
+                setModuleToast(null)
+                undo?.()
+              }}
+            >
+              撤回
+            </button>
+          )}
+          <button type="button" className="module-toast-close" aria-label="关闭提示" onClick={() => setModuleToast(null)}>
+            ×
+          </button>
+        </div>
+      )}
       <StatusBar />
       <AskDialog />
-      <ModuleDragOverlay drag={moduleDrag} />
+      <ModuleDragOverlay drag={moduleDrag} targets={dropTargets} />
     </div>
   )
 }

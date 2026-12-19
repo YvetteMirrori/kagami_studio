@@ -9,14 +9,18 @@
 
 .module-tab-grip {
   flex: none;
-  width: 1.15rem;
-  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  min-height: 1.75rem;
+  padding: 0 0.2rem;
   border: 1px solid var(--line);
   border-left: none;
   border-radius: 0 var(--r6) var(--r6) 0;
   background: var(--bg2);
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: 1rem;
   line-height: 1;
   cursor: grab;
   touch-action: none;
@@ -87,6 +91,98 @@
   opacity: 0.65;
 }
 
+/* 设备目标卡片放在窗口的安全区域里，替代（而不是取代）桌面端的边缘拖拽。 */
+.module-drop-tray {
+  position: fixed;
+  left: 50%;
+  top: clamp(76px, 13vh, 140px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 760px);
+  pointer-events: none;
+}
+
+.module-drop-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.32);
+}
+
+.module-drop-title-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.module-drop-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.module-drop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  max-width: 240px;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r10);
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.36);
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+
+.module-drop-card.host {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.module-drop-card.active {
+  border-color: var(--accent);
+  background: var(--bg2);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 14px 36px rgb(0 0 0 / 0.42);
+  transform: translateY(-2px);
+}
+
+.module-drop-card.edge-target {
+  border-color: var(--accent);
+  background: var(--bg2);
+}
+
+.module-drop-card-name {
+  overflow: hidden;
+  font-size: var(--font-md);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.module-drop-card-kind {
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+
 .module-drag-ghost {
   position: fixed;
   display: flex;
@@ -113,12 +209,8 @@
 }
 
 .module-drag-hint {
-  position: fixed;
-  left: 50%;
-  top: 18px;
-  transform: translateX(-50%);
   max-width: min(86vw, 640px);
-  padding: 0.5rem 0.9rem;
+  padding: 0.45rem 0.9rem;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
   background: var(--bg1);
@@ -206,9 +298,39 @@
 }
 
 .layout-device-head strong {
+  min-width: 0;
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.layout-rename {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82em;
+  cursor: pointer;
+}
+
+.layout-rename:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.layout-device-name-input {
+  min-width: 0;
+  max-width: 55%;
+  padding: 0 0.3rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--r4);
+  background: var(--bg0);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
 }
 
 .layout-device-kind {
@@ -288,5 +410,108 @@
 
 .layout-recall:hover {
   border-color: var(--accent);
+  background: var(--bg3);
+}
+
+/* —— 底部模块栏：其它设备上的模块 / 移动提示 —— */
+
+.bottom-tab-list:empty {
+  display: none;
+}
+
+.remote-module-list {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 0.22rem;
+  max-width: 46vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-left: 0.25rem;
+  border-left: 1px dashed var(--line);
+}
+
+.remote-module-list::-webkit-scrollbar {
+  display: none;
+}
+
+.remote-module-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 16rem;
+  color: var(--text-dim);
+}
+
+.remote-module-tab:hover {
+  color: var(--text);
+}
+
+.remote-module-tab.offline {
+  opacity: 0.62;
+}
+
+.remote-module-device {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.module-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 2.6rem;
+  z-index: 3100;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(88vw, 700px);
+  padding: 0.5rem 0.65rem 0.5rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.36);
+  font-size: var(--font-sm);
+  transform: translateX(-50%);
+}
+
+.module-toast-action {
+  flex: none;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-xs);
+  cursor: pointer;
+}
+
+.module-toast-action:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.module-toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.module-toast-close:hover {
+  color: var(--text);
   background: var(--bg3);
 }

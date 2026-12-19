@@ -666,7 +666,7 @@ export default function CollabSettings() {
                   <div className="collab-device-main">
                     <div className="collab-device-name">
                       <span className={`collab-dot ${device.online ? 'on' : ''}`} />
-                      <strong>{device.name}</strong>
+                      <strong>{hostState.workspace?.devices.find((d) => d.id === device.id)?.name || device.name}</strong>
                     </div>
                     <span className="collab-device-meta">
                       {device.platform} · {device.online ? '在线' : '离线'} · {permissionsText(device.permissions)}

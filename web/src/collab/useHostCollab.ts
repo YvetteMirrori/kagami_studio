@@ -83,6 +83,8 @@ export interface HostCollabActions {
   recallModule: (moduleId: ModuleId) => void
   /** 手动摆放设备卡片（虚拟桌面坐标） */
   setDevicePosition: (deviceId: string, x: number, y: number) => boolean
+  /** 给设备起一个固定显示名（布局、目标提示和模块归属都用它） */
+  renameDevice: (deviceId: string, name: string) => boolean
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -249,6 +251,21 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
       revision: base.revision + 1,
       layoutManual: true,
       devices: base.devices.map((d) => (d.id === deviceId ? { ...d, x, y } : d)),
+    })
+    return true
+  }
+
+  function renameDevice(deviceId: string, name: string): boolean {
+    const base = workspaceRef.current
+    if (!base) return false
+    const clean = name.trim().slice(0, 40)
+    if (!clean) return false
+    const device = base.devices.find((d) => d.id === deviceId)
+    if (!device) return false
+    commitWorkspace({
+      ...base,
+      revision: base.revision + 1,
+      devices: base.devices.map((d) => (d.id === deviceId ? { ...d, name: clean, nameCustom: true } : d)),
     })
     return true
   }
@@ -776,6 +793,6 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
 
   return {
     state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs, workspace },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition, renameDevice },
   }
 }

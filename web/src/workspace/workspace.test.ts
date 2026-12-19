@@ -28,7 +28,9 @@ function twoDevices(): WorkspaceState {
         name: '平板',
         kind: 'guest',
         online: true,
+        canEdit: true,
         canReceive: true,
+        nameCustom: false,
         x: 720 + CARD_GAP,
         y: 0,
         w: 720,
@@ -49,15 +51,33 @@ describe('工作区布局', () => {
     expect(workspaceContentEqual(merged, mergeWorkspaceDevices(merged, HOST_ID, 'PC', [{ id: 'tablet', name: '平板', online: true, permissions: ['view', 'edit'] }]))).toBe(true)
   })
 
-  it('离线或没有 edit 权限的设备，其模块自动归还主机', () => {
+  it('离线设备保留模块归属，失去 edit 权限才归还主机', () => {
     const base = twoDevices()
     const moved = { ...base, modules: { ...base.modules, lyrics: 'tablet' } }
     const offline = mergeWorkspaceDevices(moved, HOST_ID, 'PC', [{ id: 'tablet', name: '平板', online: false, permissions: ['view', 'edit'] }])
-    expect(offline.modules.lyrics).toBe(HOST_ID)
-    expect(offline.devices.find((d) => d.id === 'tablet')).toMatchObject({ online: false, canReceive: false })
+    expect(offline.modules.lyrics).toBe('tablet')
+    expect(offline.devices.find((d) => d.id === 'tablet')).toMatchObject({ online: false, canEdit: true, canReceive: false })
     const noEdit = mergeWorkspaceDevices(moved, HOST_ID, 'PC', [{ id: 'tablet', name: '平板', online: true, permissions: ['view', 'control'] }])
     expect(noEdit.modules.lyrics).toBe(HOST_ID)
-    expect(noEdit.devices.find((d) => d.id === 'tablet')?.canReceive).toBe(false)
+    expect(noEdit.devices.find((d) => d.id === 'tablet')).toMatchObject({ online: true, canEdit: false, canReceive: false })
+  })
+
+  it('自定义设备名不会被设备上报的通用名称覆盖，离线和规范化后仍保留', () => {
+    const base = twoDevices()
+    const renamed = {
+      ...base,
+      devices: base.devices.map((d) => {
+        if (d.id === 'tablet') return { ...d, name: '主唱平板', nameCustom: true }
+        if (d.id === HOST_ID) return { ...d, name: '录音室主机', nameCustom: true }
+        return d
+      }),
+    }
+    const merged = mergeWorkspaceDevices(renamed, HOST_ID, '新主机名', [{ id: 'tablet', name: 'Android 设备', online: false, permissions: ['view', 'edit'] }])
+    expect(merged.devices.find((d) => d.id === 'tablet')?.name).toBe('主唱平板')
+    expect(merged.devices.find((d) => d.id === HOST_ID)?.name).toBe('录音室主机')
+    const normalized = normalizeStoredWorkspace(JSON.parse(JSON.stringify(merged)), HOST_ID, '新主机名')
+    expect(normalized.devices.find((d) => d.id === 'tablet')).toMatchObject({ name: '主唱平板', nameCustom: true, canEdit: true })
+    expect(normalized.devices.find((d) => d.id === HOST_ID)?.name).toBe('录音室主机')
   })
 
   it('方向候选选择已布置的邻居，只有一个其它设备时允许首次推断', () => {
@@ -66,7 +86,13 @@ describe('工作区布局', () => {
     expect(directionCandidate(ws, HOST_ID, 'left')).toEqual({ deviceId: 'tablet', inferred: true })
     // 平板在主机右边，平板往右边缘拖时自动推断主机在它右边
     expect(directionCandidate(ws, 'tablet', 'right')).toEqual({ deviceId: HOST_ID, inferred: true })
-    const third = { ...ws, devices: [...ws.devices, { id: 'phone', name: '手机', kind: 'guest' as const, online: true, canReceive: true, x: -700, y: 0, w: 720, h: 450 }] }
+    const third = {
+      ...ws,
+      devices: [
+        ...ws.devices,
+        { id: 'phone', name: '手机', kind: 'guest' as const, online: true, canEdit: true, canReceive: true, nameCustom: false, x: -700, y: 0, w: 720, h: 450 },
+      ],
+    }
     // 两个其它设备且没有一个在右边：不猜测
     expect(directionCandidate(third, 'tablet', 'right')).toBeNull()
     expect(directionCandidate(third, HOST_ID, 'right')).toEqual({ deviceId: 'tablet', inferred: false })
