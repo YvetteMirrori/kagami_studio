@@ -29,6 +29,7 @@ from . import memory, separate, warmup
 # 导入，这里转出一份（连同兼容别名 `_get_beat_model`），旧路径保持可用。
 from .analyze import _get_beat_model, _run_beat, beat_model_loaded, get_beat_model  # noqa: F401
 from .analyze import router as analyze_router
+from .collab.supervisor import supervisor as collab_supervisor
 from .decode import router as decode_router
 from .separate import router as separate_router
 
@@ -45,6 +46,7 @@ async def lifespan(_app: FastAPI):
         yield
     finally:
         guard.cancel()
+        collab_supervisor.stop()
 
 
 app = FastAPI(title="kagami_studio server", lifespan=lifespan)
@@ -207,6 +209,39 @@ async def set_memory_wall(request: Request):
         raise HTTPException(400, "limit_mb 必须是数字")
     enabled = bool(body.get("enabled", limit > 0))
     return memory.set_limit(limit, enabled)
+
+
+# ───────────────────────── 多机协同主机管理 ─────────────────────────
+#
+# 主后端只监听 127.0.0.1；用户打开「多设备协同」时，这里在独立端口（默认 18766）
+# 启动带配对鉴权的协同网关，并返回一次性的 host token 给本机前端。平板和其它
+# 设备只连协同网关，不会碰到本文件里未鉴权的分析接口。
+
+
+@app.get("/api/collab/host/status")
+def collab_host_status():
+    """查询协同网关是否在运行；运行中返回本机前端连接所需的 host token 和地址。"""
+    return collab_supervisor.status()
+
+
+@app.post("/api/collab/host/start")
+async def collab_host_start(request: Request):
+    """打开主机模式；body 可选 {"name": "设备名"}。"""
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    name = str(body.get("name") or "") if isinstance(body, dict) else ""
+    try:
+        return collab_supervisor.start(host_name=name)
+    except RuntimeError as err:
+        raise HTTPException(status_code=409, detail=str(err)) from err
+
+
+@app.post("/api/collab/host/stop")
+def collab_host_stop():
+    """关闭主机模式（已连接设备会被断开，已配对设备列表保留在数据目录）。"""
+    return collab_supervisor.stop()
 
 
 # 桌面版（desktop/）：前端打包好的文件由后端直接提供，网页和接口同一个地址，不需要 Vite。

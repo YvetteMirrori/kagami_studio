@@ -1,0 +1,507 @@
+/**
+ * 平板/远端查看模式：配对、连接主机、加载主机工程快照、把主机走带状态同步到本地
+ * 播放引擎，并把平板上的播放/暂停/定位命令发给主机。
+ *
+ * 主机工程只作为当前页面的远端副本存在；autosave 的 guest 守卫由 flags.ts 负责，
+ * 断开时清掉配置并刷新页面，恢复平板本机原来的工程。
+ */
+
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+
+import { engine } from '../audio/engine'
+import { useSession } from '../daw/sessionContext'
+import { openProjectFile } from '../project/projectFile'
+import { downloadBytes } from './blobs'
+import { CollabSocket, fetchPairStatus, normalizeHostUrl, requestPairing } from './client'
+import { makeDeviceInfo } from './device'
+import { clearGuestConfig, readGuestConfig, saveGuestConfig, setGuestActive, type GuestConfig } from './flags'
+import type { ControlCommand, GatewayMessage, SessionSnapshot, TransportState, WelcomePayload } from './protocol'
+
+export type GuestStatus = 'idle' | 'pairing' | 'pending' | 'connecting' | 'connected' | 'error'
+
+export interface GuestCollabState {
+  /** 当前页面是否是主机工程的远端副本（配对成功后才为 true） */
+  mode: boolean
+  config: GuestConfig | null
+  status: GuestStatus
+  connected: boolean
+  sessionLoaded: boolean
+  error: string | null
+  pending: string | null
+  hostName: string | null
+  hostOnline: boolean
+  permissions: string[]
+  transport: TransportState | null
+  rttMs: number | null
+}
+
+export interface GuestCollabActions {
+  pair: (rawUrl: string, code: string) => Promise<void>
+  cancelPairing: () => void
+  disconnect: () => Promise<void>
+  sendControl: (command: ControlCommand) => boolean
+}
+
+const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms))
+
+export function useGuestCollab(): { state: GuestCollabState; actions: GuestCollabActions } {
+  const session = useSession()
+  const sessionRef = useRef(session)
+  useLayoutEffect(() => {
+    sessionRef.current = session
+  })
+
+  const initialConfig = readGuestConfig()
+  const [config, setConfig] = useState<GuestConfig | null>(initialConfig)
+  const [status, setStatus] = useState<GuestStatus>(initialConfig ? 'connecting' : 'idle')
+  const [connected, setConnected] = useState(false)
+  const [sessionLoaded, setSessionLoaded] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [pending, setPending] = useState<string | null>(null)
+  const [hostName, setHostName] = useState<string | null>(initialConfig?.hostName ?? null)
+  const [hostOnline, setHostOnline] = useState(true)
+  const [permissions, setPermissions] = useState<string[]>([])
+  const [transport, setTransport] = useState<TransportState | null>(null)
+  const [rttMs, setRttMs] = useState<number | null>(null)
+
+  const configRef = useRef<GuestConfig | null>(config)
+  const statusRef = useRef<GuestStatus>(status)
+  const connectedRef = useRef(false)
+  const loadedRef = useRef(false)
+  const hostOnlineRef = useRef(true)
+  const permissionsRef = useRef<string[]>([])
+  const transportRef = useRef<TransportState | null>(null)
+  const socketRef = useRef<CollabSocket | null>(null)
+  const genRef = useRef(0)
+  const manualRef = useRef(false)
+  const fatalRef = useRef(false)
+  const reconnectTimerRef = useRef<number | null>(null)
+  const reconnectAttemptRef = useRef(0)
+  const pairGenRef = useRef(0)
+  const pendingRef = useRef<string | null>(null)
+  const autoInitRef = useRef(false)
+  const latestSnapshotRef = useRef<SessionSnapshot | null>(null)
+  const snapshotChainRef = useRef<Promise<void>>(Promise.resolve())
+  const appliedBlobRef = useRef<string | null>(null)
+  const syncingRef = useRef(false)
+  const syncAgainRef = useRef(false)
+
+  function setGuestStatus(next: GuestStatus): void {
+    statusRef.current = next
+    setStatus(next)
+  }
+
+  function clearReconnectTimer(): void {
+    if (reconnectTimerRef.current !== null) {
+      window.clearTimeout(reconnectTimerRef.current)
+      reconnectTimerRef.current = null
+    }
+  }
+
+  function requestGuestSync(): void {
+    if (syncingRef.current) {
+      syncAgainRef.current = true
+      return
+    }
+    syncingRef.current = true
+    void (async () => {
+      try {
+        do {
+          syncAgainRef.current = false
+          const state = transportRef.current
+          if (state && loadedRef.current) await applyGuestPlayback(state)
+        } while (syncAgainRef.current)
+      } finally {
+        syncingRef.current = false
+      }
+    })()
+  }
+
+  async function applyGuestPlayback(state: TransportState): Promise<void> {
+    const current = sessionRef.current
+    const ui = current.ui
+    const cycle = state.cycle && state.cycle.end > state.cycle.start ? { start: state.cycle.start, end: state.cycle.end } : null
+    const cycleOn = !!state.cycleOn && !!cycle
+    if (JSON.stringify(ui.cycle) !== JSON.stringify(cycle) || ui.cycleOn !== cycleOn) {
+      current.setUi({ cycle, cycleOn })
+    }
+    try {
+      if (state.playing) {
+        if (!engine.playing) {
+          engine.seek(Math.max(0, state.seconds))
+          // 自动播放策略可能让 Tone.start() 挂起；不阻塞后续状态合并
+          await Promise.race([
+            engine.play(),
+            new Promise<void>((resolve) => window.setTimeout(resolve, 800)),
+          ])
+        } else {
+          const drift = engine.heardSeconds - state.seconds
+          if (Math.abs(drift) > 0.8) engine.seek(Math.max(0, state.seconds))
+        }
+      } else {
+        if (engine.playing) engine.pause()
+        if (Math.abs(engine.seconds - state.seconds) > 0.05) engine.seek(Math.max(0, state.seconds))
+      }
+    } catch {
+      /* 浏览器暂时不允许播放：等用户点按音频解锁后下一轮状态再对齐 */
+    }
+  }
+
+  async function doApplySnapshot(snapshot: SessionSnapshot): Promise<void> {
+    const cfg = configRef.current
+    if (!cfg) return
+    setError(null)
+    const bytes = await downloadBytes(cfg.hostUrl, cfg.token, snapshot.project.blob)
+    if (latestSnapshotRef.current?.project.blob !== snapshot.project.blob) return
+    if (configRef.current !== cfg) return
+    try {
+      engine.pause()
+    } catch {
+      /* 引擎还没启动过 */
+    }
+    loadedRef.current = false
+    setSessionLoaded(false)
+    const file = new File([bytes], snapshot.project.name || 'host.kagami', { type: 'application/zip' })
+    await openProjectFile(sessionRef.current.latest(), file)
+    if (configRef.current !== cfg) return
+    appliedBlobRef.current = snapshot.project.blob
+    loadedRef.current = true
+    setSessionLoaded(true)
+    // 工程刚 dispatch 进 React state，等引擎的 setTracks effect 跑完再跟上主机走带
+    window.setTimeout(() => {
+      if (loadedRef.current) requestGuestSync()
+    }, 150)
+  }
+
+  function queueGuestSnapshot(snapshot: SessionSnapshot | null | undefined): void {
+    if (!snapshot?.project?.blob) return
+    latestSnapshotRef.current = snapshot
+    snapshotChainRef.current = snapshotChainRef.current
+      .then(async () => {
+        if (latestSnapshotRef.current?.project.blob !== snapshot.project.blob) return
+        if (loadedRef.current && appliedBlobRef.current === snapshot.project.blob) return
+        await doApplySnapshot(snapshot)
+      })
+      .catch((err) => {
+        if (latestSnapshotRef.current?.project.blob === snapshot.project.blob) {
+          setError(`加载主机工程失败：${messageOf(err)}`)
+        }
+      })
+  }
+
+  async function handleGuestMessage(message: GatewayMessage): Promise<void> {
+    if (message.type === 'welcome') {
+      const welcome = message.payload as WelcomePayload | undefined
+      if (!welcome || welcome.role !== 'guest') return
+      connectedRef.current = true
+      setConnected(true)
+      setGuestStatus('connected')
+      reconnectAttemptRef.current = 0
+      setError(null)
+      const online = !!welcome.hostOnline
+      hostOnlineRef.current = online
+      setHostOnline(online)
+      const perms = Array.isArray(welcome.permissions) ? welcome.permissions : []
+      permissionsRef.current = perms
+      setPermissions(perms)
+      if (welcome.host?.name) setHostName(welcome.host.name)
+      queueGuestSnapshot(welcome.session)
+      if (welcome.transport) {
+        transportRef.current = welcome.transport
+        setTransport(welcome.transport)
+        requestGuestSync()
+      }
+      return
+    }
+    if (message.type === 'session.snapshot') {
+      queueGuestSnapshot(message.payload as SessionSnapshot)
+      return
+    }
+    if (message.type === 'transport.state') {
+      const next = message.payload as TransportState
+      if (!next || typeof next.seconds !== 'number') return
+      transportRef.current = next
+      setTransport(next)
+      requestGuestSync()
+      return
+    }
+    if (message.type === 'host.status') {
+      const payload = message.payload as { online?: unknown } | undefined
+      const online = !!payload?.online
+      hostOnlineRef.current = online
+      setHostOnline(online)
+      if (!online) {
+        try {
+          if (engine.playing) engine.pause()
+        } catch {
+          /* ignore */
+        }
+      }
+      return
+    }
+    if (message.type === 'error') {
+      const code = message.code
+      const text = message.message || '协同主机返回错误'
+      if (code === 'E_AUTH' || code === 'E_REVOKED') {
+        fatalRef.current = true
+        connectedRef.current = false
+        setConnected(false)
+        setError(text)
+        setGuestStatus('error')
+        try {
+          if (engine.playing) engine.pause()
+        } catch {
+          /* ignore */
+        }
+      } else {
+        setError(text)
+      }
+    }
+  }
+
+  function connectGuest(target: GuestConfig): void {
+    manualRef.current = false
+    fatalRef.current = false
+    const gen = ++genRef.current
+    const old = socketRef.current
+    socketRef.current = null
+    old?.close()
+    connectedRef.current = false
+    setConnected(false)
+    setGuestStatus('connecting')
+    const device = makeDeviceInfo(undefined, target.deviceId)
+    const socket = new CollabSocket({
+      baseUrl: target.hostUrl,
+      token: target.token,
+      device,
+      role: 'guest',
+      onMessage: (message) => {
+        if (gen === genRef.current) void handleGuestMessage(message)
+      },
+      onClose: () => {
+        if (gen === genRef.current) handleGuestClose()
+      },
+      onRtt: (ms) => setRttMs(Math.round(ms)),
+    })
+    socketRef.current = socket
+    socket.connect()
+  }
+
+  function scheduleGuestReconnect(): void {
+    if (manualRef.current || fatalRef.current || !configRef.current) return
+    if (reconnectTimerRef.current !== null) return
+    const attempt = reconnectAttemptRef.current++
+    const delay = Math.min(8000, 600 * 2 ** Math.min(attempt, 4))
+    reconnectTimerRef.current = window.setTimeout(() => {
+      reconnectTimerRef.current = null
+      if (manualRef.current || fatalRef.current || !configRef.current) return
+      connectGuest(configRef.current)
+    }, delay)
+  }
+
+  function handleGuestClose(): void {
+    connectedRef.current = false
+    setConnected(false)
+    socketRef.current = null
+    if (manualRef.current || fatalRef.current || !configRef.current) return
+    setGuestStatus('connecting')
+    scheduleGuestReconnect()
+  }
+
+  async function pollPairing(url: string, requestId: string, deviceId: string, pollGen: number): Promise<void> {
+    const deadline = Date.now() + 10 * 60 * 1000
+    let failures = 0
+    while (pollGen === pairGenRef.current && Date.now() < deadline) {
+      try {
+        const result = await fetchPairStatus(url, requestId)
+        failures = 0
+        if (pollGen !== pairGenRef.current) return
+        if (result.status === 'pending') {
+          await sleep(700)
+          continue
+        }
+        if (result.status === 'approved') {
+          if (!result.token) throw new Error('主机没有返回设备令牌')
+          const cfg: GuestConfig = {
+            hostUrl: url,
+            token: result.token,
+            deviceId: result.deviceId || deviceId,
+            hostName: result.host?.name,
+            hostId: result.host?.id,
+          }
+          pendingRef.current = null
+          setPending(null)
+          saveGuestConfig(cfg)
+          setGuestActive(true)
+          latestSnapshotRef.current = null
+          appliedBlobRef.current = null
+          loadedRef.current = false
+          setSessionLoaded(false)
+          transportRef.current = null
+          setTransport(null)
+          snapshotChainRef.current = Promise.resolve()
+          configRef.current = cfg
+          setConfig(cfg)
+          setHostName(cfg.hostName ?? null)
+          connectGuest(cfg)
+          return
+        }
+        // denied / expired
+        setError(result.status === 'denied' ? '主机拒绝了配对请求' : '配对请求已过期，请重新获取配对码')
+        pendingRef.current = null
+        setPending(null)
+        setGuestStatus('error')
+        return
+      } catch (err) {
+        failures += 1
+        if (failures >= 4) {
+          if (pollGen === pairGenRef.current) {
+            setError(messageOf(err))
+            pendingRef.current = null
+            setPending(null)
+            setGuestStatus('error')
+          }
+          return
+        }
+        await sleep(1000)
+      }
+    }
+    if (pollGen === pairGenRef.current) {
+      setError('等待主机批准超时，请重试')
+      pendingRef.current = null
+      setPending(null)
+      setGuestStatus('error')
+    }
+  }
+
+  async function pair(rawUrl: string, code: string): Promise<void> {
+    const pollGen = ++pairGenRef.current
+    clearReconnectTimer()
+    setError(null)
+    setPending(null)
+    pendingRef.current = null
+    setGuestStatus('pairing')
+    let url: string
+    try {
+      url = normalizeHostUrl(rawUrl)
+    } catch (err) {
+      setError(messageOf(err))
+      setGuestStatus('error')
+      return
+    }
+    const device = makeDeviceInfo()
+    try {
+      const request = await requestPairing(url, code.trim(), device)
+      if (pollGen !== pairGenRef.current) return
+      pendingRef.current = request.requestId
+      setPending(request.requestId)
+      setGuestStatus('pending')
+      if (request.hostName) setHostName(request.hostName)
+      void pollPairing(url, request.requestId, device.id, pollGen)
+    } catch (err) {
+      if (pollGen === pairGenRef.current) {
+        setError(messageOf(err))
+        setGuestStatus('error')
+      }
+    }
+  }
+
+  function cancelPairing(): void {
+    pairGenRef.current += 1
+    pendingRef.current = null
+    setPending(null)
+    setError(null)
+    if (!configRef.current) setGuestStatus('idle')
+  }
+
+  async function disconnect(): Promise<void> {
+    manualRef.current = true
+    fatalRef.current = true
+    pairGenRef.current += 1
+    clearReconnectTimer()
+    genRef.current += 1
+    const socket = socketRef.current
+    socketRef.current = null
+    socket?.close()
+    try {
+      if (engine.playing) engine.pause()
+    } catch {
+      /* ignore */
+    }
+    configRef.current = null
+    latestSnapshotRef.current = null
+    appliedBlobRef.current = null
+    loadedRef.current = false
+    clearGuestConfig()
+    // 故意不把 guestActive 置回 false：紧接着的 beforeunload 必须跳过自动保存，
+    // 否则主机工程会覆盖平板本机原来的自动保存。刷新后模块重新初始化，配置已清空，
+    // 新的页面会按本机工程正常恢复。
+    setConfig(null)
+    setConnected(false)
+    connectedRef.current = false
+    setSessionLoaded(false)
+    setGuestStatus('idle')
+    setPending(null)
+    pendingRef.current = null
+    setError(null)
+    transportRef.current = null
+    setTransport(null)
+    setPermissions([])
+    permissionsRef.current = []
+    setHostName(null)
+    hostOnlineRef.current = true
+    setHostOnline(true)
+    // 刷新后 autosave 才会从平板本机工程恢复；远端副本从未写入本机自动保存
+    window.location.reload()
+  }
+
+  function sendControl(command: ControlCommand): boolean {
+    const socket = socketRef.current
+    if (!socket || !connectedRef.current) {
+      setError('主机当前不在线')
+      return false
+    }
+    if (!permissionsRef.current.includes('control')) {
+      setError('这台设备没有控制主机的权限')
+      return false
+    }
+    const opId = `op-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const sent = socket.send({ v: 1, type: 'control.command', id: opId, payload: command })
+    if (!sent) setError('发送控制命令失败，请检查连接')
+    return sent
+  }
+
+  // 如果上次以远端模式退出（页面刷新/重新打开），自动恢复连接
+  useEffect(() => {
+    if (autoInitRef.current) return
+    autoInitRef.current = true
+    const cfg = readGuestConfig()
+    if (!cfg) return
+    setGuestActive(true)
+    configRef.current = cfg
+    // 初始 state 已经由 readGuestConfig() 填好，这里只延后发起连接，避免 effect 内同步 setState
+    window.setTimeout(() => {
+      if (configRef.current === cfg) connectGuest(cfg)
+    }, 0)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return {
+    state: {
+      mode: !!config,
+      config,
+      status,
+      connected,
+      sessionLoaded,
+      error,
+      pending,
+      hostName,
+      hostOnline,
+      permissions,
+      transport,
+      rttMs,
+    },
+    actions: { pair, cancelPairing, disconnect, sendControl },
+  }
+}

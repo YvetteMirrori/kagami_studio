@@ -1,6 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import SignalsmithStretch from 'signalsmith-stretch'
+import * as Tone from 'tone'
 import { engine } from './audio/engine'
+import { CollabProvider } from './collab/CollabProvider'
+import { useCollab } from './collab/context'
+import { isGuestActive } from './collab/flags'
+import RemoteControlBar from './collab/RemoteControlBar'
 import { beatOf, snapBeat, snapStep, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
 import { barAtBeat, barStart } from './daw/grid'
@@ -45,18 +50,28 @@ import './ui/controls/controls.css'
 export default function App() {
   return (
     <SessionProvider>
-      <Shell />
+      <CollabProvider>
+        <Shell />
+      </CollabProvider>
     </SessionProvider>
   )
 }
 
 function Shell() {
   const s = useSession()
+  const collab = useCollab()
+  const collabRef = useRef(collab)
   const sRef = useRef(s)
   useLayoutEffect(() => {
     sRef.current = s
+    collabRef.current = collab
     // 开发时给自动测试看工程状态
-    if (import.meta.env.DEV) Object.assign(window, { __kagami: s, __kagamiLib: { placement, timeOf, beatOf, engine, SignalsmithStretch } })
+    if (import.meta.env.DEV)
+      Object.assign(window, {
+        __kagami: s,
+        __kagamiCollab: collabRef.current,
+        __kagamiLib: { placement, timeOf, beatOf, engine, SignalsmithStretch, importAudio },
+      })
   })
   const [dragOver, setDragOver] = useState(false)
   const panelSize = usePanelSize()
@@ -80,20 +95,25 @@ function Shell() {
   useEffect(() => {
     if (restored) scheduleAutosave(() => sRef.current)
   }, [restored, s.doc, s.buffers, s.ui.cycle, s.ui.cycleOn, s.ui.snap, s.ui.zoom, file])
-  const dirty = isDirty(s.doc, file)
+  const guestView = collab.guest.state.mode
+  const dirty = !guestView && isDirty(s.doc, file)
   useEffect(() => {
     document.title = `${dirty ? '● ' : ''}${documentName(s, file)} - Kagami Studio`
   })
   useEffect(() => {
     // 关网页 / 刷新：马上存一次；有没保存到文件的更改时让浏览器问一下（浏览器只允许它自己的提示框）
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      // 远端查看模式下当前工程是主机的副本：不写本地自动保存，也不弹"保存更改"
+      if (isGuestActive()) return
       flushAutosave()
       if (!restartingForUpdate && isDirty(sRef.current.doc)) {
         e.preventDefault()
         e.returnValue = ''
       }
     }
-    const onHide = () => document.visibilityState === 'hidden' && flushAutosave()
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && !isGuestActive()) flushAutosave()
+    }
     window.addEventListener('beforeunload', onBeforeUnload)
     document.addEventListener('visibilitychange', onHide)
     return () => {
@@ -119,6 +139,22 @@ function Shell() {
         if (isTypingTarget(target)) return
       const at = () => snapBeat(s.doc.meters, beatOf(s.doc, engine.seconds), s.ui.snap)
       const handled = () => e.preventDefault()
+      const remoteGuest = collabRef.current.guest.state.mode
+      if (remoteGuest) {
+        // 远端副本只读：空格/回车转成主机走带命令，其余编辑快捷键不作用在本机副本上
+        if (key === ' ') {
+          handled()
+          void Tone.start().catch(() => {})
+          collabRef.current.guest.actions.sendControl({ action: 'toggle' })
+          return
+        }
+        if (key === 'enter' || key === 'home') {
+          handled()
+          collabRef.current.guest.actions.sendControl({ action: 'seek', seconds: 0 })
+          return
+        }
+        return
+      }
       if (key === ' ') {
         handled()
         void engine.toggle()
@@ -222,7 +258,7 @@ function Shell() {
 
   return (
     <div
-      className={`shell ${dragOver ? 'drag-over' : ''}`}
+      className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''}`}
       style={{
         ['--insp-w' as string]: `${panelSize.inspW}px`,
         ['--bottom-h' as string]: `${panelSize.bottomH}px`,
@@ -238,7 +274,7 @@ function Shell() {
       onContextMenu={(e) => e.preventDefault()}
     >
       <MenuBar />
-      <ControlBar />
+      {collab.guest.state.mode ? <RemoteControlBar /> : <ControlBar />}
       <div className="main-row">
         {/*
           左侧检查器：面板挤占编排区宽度（不浮在上面），页签 + 拖动手柄在 Dock 里。

@@ -34,6 +34,7 @@ const pack: LangPack = {
     'settings.cat.keys': 'Shortcuts',
     'settings.cat.pitch': 'Pitch model',
     'settings.cat.memory': 'Memory',
+    'settings.cat.collab': 'Devices',
     'settings.cat.test': 'Testing & logs',
 
     'lang.title': 'Interface language',

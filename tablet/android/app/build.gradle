@@ -59,6 +59,13 @@ android {
         }
     }
     buildTypes {
+        debug {
+            // 开发时可以给 debug 包加后缀（gradlew assembleDebug -Pkagami.debugSuffix=.dev），
+            // 和已安装的 release 包共存，不会覆盖/清掉平板上的正式版数据。不传属性时行为不变。
+            if (project.hasProperty('kagami.debugSuffix')) {
+                applicationIdSuffix project.property('kagami.debugSuffix').toString()
+            }
+        }
         release {
             minifyEnabled false
             if (keystorePropsFile.exists()) {

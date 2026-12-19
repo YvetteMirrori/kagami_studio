@@ -39,6 +39,7 @@ const pack: LangPack = {
     'settings.cat.keys': '快捷键',
     'settings.cat.pitch': '音高模型',
     'settings.cat.memory': '内存',
+    'settings.cat.collab': '多设备协同',
     'settings.cat.test': '测试与日志',
 
     // ---- 语言 ----

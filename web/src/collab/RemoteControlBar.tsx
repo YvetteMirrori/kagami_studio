@@ -1,0 +1,116 @@
+/**
+ * 平板作为远端时替换本机控制条：所有走带按钮只向主机发命令，本机播放只跟随主机
+ * 广播的状态，不在本地产生"另一套"走带。
+ */
+
+import * as Tone from 'tone'
+
+import { usePlayhead, usePlaying } from '../audio/engine'
+import { barAtBeat, barAverageTempo, beatOf, formatPosition, formatTime } from '../daw/grid'
+import { useSession } from '../daw/sessionContext'
+import { IconLoop, IconPause, IconPlay, IconSkipStart, IconStop } from '../ui/icons'
+import { useCollab } from './context'
+
+export default function RemoteControlBar() {
+  const { guest } = useCollab()
+  const { state, actions } = guest
+  const s = useSession()
+  const playing = usePlaying()
+  const t = usePlayhead()
+  const beat = beatOf(s.doc, t)
+  const { beatsPerBar } = barAtBeat(s.doc.meters, beat)
+  const canControl = state.connected && state.sessionLoaded && state.hostOnline && state.permissions.includes('control')
+  const bpm = barAverageTempo(s.doc, t)
+
+  const send = (command: Parameters<typeof actions.sendControl>[0], unlock = true) => {
+    if (!canControl) return
+    if (unlock) void Tone.start().catch(() => {})
+    actions.sendControl(command)
+  }
+
+  const toggleCycle = () => {
+    const cycle = state.transport?.cycle ?? defaultCycle(beat, beatsPerBar)
+    send({ action: 'setCycle', cycle, cycleOn: !state.transport?.cycleOn })
+  }
+
+  let subtitle: string
+  if (state.status === 'connecting') subtitle = '正在连接主机…'
+  else if (state.status === 'error') subtitle = state.error || '连接出错'
+  else if (state.status === 'pairing' || state.status === 'pending') subtitle = '等待主机批准…'
+  else if (!state.connected) subtitle = '连接已断开，正在重连…'
+  else if (!state.hostOnline) subtitle = '主机离线，等待主机重新上线…'
+  else if (!state.sessionLoaded) subtitle = '正在载入主机工程…'
+  else subtitle = '远端控制 · 已同步'
+  const hostOnline = !!state.hostOnline && state.connected
+  const cycleOn = !!state.transport?.cycleOn
+
+  return (
+    <div className="control-bar remote-control-bar" role="toolbar" aria-label="远端主机控制">
+      <div className="cb-group remote-status">
+        <span className={`collab-dot ${hostOnline ? 'on' : ''}`} />
+        <div className="remote-host">
+          <div className="remote-host-name">{state.hostName || '主机'}</div>
+          <div className={`remote-host-sub ${state.status === 'error' ? 'err' : ''}`}>{subtitle}</div>
+        </div>
+      </div>
+
+      <div className="cb-group transport">
+        <button
+          title="主机回到开头"
+          aria-label="主机回到开头"
+          disabled={!canControl}
+          onClick={() => send({ action: 'seek', seconds: 0 })}
+        >
+          <IconSkipStart />
+        </button>
+        <button title="停止主机" aria-label="停止主机" disabled={!canControl} onClick={() => send({ action: 'stop' })}>
+          <IconStop />
+        </button>
+        <button
+          className={`play ${playing ? 'on' : ''}`}
+          title="主机播放 / 暂停"
+          aria-label={playing ? '暂停主机' : '播放主机'}
+          disabled={!canControl}
+          onClick={() => send({ action: 'toggle' })}
+        >
+          {playing ? <IconPause /> : <IconPlay />}
+        </button>
+        <button
+          className={cycleOn ? 'on cycle' : ''}
+          title="主机循环：在当前范围/小节处开启或关闭"
+          aria-label="主机循环"
+          aria-pressed={cycleOn}
+          disabled={!canControl}
+          onClick={toggleCycle}
+        >
+          <IconLoop />
+        </button>
+      </div>
+
+      <div className="lcd" aria-label="主机位置">
+        <div className="lcd-cell big" title="主机小节.拍.十六分">
+          <span className="lcd-value mono">{formatPosition(s.doc.meters, beat)}</span>
+          <span className="lcd-label">主机位置</span>
+        </div>
+        <div className="lcd-cell" title="主机时间">
+          <span className="lcd-value mono">{formatTime(t)}</span>
+          <span className="lcd-label">时间</span>
+        </div>
+        <div className="lcd-cell tempo" title="主机工程速度">
+          <span className="lcd-value mono">{bpm.toFixed(1)}</span>
+          <span className="lcd-label">BPM · 远端</span>
+        </div>
+      </div>
+
+      <div className="cb-group right remote-hint">
+        <span>平板只读跟随主机工程</span>
+        <span className="remote-hint-more">控制与配对在「设置 → 多设备协同」</span>
+      </div>
+    </div>
+  )
+}
+
+const defaultCycle = (beat: number, perBar: number) => {
+  const start = Math.max(0, Math.floor(beat / perBar) * perBar)
+  return { start, end: start + perBar * 4 }
+}

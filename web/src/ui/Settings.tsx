@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { apiUrl } from '../apiBase'
+import CollabSettings from '../collab/CollabSettings'
 import { PLUGIN_ACCEPT } from '../plugins'
 import { importFeaturePack, removeFeaturePack, useFeaturePacks } from '../features'
 import { useLang, useT } from '../i18n'
@@ -32,7 +33,25 @@ import { APP_ICONS, FONT_SIZES, appIconSrc, useAppIcon, useFontSize, useTheme } 
  * 用 Unicode 符号会在不同系统上走形。
  */
 
-type CatId = 'appearance' | 'language' | 'features' | 'keys' | 'pitch' | 'memory' | 'test'
+type CatId = 'appearance' | 'language' | 'features' | 'keys' | 'pitch' | 'memory' | 'collab' | 'test'
+
+const IconCollab = () => (
+  <svg
+    width="1em"
+    height="1em"
+    viewBox="0 0 24 24"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.8"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <rect x="3" y="4" width="13" height="10" rx="1.5" />
+    <path d="M8 18h5" />
+    <rect x="16" y="10" width="5" height="9" rx="1" />
+  </svg>
+)
 
 const CATS: { id: CatId; labelKey: string; icon: ReactNode }[] = [
   { id: 'appearance', labelKey: 'settings.cat.appearance', icon: <IconPalette /> },
@@ -41,6 +60,7 @@ const CATS: { id: CatId; labelKey: string; icon: ReactNode }[] = [
   { id: 'keys', labelKey: 'settings.cat.keys', icon: <IconKeyboard /> },
   { id: 'pitch', labelKey: 'settings.cat.pitch', icon: <IconWave /> },
   { id: 'memory', labelKey: 'settings.cat.memory', icon: <IconChip /> },
+  { id: 'collab', labelKey: 'settings.cat.collab', icon: <IconCollab /> },
   { id: 'test', labelKey: 'settings.cat.test', icon: <IconFlask /> },
 ]
 
@@ -95,6 +115,7 @@ export default function Settings({
             {cat === 'keys' && <KeysPanel />}
             {cat === 'pitch' && <PitchPanel />}
             {cat === 'memory' && <MemoryPanel />}
+            {cat === 'collab' && <CollabSettings />}
             {cat === 'test' && <TestPanel onOpenLog={() => setLogOpen(true)} />}
           </div>
         </div>

@@ -6,6 +6,7 @@
  * 音频只在第一次出现时存一次（原始文件原样存，分轨 / 录音存 WAV），之后改工程只更新工程描述，很快。
  */
 import type { Unzipped } from 'fflate'
+import { isGuestActive } from '../collab/flags'
 import type { Session } from '../daw/sessionContext'
 import { docFile, isDirty, save, saveAs, newProject, setDocFile, type ProjectHandle } from './document'
 import { applyProject, projectManifest, sourceBlob, sourcePath, stringifyManifest } from './projectFile'
@@ -61,6 +62,11 @@ let ready = false
 /** 打开网页时调用一次：有上一次的工程就恢复。返回是否恢复了 */
 export async function restoreAutosave(s: Session): Promise<boolean> {
   if (started) return false
+  // 远端查看模式下不把平板本机工程恢复进页面，避免和主机快照混在一起
+  if (isGuestActive()) {
+    ready = true
+    return false
+  }
   started = true
   try {
     return await restore(s)
@@ -143,6 +149,8 @@ export function flushAutosave(): void {
 
 async function runAutosave(): Promise<void> {
   if (!getSession || !ready) return
+  // 远端副本不写入平板本机自动保存；断开主机后的刷新会恢复本机原来的工程
+  if (isGuestActive()) return
   if (running) {
     again = true
     return

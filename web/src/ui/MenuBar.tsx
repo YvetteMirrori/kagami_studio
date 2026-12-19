@@ -21,6 +21,7 @@ import {
 } from '../daw/ops'
 import { projectEnd } from '../daw/regions'
 import { useSession, type EditorTab, type Session } from '../daw/sessionContext'
+import { useCollab } from '../collab/context'
 import { documentName, isDirty, newProject, openProject, save, saveAs, useDocFile } from '../project/document'
 import { PROJECT_EXT } from '../project/projectFile'
 import { audioAccept } from '../audio/decoders'
@@ -41,6 +42,7 @@ export default function MenuBar() {
   // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
   useKeyPlatform()
   const s = useSession()
+  const collab = useCollab()
   const [open, setOpen] = useState<{ name: string; x: number; y: number } | null>(null)
   const [audioInput, setAudioInput] = useState<HTMLInputElement | null>(null)
   const [lyricsInput, setLyricsInput] = useState<HTMLInputElement | null>(null)
@@ -60,7 +62,7 @@ export default function MenuBar() {
   const theme = useTheme()
   const group = currentGroup(s)
   const file = useDocFile()
-  const dirty = isDirty(s.doc, file)
+  const dirty = isDirty(s.doc, file) && !collab.guest.state.mode
   /** 提交改名：空名字回退到派生名（存 null），和其它操作一样可撤销 */
   const commitRename = () => {
     const v = renaming
