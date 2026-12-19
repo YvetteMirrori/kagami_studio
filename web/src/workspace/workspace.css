@@ -521,6 +521,11 @@
    剩余高度；它仍然复用 Dock 的握把、长按和右键菜单。点「查看主机编排」
    切回主机画面时这些规则自动失效。 */
 .remote-stage-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 2rem;
   border: 1px solid var(--line, #30303a);
   background: var(--panel-2, #202028);
   color: var(--text, #eee);
@@ -568,4 +573,230 @@
   gap: var(--s8);
   font-size: var(--font-xs);
   color: var(--muted);
+}
+
+/* ── 远端设备外壳：手机面板优先 ─────────────────────────────────────────
+   手机是触控面板终端，不是缩小的桌面：隐藏主机菜单/工具、检查器和音轨
+   编排，只保留紧凑状态/走带条与当前面板。平板继续使用模块工作台；主机
+   保持编排和 Inspector。手动「主机编排」切换始终保留。 */
+.menubar.remote-minimal-menubar {
+  height: 42px;
+  padding: 0 var(--s12);
+}
+.menubar.remote-minimal-menubar > .app-name,
+.menubar.remote-minimal-menubar > .menubar-item,
+.menubar.remote-minimal-menubar > .quick-divider,
+.menubar.remote-minimal-menubar > .quick-btn,
+.menubar.remote-minimal-menubar > .quick-sep,
+.menubar.remote-minimal-menubar > .menubar-center {
+  display: none;
+}
+.remote-minimal-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  flex: 1;
+  min-width: 0;
+}
+.remote-minimal-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  flex: none;
+  min-height: 2rem;
+  padding: 0 0.7em;
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.remote-minimal-settings:hover {
+  border-color: var(--accent);
+  background: var(--bg3);
+}
+.remote-minimal-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.remote-control-compact .remote-host {
+  flex: 1;
+}
+.remote-control-compact .remote-host-name {
+  font-size: 0.82rem;
+}
+.remote-control-compact .remote-host-sub {
+  font-size: 0.68rem;
+}
+.remote-control-compact .cb-group.transport button {
+  width: 2.55rem;
+  height: 2.55rem;
+}
+.remote-control-compact .lcd-cell.big .lcd-value {
+  font-size: 1.05rem;
+}
+.remote-control-compact .lcd-cell:not(.big):not(.tempo) {
+  display: none;
+}
+
+.guest-mirror-note {
+  flex: none;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.75rem;
+}
+.shell.phone-guest .main-row .dock-panel.inspector,
+.shell.phone-guest .main-row .side-rail-left {
+  display: none;
+}
+.shell.phone-guest.guest-mirror .main-row {
+  pointer-events: none;
+  user-select: none;
+}
+.phone-panel-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
+  text-align: center;
+  color: var(--muted);
+  background: var(--bg0);
+}
+.phone-panel-empty strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.phone-panel-empty p {
+  max-width: 24rem;
+  margin: 0;
+  line-height: 1.65;
+  font-size: 0.85rem;
+}
+.phone-panel-empty span {
+  max-width: 24rem;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+/* 手机面板工作台：面板页签移动到底部，并适配底部安全区。 */
+.shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs {
+  order: 2;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  margin-top: 0;
+  padding: 0.35rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg1);
+}
+.shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .bottom-tab-list {
+  flex: 0 1 auto;
+}
+.shell.phone-guest.remote-module-stage .dock-bottom > .editor-pane {
+  order: 1;
+}
+
+@media (pointer: coarse) {
+  .remote-control-compact .remote-stage-toggle {
+    min-height: 44px;
+    padding: 0.35rem 0.9rem;
+  }
+  .remote-control-compact .cb-group.transport button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .shell.phone-guest .remote-minimal-settings {
+    min-height: 40px;
+  }
+  .shell.remote-module-stage .module-tab-wrap .side-tab.side-bottom {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 0.95rem;
+  }
+  .shell.remote-module-stage .module-tab-grip {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* 手机紧凑条由两行组成：状态+切换、走带+位置/速度。比单行 flex 换行更稳，
+   不会把主机名和 BPM 挤成省略号。 */
+.control-bar.remote-control-bar.remote-control-compact {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  row-gap: 0.3rem;
+  min-height: 0;
+}
+.remote-compact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  min-width: 0;
+}
+.remote-compact-row .remote-status {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  gap: var(--s6);
+}
+.remote-compact-row .remote-stage-toggle {
+  flex: none;
+  margin-left: auto;
+}
+.remote-compact-row .cb-group.transport,
+.remote-compact-row .lcd {
+  order: 0;
+}
+.remote-compact-row .cb-group.transport {
+  flex: none;
+}
+.remote-compact-row .lcd {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 2.55rem;
+  justify-content: flex-end;
+}
+.remote-control-compact .lcd-cell,
+.remote-control-compact .lcd-cell.big,
+.remote-control-compact .lcd-cell.tempo {
+  min-width: 0;
+  padding: 0 0.38em;
+}
+.remote-control-compact .lcd-label {
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .control-bar.remote-control-compact .lcd {
+    height: 2.75rem;
+  }
+}
+
+/* 手机收到的模块提示在底部页签之上，避免挡住切换面板的入口。 */
+.shell.phone-guest .module-toast {
+  max-width: calc(100vw - 1.5rem);
+  border-radius: 1rem;
+  padding: 0.55rem 0.7rem 0.55rem 0.9rem;
+  line-height: 1.35;
+}
+.shell.phone-guest.remote-module-stage .module-toast {
+  bottom: calc(6.2rem + env(safe-area-inset-bottom));
 }

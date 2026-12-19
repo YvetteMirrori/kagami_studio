@@ -6,6 +6,7 @@ import { CollabProvider } from './collab/CollabProvider'
 import BrowserGuestGate from './collab/BrowserGuestGate'
 import { useCollab } from './collab/context'
 import { isBrowserGuest, isGuestActive } from './collab/flags'
+import { detectRemoteDeviceClass, type RemoteDeviceClass } from './collab/remoteDevice'
 import RemoteControlBar from './collab/RemoteControlBar'
 import { beatOf, snapBeat, snapStep, timeOf } from './daw/grid'
 import { placement } from './daw/regions'
@@ -53,6 +54,27 @@ import './ui/daw.css'
 import './ui/controls/controls.css'
 import './workspace/workspace.css'
 
+function currentRemoteDeviceClass(): RemoteDeviceClass {
+  const touch =
+    navigator.maxTouchPoints > 0 || (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+  return detectRemoteDeviceClass(touch, Math.min(window.innerWidth, window.innerHeight))
+}
+
+/** 当前设备作为远端访客时的默认外壳形态；窗口方向变化时重新判断。 */
+function useRemoteDeviceClass(): RemoteDeviceClass {
+  const [deviceClass, setDeviceClass] = useState<RemoteDeviceClass>(currentRemoteDeviceClass)
+  useEffect(() => {
+    const update = () => setDeviceClass(currentRemoteDeviceClass())
+    window.addEventListener('resize', update)
+    window.addEventListener('orientationchange', update)
+    return () => {
+      window.removeEventListener('resize', update)
+      window.removeEventListener('orientationchange', update)
+    }
+  }, [])
+  return deviceClass
+}
+
 export default function App() {
   return (
     <SessionProvider>
@@ -67,6 +89,7 @@ export default function App() {
 function Shell() {
   const s = useSession()
   const collab = useCollab()
+  const remoteDeviceClass = useRemoteDeviceClass()
   const collabRef = useRef(collab)
   const sRef = useRef(s)
   useLayoutEffect(() => {
@@ -214,9 +237,14 @@ function Shell() {
     if (restored) scheduleAutosave(() => sRef.current)
   }, [restored, s.doc, s.buffers, s.ui.cycle, s.ui.cycleOn, s.ui.snap, s.ui.zoom, file])
   const guestView = collab.guest.state.mode
-  const stageAvailable = guestView && collab.guest.state.sessionLoaded && moduleTabs.length > 0
+  const phoneGuest = guestView && remoteDeviceClass === 'phone'
+  // 手机始终面板优先（即使还没分到模块）；平板在拥有模块时进入模块工作台；
+  // 桌面访客没有模块时保持主机画面。
+  const panelAvailable =
+    guestView && (phoneGuest || (collab.guest.state.sessionLoaded && moduleTabs.length > 0))
   const ownedSignature = moduleTabs.map((t) => `${t.id}:${t.label}`).join(',')
-  const showGuestStage = stageAvailable && guestHostView !== ownedSignature
+  const showGuestPanel = panelAvailable && guestHostView !== ownedSignature
+  const showGuestMirror = guestView && !showGuestPanel
   const dirty = !guestView && isDirty(s.doc, file)
   useEffect(() => {
     document.title = `${dirty ? '● ' : ''}${documentName(s, file)} - Kagami Studio`
@@ -411,7 +439,7 @@ function Shell() {
 
   return (
     <div
-      className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''} ${showGuestStage ? 'remote-module-stage' : ''}`}
+      className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''} ${phoneGuest ? 'phone-guest' : ''} ${showGuestPanel ? 'remote-module-stage' : ''} ${showGuestMirror ? 'guest-mirror' : ''}`}
       style={{
         ['--insp-w' as string]: `${panelSize.inspW}px`,
         ['--bottom-h' as string]: `${panelSize.bottomH}px`,
@@ -426,15 +454,21 @@ function Shell() {
       onDrop={(e) => void onDrop(e)}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <MenuBar />
+      <MenuBar minimal={phoneGuest} />
       {collab.guest.state.mode ? (
         <RemoteControlBar
-          stageAvailable={stageAvailable}
-          stageActive={showGuestStage}
+          compact={phoneGuest}
+          stageAvailable={panelAvailable}
+          stageActive={showGuestPanel}
           onToggleStage={() => setGuestHostView((prev) => (prev === ownedSignature ? null : ownedSignature))}
         />
       ) : (
         <ControlBar />
+      )}
+      {phoneGuest && showGuestMirror && (
+        <div className="guest-mirror-note" role="note">
+          只读预览 · 主机编排
+        </div>
       )}
       <div className="main-row">
         {/*
@@ -462,10 +496,24 @@ function Shell() {
         下方编辑部：所有下方面板（调音台 / Flex / 速度 / 和弦 / 歌词 / 音高线 /
         节拍器 / 段落）都在这一排页签里切换。点当前页签 = 收起；点别的 = 切换过去。
       */}
-      {(moduleTabs.length > 0 || remoteTabs.length > 0) && (
+      {phoneGuest && showGuestPanel && moduleTabs.length === 0 && (
+        <div className="phone-panel-empty" role="status">
+          {collab.guest.state.sessionLoaded ? (
+            <>
+              <strong>等待主机分配面板</strong>
+              <p>请主机在「设置 → 多设备协同 → 跨设备模块与设备布局」里，把调音台、节拍器、歌词等模块移给这台手机。</p>
+              <span>也可以点上方「主机编排」只读查看主机画面。</span>
+            </>
+          ) : (
+            <strong>正在载入主机工程…</strong>
+          )}
+        </div>
+      )}
+
+      {(moduleTabs.length > 0 || remoteTabs.length > 0) && !(phoneGuest && showGuestMirror) && (
         <Dock
           side="bottom"
-          open={showGuestStage || (s.ui.editorOpen && moduleTabs.length > 0)}
+          open={showGuestPanel || (s.ui.editorOpen && moduleTabs.length > 0)}
           tabs={moduleTabs}
           remoteTabs={remoteTabs}
           onRemoteSelect={(id, event) => {
@@ -475,7 +523,7 @@ function Shell() {
           active={activeModule?.id}
           onSelect={(id) =>
             s.setUi((u) =>
-              showGuestStage
+              showGuestPanel
                 ? { editorOpen: true, editor: id as EditorTab }
                 : u.editorOpen && u.editor === id
                   ? { editorOpen: false }

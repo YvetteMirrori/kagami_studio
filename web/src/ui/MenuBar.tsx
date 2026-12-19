@@ -38,7 +38,7 @@ import { QuickBar, QuickConfig, useQuickActions } from './quickActions'
 import { useTheme } from './theme'
 
 /** 顶部菜单栏 */
-export default function MenuBar() {
+export default function MenuBar({ minimal = false }: { minimal?: boolean } = {}) {
   // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
   useKeyPlatform()
   const s = useSession()
@@ -180,7 +180,22 @@ export default function MenuBar() {
   }
 
   return (
-    <div className="menubar" role="menubar">
+    <div className={`menubar ${minimal ? 'remote-minimal-menubar' : ''}`} role={minimal ? 'banner' : 'menubar'}>
+      {minimal && (
+        <div className="remote-minimal-bar">
+          <button
+            type="button"
+            className="remote-minimal-settings"
+            title="打开设置"
+            aria-label="打开设置"
+            onClick={() => setSettingsOpen(true)}
+          >
+            <IconGear />
+            <span>设置</span>
+          </button>
+          <span className="remote-minimal-title">{documentName(s, file)}</span>
+        </div>
+      )}
       <button
         className={`app-name ${open?.name === '文件' ? 'open' : ''}`}
         title="Kagami Studio — 文件（新建、打开、保存、导入、导出）"

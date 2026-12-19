@@ -784,6 +784,20 @@ const ui: Record<string, string> = {
   '正在载入主机工程…': 'Loading host project…',
   '正在更新主机工程…': 'Updating host project…',
   '正在同步模块修改…': 'Syncing module edits…',
+
+  // 手机面板优先外壳
+  '只读预览 · 主机编排': 'Read-only preview · Host arrange',
+  '等待主机分配面板': 'Waiting for the host to assign panels',
+  '请主机在「设置 → 多设备协同 → 跨设备模块与设备布局」里，把调音台、节拍器、歌词等模块移给这台手机。':
+    'On the host, open “Settings → Devices → Cross-device modules & device layout” and move panels such as Mixer, Metronome, or Lyrics to this phone.',
+  '也可以点上方「主机编排」只读查看主机画面。':
+    'You can also tap “Host arrange” above to view the host screen in read-only mode.',
+  '主机编排': 'Host arrange',
+  '返回面板': 'Back to panels',
+  '打开设置': 'Open settings',
+  '设置': 'Settings',
+  '查看主机编排（只读预览）': 'View host arrange (read-only preview)',
+  '返回模块面板工作台': 'Back to module panel workspace',
 }
 
 export default ui

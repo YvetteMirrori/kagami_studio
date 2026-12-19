@@ -784,6 +784,20 @@ const ui: Record<string, string> = {
   '正在载入主机工程…': 'Cargando proyecto del anfitrión…',
   '正在更新主机工程…': 'Actualizando proyecto del anfitrión…',
   '正在同步模块修改…': 'Sincronizando cambios de módulos…',
+
+  // Shell con paneles primero para teléfonos
+  '只读预览 · 主机编排': 'Vista previa de solo lectura · Organización del anfitrión',
+  '等待主机分配面板': 'Esperando a que el anfitrión asigne paneles',
+  '请主机在「设置 → 多设备协同 → 跨设备模块与设备布局」里，把调音台、节拍器、歌词等模块移给这台手机。':
+    'En el anfitrión, abre «Configuración → Dispositivos → Módulos entre dispositivos y diseño de dispositivos» y mueve paneles como Mezclador, Metrónomo o Letra a este teléfono.',
+  '也可以点上方「主机编排」只读查看主机画面。':
+    'También puedes tocar «Organización del anfitrión» arriba para ver la pantalla del anfitrión en modo de solo lectura.',
+  '主机编排': 'Organización del anfitrión',
+  '返回面板': 'Volver a paneles',
+  '打开设置': 'Abrir configuración',
+  '设置': 'Configuración',
+  '查看主机编排（只读预览）': 'Ver organización del anfitrión (vista previa de solo lectura)',
+  '返回模块面板工作台': 'Volver al espacio de trabajo de paneles de módulos',
 }
 
 export default ui

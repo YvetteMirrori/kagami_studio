@@ -784,6 +784,20 @@ const ui: Record<string, string> = {
   '正在载入主机工程…': "Chargement du projet de l'hôte…",
   '正在更新主机工程…': "Mise à jour du projet de l'hôte…",
   '正在同步模块修改…': 'Synchronisation des modifications des modules…',
+
+  // Coque à panneaux prioritaires pour téléphone
+  '只读预览 · 主机编排': 'Aperçu en lecture seule · Organisation de l’hôte',
+  '等待主机分配面板': 'En attente de l’attribution des panneaux par l’hôte',
+  '请主机在「设置 → 多设备协同 → 跨设备模块与设备布局」里，把调音台、节拍器、歌词等模块移给这台手机。':
+    "Sur l'hôte, ouvrez « Réglages → Appareils → Modules entre appareils et disposition des appareils » et déplacez des panneaux comme Mixage, Métronome ou Paroles vers ce téléphone.",
+  '也可以点上方「主机编排」只读查看主机画面。':
+    "Vous pouvez aussi toucher « Organisation de l'hôte » ci-dessus pour afficher l'écran de l'hôte en lecture seule.",
+  '主机编排': "Organisation de l'hôte",
+  '返回面板': 'Retour aux panneaux',
+  '打开设置': 'Ouvrir les réglages',
+  '设置': 'Réglages',
+  '查看主机编排（只读预览）': "Voir l'organisation de l'hôte (aperçu en lecture seule)",
+  '返回模块面板工作台': 'Retour à l’espace de travail des panneaux de modules',
 }
 
 export default ui
