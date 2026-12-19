@@ -11,7 +11,7 @@ import { documentName } from '../project/document'
 import { projectFileName, saveProject } from '../project/projectFile'
 import { isNativeApp } from '../platform/saveFile'
 import { MODULE_IDS, type ModuleId } from '../workspace/modules'
-import { applyDocFieldPatch, docFieldPatch, sanitizeDocFieldPatch } from '../workspace/sessionSync'
+import { applyDocDeltaOps, docFieldPatch, sanitizeDocDeltaOps } from '../workspace/sessionSync'
 import {
   WORKSPACE_STORAGE_KEY,
   inferDevicePosition,
@@ -37,6 +37,7 @@ import {
   removeComputeNode as apiRemoveComputeNode,
   revokeDevice as apiRevokeDevice,
   rotatePairing as apiRotatePairing,
+  updateDevicePermissions as apiUpdateDevicePermissions,
   startHostGateway,
   stopHostGateway,
 } from './hostApi'
@@ -73,6 +74,8 @@ export interface HostCollabActions {
   approve: (requestId: string, permissions?: string[]) => Promise<void>
   deny: (requestId: string) => Promise<void>
   revoke: (deviceId: string) => Promise<void>
+  /** 随时调整已配对设备权限（例如允许/取消编辑），在线设备立即生效 */
+  setDevicePermissions: (deviceId: string, permissions: string[]) => Promise<void>
   addNode: (name: string, url: string) => Promise<boolean>
   removeNode: (nodeId: string) => Promise<boolean>
   configureUsb: () => Promise<void>
@@ -124,7 +127,15 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
   const revisionRef = useRef(0)
   const autoInitRef = useRef(false)
   const workspaceRef = useRef<WorkspaceState | null>(null)
-  const guestDocOriginRef = useRef<{ deviceId: string; versions: Record<string, number>; id?: string } | null>(null)
+  const guestDocOriginRef = useRef<{
+    deviceId: string
+    versions: Record<string, number>
+    id?: string
+    /** 本次访客补丁涉及的顶层字段；即使最终值没有变化也要回显确认，让访客清 pending */
+    keys: string[]
+    /** 无法应用的部分（例如目标 id 已被删除），随确认回显给源设备提示 */
+    conflicts: string[]
+  } | null>(null)
 
   function clearReconnectTimer(): void {
     if (reconnectTimerRef.current !== null) {
@@ -297,16 +308,21 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
       ? (message.payload as Record<string, unknown>)
       : {}
     const current = sessionRef.current
-    const fields = sanitizeDocFieldPatch(payload.fields, current.doc)
-    const keys = Object.keys(fields)
+    const ops = sanitizeDocDeltaOps(payload.delta, current.doc)
+    const keys = Object.keys(ops)
     if (keys.length === 0) return
+    const applied = applyDocDeltaOps(current.doc, ops)
+    // 即使所有增量都没有造成实际变化，也换一份顶层对象触发监听器，向源设备回显确认。
+    const nextDoc = applied.doc === current.doc ? { ...current.doc } : applied.doc
     guestDocOriginRef.current = {
       deviceId: from,
       versions: docVersions(payload.versions, keys),
       id: typeof message.id === 'string' ? message.id : undefined,
+      keys,
+      conflicts: applied.conflicts.slice(0, 20),
     }
     try {
-      current.dispatch({ type: 'remoteDoc', doc: applyDocFieldPatch(current.doc, fields) })
+      current.dispatch({ type: 'remoteDoc', doc: nextDoc })
     } finally {
       guestDocOriginRef.current = null
     }
@@ -624,6 +640,17 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     }
   }
 
+  async function setDevicePermissions(deviceId: string, permissions: string[]): Promise<void> {
+    const hostInfo = infoRef.current
+    if (!hostInfo?.localUrl || !hostInfo.hostToken) return
+    try {
+      await apiUpdateDevicePermissions(hostInfo.localUrl, hostInfo.hostToken, deviceId, permissions)
+      await refreshGateway(true)
+    } catch (err) {
+      setError(messageOf(err))
+    }
+  }
+
   async function revoke(deviceId: string): Promise<void> {
     const hostInfo = infoRef.current
     if (!hostInfo?.localUrl || !hostInfo.hostToken) return
@@ -718,8 +745,16 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     return sessionRef.current.subscribeDocChanges((prev, next) => {
       if (!connectedRef.current || peersRef.current <= 0) return
       const fields = docFieldPatch(prev, next)
-      if (Object.keys(fields).length === 0) return
       const origin = guestDocOriginRef.current
+      if (origin) {
+        // 访客补丁涉及的字段一律回显主机当前权威值（即使语义上没有变化），
+        // 源设备据此清除 pending 版本并吸收主机并发修改。
+        const currentDoc = next as unknown as Record<string, unknown>
+        for (const key of origin.keys) {
+          if (!(key in fields) && key in currentDoc) fields[key] = currentDoc[key]
+        }
+      }
+      if (Object.keys(fields).length === 0) return
       const payload: Record<string, unknown> = {
         fields,
         origin: origin ? origin.deviceId : infoRef.current?.hostId || 'host',
@@ -727,6 +762,7 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
       const message: Record<string, unknown> = { v: 1, type: 'session.doc.patch', payload }
       if (origin) {
         payload.versions = origin.versions
+        if (origin.conflicts.length > 0) payload.conflicts = origin.conflicts
         if (origin.id) message.id = origin.id
       }
       socketRef.current?.send(message)
@@ -793,6 +829,6 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
 
   return {
     state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs, workspace },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition, renameDevice },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, setDevicePermissions, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition, renameDevice },
   }
 }

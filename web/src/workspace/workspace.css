@@ -515,3 +515,48 @@
   color: var(--text);
   background: var(--bg3);
 }
+
+/* ── 远端模块全屏工作台 ────────────────────────────────────────────────
+   访客拥有模块时，隐藏主机编排区，让底部局部的模块页签和编辑器填满
+   剩余高度；它仍然复用 Dock 的握把、长按和右键菜单。点「查看主机编排」
+   切回主机画面时这些规则自动失效。 */
+.remote-stage-toggle {
+  border: 1px solid var(--line, #30303a);
+  background: var(--panel-2, #202028);
+  color: var(--text, #eee);
+  border-radius: 999px;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.remote-stage-toggle:hover {
+  border-color: var(--accent, #8a7dff);
+  color: var(--accent, #b8b0ff);
+}
+.shell.remote-module-stage .main-row {
+  display: none;
+}
+.shell.remote-module-stage .dock-bottom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shell.remote-module-stage .dock-bottom .bottom-tabs {
+  position: static;
+  transform: none;
+  align-self: center;
+  order: -1;
+  flex: none;
+  max-width: 100%;
+  margin-top: 0.35rem;
+}
+.shell.remote-module-stage .dock-bottom .bottom-tabs .resize-grip {
+  display: none;
+}
+.shell.remote-module-stage .dock-bottom > .editor-pane {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}

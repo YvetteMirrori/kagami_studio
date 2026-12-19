@@ -303,21 +303,32 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
                     broadcast = await recv_until(guest, "transport.state")
                     assert broadcast["payload"]["playing"] is True and broadcast["payload"]["seconds"] == 42
 
-                    # 访客的工程顶层字段补丁转发给主机，并带发送设备 id
+                    # 访客的工程路径级增量转发给主机，并带发送设备 id
+                    doc_payload = {
+                        "delta": {
+                            "lyrics": [
+                                {
+                                    "kind": "ids",
+                                    "changes": {"l1": {"kind": "obj", "changes": {"text": {"kind": "set", "value": "Guest Edit"}}}},
+                                }
+                            ]
+                        },
+                        "versions": {"lyrics": 3},
+                    }
                     await guest.send(
                         json.dumps(
                             {
                                 "v": 1,
                                 "type": "session.doc.patch",
                                 "id": "doc-1",
-                                "payload": {"fields": {"name": "Guest Edit"}, "versions": {"name": 3}},
+                                "payload": doc_payload,
                             }
                         )
                     )
                     forwarded_doc = await recv_until(host, "session.doc.patch")
                     assert forwarded_doc["from"] == "tablet-1"
                     assert forwarded_doc["id"] == "doc-1"
-                    assert forwarded_doc["payload"] == {"fields": {"name": "Guest Edit"}, "versions": {"name": 3}}
+                    assert forwarded_doc["payload"] == doc_payload
 
                     # 主机广播权威字段补丁给所有访客
                     await host.send(
@@ -367,6 +378,40 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
                     )
                     ws_broadcast = await recv_until(guest, "workspace.state")
                     assert ws_broadcast["payload"] == {"revision": 2, "devices": [], "modules": {}}
+
+                    # 主机随时调整已配对设备权限：在线访客立即收到 permissions.state，编辑网关开始拒绝
+                    status, updated = http_json(
+                        base,
+                        "PATCH",
+                        "/api/collab/host/devices/tablet-1",
+                        {"permissions": ["view", "control"]},
+                        token=HOST_TOKEN,
+                    )
+                    assert status == 200 and updated["device"]["permissions"] == ["view", "control"]
+                    perms_msg = await recv_until(guest, "permissions.state")
+                    assert perms_msg["payload"]["permissions"] == ["view", "control"]
+                    await guest.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "session.doc.patch",
+                                "id": "doc-denied",
+                                "payload": {"delta": {"name": [{"kind": "set", "value": "Nope"}]}, "versions": {"name": 1}},
+                            }
+                        )
+                    )
+                    denied = await recv_until(guest, "error")
+                    assert denied["code"] == "E_FORBIDDEN" and denied["id"] == "doc-denied"
+                    status, restored = http_json(
+                        base,
+                        "PATCH",
+                        "/api/collab/host/devices/tablet-1",
+                        {"permissions": ["view", "control", "upload", "edit", "compute"]},
+                        token=HOST_TOKEN,
+                    )
+                    assert status == 200 and "edit" in restored["device"]["permissions"]
+                    perms_msg = await recv_until(guest, "permissions.state")
+                    assert "edit" in perms_msg["payload"]["permissions"]
 
                     # ping / pong
                     await guest.send(json.dumps({"v": 1, "type": "ping", "payload": {"t": 123}}))

@@ -36,6 +36,10 @@ class PairApprove(BaseModel):
     permissions: list[str] | None = None
 
 
+class DevicePermissionsUpdate(BaseModel):
+    permissions: list[str] | None = None
+
+
 class BlobComplete(BaseModel):
     size: int = Field(ge=0, le=MAX_BLOB_SIZE)
 

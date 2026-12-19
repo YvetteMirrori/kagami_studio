@@ -152,6 +152,16 @@ class GatewayStore:
                 rec["lastSeen"] = time.time()
                 self._save_devices()
 
+    def update_device_permissions(self, device_id: str, permissions: list[str] | None) -> dict[str, Any] | None:
+        with self._lock:
+            rec = self._devices.get(device_id)
+            if not rec:
+                return None
+            wanted = list(permissions or [])
+            rec["permissions"] = [p for p in PERMISSIONS if p in wanted or p == "view"]
+            self._save_devices()
+            return dict(rec)
+
     def revoke_device(self, device_id: str) -> bool:
         with self._lock:
             rec = self._devices.pop(device_id, None)

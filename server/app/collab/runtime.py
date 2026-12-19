@@ -253,6 +253,28 @@ class CollabRuntime:
             req["status"] = "denied"
         return {"ok": True}
 
+    async def update_device_permissions(self, device_id: str, permissions: list[str] | None) -> dict[str, Any]:
+        """修改已配对设备权限并立即作用于在线连接；访客会收到 permissions.state。"""
+        rec = self.store.update_device_permissions(device_id, permissions)
+        if not rec:
+            raise CollabError("设备不存在", "E_NOT_FOUND", 404)
+        conn = self.guest_ws.get(device_id)
+        if conn:
+            conn.permissions = tuple(rec.get("permissions") or ["view"])
+            await self._send(
+                conn,
+                {
+                    "v": PROTOCOL_VERSION,
+                    "type": "permissions.state",
+                    "payload": {"permissions": list(conn.permissions)},
+                },
+            )
+        await self._broadcast_peer_state()
+        return {
+            "ok": True,
+            "device": self._device_public(rec, online=device_id in self.guest_ws),
+        }
+
     async def revoke_device(self, device_id: str) -> bool:
         existed = self.store.revoke_device(device_id)
         conn = self.guest_ws.pop(device_id, None)

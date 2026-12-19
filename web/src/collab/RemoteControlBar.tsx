@@ -11,7 +11,16 @@ import { useSession } from '../daw/sessionContext'
 import { IconLoop, IconPause, IconPlay, IconSkipStart, IconStop } from '../ui/icons'
 import { useCollab } from './context'
 
-export default function RemoteControlBar() {
+export default function RemoteControlBar({
+  stageAvailable = false,
+  stageActive = false,
+  onToggleStage,
+}: {
+  /** 访客拥有远端模块时，可在「模块工作台」与「主机编排」之间切换 */
+  stageAvailable?: boolean
+  stageActive?: boolean
+  onToggleStage?: () => void
+} = {}) {
   const { guest } = useCollab()
   const { state, actions } = guest
   const s = useSession()
@@ -40,7 +49,7 @@ export default function RemoteControlBar() {
   else if (!state.connected) subtitle = '连接已断开，正在重连…'
   else if (!state.hostOnline) subtitle = '主机离线，等待主机重新上线…'
   else if (!state.sessionLoaded) subtitle = '正在载入主机工程…'
-  else subtitle = '远端控制 · 已同步'
+  else subtitle = state.syncing ? '远端控制 · 正在同步模块修改…' : '远端控制 · 已同步'
   const hostOnline = !!state.hostOnline && state.connected
   const cycleOn = !!state.transport?.cycleOn
 
@@ -104,6 +113,11 @@ export default function RemoteControlBar() {
 
       <div className="cb-group right remote-hint">
         <span>{state.permissions.includes('edit') ? '远端跟随主机工程 · 可编辑收到的模块' : '只读跟随主机工程'}</span>
+        {stageAvailable && onToggleStage && (
+          <button type="button" className="remote-stage-toggle" onClick={onToggleStage}>
+            {stageActive ? '查看主机编排' : '返回模块工作台'}
+          </button>
+        )}
         <span className="remote-hint-more">控制与配对在「设置 → 多设备协同」</span>
       </div>
     </div>

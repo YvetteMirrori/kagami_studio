@@ -12,7 +12,7 @@ import { engine } from '../audio/engine'
 import { useSession } from '../daw/sessionContext'
 import type { Doc } from '../daw/types'
 import { openProjectFile } from '../project/projectFile'
-import { docFieldPatch, sanitizeDocFieldPatch } from '../workspace/sessionSync'
+import { diffDocFields, sanitizeDocFieldPatch, type ValueDelta } from '../workspace/sessionSync'
 import { normalizeStoredWorkspace, type WorkspaceDirection, type WorkspaceState } from '../workspace/workspace'
 import { downloadBytes } from './blobs'
 import { CollabSocket, fetchPairStatus, normalizeHostUrl, requestPairing } from './client'
@@ -39,6 +39,8 @@ export interface GuestCollabState {
   rttMs: number | null
   /** 主机发布的工作区（设备虚拟布局和模块归属） */
   workspace: WorkspaceState | null
+  /** 是否有本机产生、尚未被主机确认的工程修改 */
+  syncing: boolean
 }
 
 export interface GuestCollabActions {
@@ -74,6 +76,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const [transport, setTransport] = useState<TransportState | null>(null)
   const [rttMs, setRttMs] = useState<number | null>(null)
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
+  const [syncing, setSyncing] = useState(false)
 
   const configRef = useRef<GuestConfig | null>(config)
   const statusRef = useRef<GuestStatus>(status)
@@ -97,9 +100,9 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const syncingRef = useRef(false)
   const syncAgainRef = useRef(false)
   const applyingRemoteRef = useRef(false)
-  const pendingFieldsRef = useRef<Record<string, number>>({})
+  const pendingOpsRef = useRef<Record<string, { version: number; delta: ValueDelta }[]>>({})
   const pendingVersionsRef = useRef<Record<string, number>>({})
-  const pendingValuesRef = useRef<Record<string, unknown>>({})
+  const lastSentVersionRef = useRef<Record<string, number>>({})
   const docPatchTimerRef = useRef<number | null>(null)
   const docPatchSeqRef = useRef(0)
 
@@ -115,30 +118,46 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     }
   }
 
+  function refreshSyncing(): void {
+    setSyncing(Object.values(pendingOpsRef.current).some((entries) => entries.length > 0))
+  }
+
   function clearGuestPendingDocFields(): void {
     if (docPatchTimerRef.current !== null) {
       window.clearTimeout(docPatchTimerRef.current)
       docPatchTimerRef.current = null
     }
-    pendingFieldsRef.current = {}
+    pendingOpsRef.current = {}
     pendingVersionsRef.current = {}
-    pendingValuesRef.current = {}
+    lastSentVersionRef.current = {}
+    setSyncing(false)
   }
 
   function flushGuestDocPatch(): void {
     if (!connectedRef.current || !configRef.current) return
     if (!permissionsRef.current.includes('edit')) return
-    const keys = Object.keys(pendingFieldsRef.current)
-    if (keys.length === 0) return
-    const fields: Record<string, unknown> = {}
+    const pending = pendingOpsRef.current
+    const delta: Record<string, ValueDelta[]> = {}
     const versions: Record<string, number> = {}
-    for (const key of keys) {
-      fields[key] = pendingValuesRef.current[key]
-      versions[key] = pendingVersionsRef.current[key]
+    const marks: Record<string, number> = {}
+    for (const [field, entries] of Object.entries(pending)) {
+      const lastSent = lastSentVersionRef.current[field] || 0
+      const unsent = entries.filter((entry) => entry.version > lastSent)
+      if (unsent.length === 0) continue
+      delta[field] = unsent.map((entry) => entry.delta)
+      const maxVersion = unsent[unsent.length - 1].version
+      versions[field] = maxVersion
+      marks[field] = maxVersion
     }
+    if (Object.keys(delta).length === 0) return
     docPatchSeqRef.current += 1
     const id = `doc-${Date.now().toString(36)}-${docPatchSeqRef.current}`
-    socketRef.current?.send({ v: 1, type: 'session.doc.patch', id, payload: { fields, versions } })
+    const sent =
+      socketRef.current?.send({ v: 1, type: 'session.doc.patch', id, payload: { delta, versions } }) ?? false
+    if (sent) {
+      // 只有发送成功才记下“已发出”的版本；重连时会清空这份记录并重发所有未确认增量。
+      for (const [field, version] of Object.entries(marks)) lastSentVersionRef.current[field] = version
+    }
   }
 
   function scheduleGuestDocPatchFlush(): void {
@@ -161,27 +180,42 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     if (keys.length === 0) return
     const origin = typeof payload.origin === 'string' ? payload.origin : ''
     const self = configRef.current?.deviceId || ''
+    const apply: Record<string, unknown> = {}
+    const versionsRaw =
+      payload.versions && typeof payload.versions === 'object' && !Array.isArray(payload.versions)
+        ? (payload.versions as Record<string, unknown>)
+        : {}
     if (origin && self && origin === self) {
-      const versionsRaw =
-        payload.versions && typeof payload.versions === 'object' && !Array.isArray(payload.versions)
-          ? (payload.versions as Record<string, unknown>)
-          : {}
+      // 自己发出的补丁被主机确认：清掉版本不超过确认版本的 pending 增量。
+      // 如果这一字段还有更新的本地修改，就暂时不采用主机值；否则采用主机的完整
+      // 字段（里面已经合并了主机并发修改和本次访客修改）。
       for (const key of keys) {
         const raw = versionsRaw[key]
-        if (typeof raw !== 'number' || !Number.isFinite(raw)) continue
-        if (pendingVersionsRef.current[key] === raw) {
-          delete pendingFieldsRef.current[key]
-          delete pendingVersionsRef.current[key]
-          delete pendingValuesRef.current[key]
+        const ackVersion = typeof raw === 'number' && Number.isFinite(raw) ? raw : null
+        const entries = pendingOpsRef.current[key]
+        if (entries && ackVersion !== null) {
+          const remaining = entries.filter((entry) => entry.version > ackVersion)
+          if (remaining.length > 0) pendingOpsRef.current[key] = remaining
+          else delete pendingOpsRef.current[key]
         }
+        if (!pendingOpsRef.current[key] || pendingOpsRef.current[key].length === 0) apply[key] = fields[key]
       }
-      if (Object.keys(pendingFieldsRef.current).length > 0) scheduleGuestDocPatchFlush()
+      if (Object.keys(apply).length > 0) current.applyRemoteDocPatch(apply as Partial<Doc>)
+      if (Array.isArray(payload.conflicts) && payload.conflicts.length > 0) {
+        current.setStatus({
+          text: '部分远端修改未应用到主机（目标可能已被其它设备删除或替换）',
+          error: true,
+        })
+      }
+      refreshSyncing()
+      if (Object.keys(pendingOpsRef.current).length > 0) scheduleGuestDocPatchFlush()
       return
     }
-    const apply: Record<string, unknown> = {}
-    for (const [key, value] of Object.entries(fields)) {
-      if (pendingVersionsRef.current[key] !== undefined) continue
-      apply[key] = value
+    // 其它设备/主机的广播：本地尚未确认的顶层字段保留本地乐观值；等主机确认后
+    // 再采用主机回显的完整字段，避免把正在输入/拖动的字段瞬间回滚。
+    for (const key of keys) {
+      if (pendingOpsRef.current[key]?.length) continue
+      apply[key] = fields[key]
     }
     if (Object.keys(apply).length > 0) current.applyRemoteDocPatch(apply as Partial<Doc>)
   }
@@ -303,7 +337,9 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
         setHostCapabilities(welcome.hostCapabilities)
       }
       queueGuestSnapshot(welcome.session)
-      // 重连时把断开前尚未确认的本地编辑立即发给主机；再向主机要最新模块工作区。
+      // 重连时把断开前尚未确认的本地编辑全部重发（即使之前标记过已发送）；
+      // 再向主机要最新模块工作区。
+      lastSentVersionRef.current = {}
       flushGuestDocPatch()
       socketRef.current?.send({ v: 1, type: 'workspace.request', id: `ws-${Date.now().toString(36)}`, payload: {} })
       if (welcome.transport) {
@@ -335,6 +371,14 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       transportRef.current = next
       setTransport(next)
       requestGuestSync()
+      return
+    }
+    if (message.type === 'permissions.state') {
+      const payload = message.payload as { permissions?: unknown } | undefined
+      const perms = Array.isArray(payload?.permissions) ? payload.permissions.filter((p): p is string => typeof p === 'string') : []
+      permissionsRef.current = perms
+      setPermissions(perms)
+      if (perms.includes('edit')) scheduleGuestDocPatchFlush()
       return
     }
     if (message.type === 'host.status') {
@@ -629,15 +673,17 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       if (applyingRemoteRef.current) return
       if (!configRef.current || !connectedRef.current || !loadedRef.current) return
       if (!permissionsRef.current.includes('edit')) return
-      const fields = docFieldPatch(prev, next)
-      const keys = Object.keys(fields)
+      const changes = diffDocFields(prev, next)
+      const keys = Object.keys(changes)
       if (keys.length === 0) return
       for (const key of keys) {
         const version = (pendingVersionsRef.current[key] || 0) + 1
         pendingVersionsRef.current[key] = version
-        pendingFieldsRef.current[key] = version
-        pendingValuesRef.current[key] = fields[key]
+        const list = pendingOpsRef.current[key] || []
+        list.push({ version, delta: changes[key] })
+        pendingOpsRef.current[key] = list
       }
+      refreshSyncing()
       scheduleGuestDocPatchFlush()
     })
   }, [])
@@ -673,6 +719,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       transport,
       rttMs,
       workspace,
+      syncing,
     },
     actions: { pair, cancelPairing, disconnect, sendControl, requestModuleMove },
   }

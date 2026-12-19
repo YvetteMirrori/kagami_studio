@@ -79,6 +79,14 @@ export async function denyPair(baseUrl: string, token: string, requestId: string
   })
 }
 
+export async function updateDevicePermissions(baseUrl: string, token: string, deviceId: string, permissions: string[]): Promise<void> {
+  await gatewayRequest(baseUrl, `/api/collab/host/devices/${encodeURIComponent(deviceId)}`, {
+    method: 'PATCH',
+    token,
+    body: { permissions },
+  })
+}
+
 export async function revokeDevice(baseUrl: string, token: string, deviceId: string): Promise<void> {
   await gatewayRequest(baseUrl, `/api/collab/host/devices/${encodeURIComponent(deviceId)}`, {
     method: 'DELETE',

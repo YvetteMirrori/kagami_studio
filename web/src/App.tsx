@@ -102,6 +102,9 @@ function Shell() {
   const dropTargets = moduleView.workspace
     ? moduleView.workspace.devices.filter((d) => d.id !== moduleView.selfId && d.online && d.canReceive)
     : []
+  // 访客默认进入自己的模块工作台；点击「查看主机编排」时记住当时拥有的模块签名，
+  // 一旦又收到/失去模块就自动回到工作台，避免新模块到了却仍停在主机编排里。
+  const [guestHostView, setGuestHostView] = useState<string | null>(null)
   const [moduleMenu, setModuleMenu] = useState<{
     moduleId: ModuleId
     x: number
@@ -211,6 +214,9 @@ function Shell() {
     if (restored) scheduleAutosave(() => sRef.current)
   }, [restored, s.doc, s.buffers, s.ui.cycle, s.ui.cycleOn, s.ui.snap, s.ui.zoom, file])
   const guestView = collab.guest.state.mode
+  const stageAvailable = guestView && collab.guest.state.sessionLoaded && moduleTabs.length > 0
+  const ownedSignature = moduleTabs.map((t) => `${t.id}:${t.label}`).join(',')
+  const showGuestStage = stageAvailable && guestHostView !== ownedSignature
   const dirty = !guestView && isDirty(s.doc, file)
   useEffect(() => {
     document.title = `${dirty ? '● ' : ''}${documentName(s, file)} - Kagami Studio`
@@ -405,7 +411,7 @@ function Shell() {
 
   return (
     <div
-      className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''}`}
+      className={`shell ${dragOver ? 'drag-over' : ''} ${collab.guest.state.mode ? 'remote-guest' : ''} ${showGuestStage ? 'remote-module-stage' : ''}`}
       style={{
         ['--insp-w' as string]: `${panelSize.inspW}px`,
         ['--bottom-h' as string]: `${panelSize.bottomH}px`,
@@ -421,7 +427,15 @@ function Shell() {
       onContextMenu={(e) => e.preventDefault()}
     >
       <MenuBar />
-      {collab.guest.state.mode ? <RemoteControlBar /> : <ControlBar />}
+      {collab.guest.state.mode ? (
+        <RemoteControlBar
+          stageAvailable={stageAvailable}
+          stageActive={showGuestStage}
+          onToggleStage={() => setGuestHostView((prev) => (prev === ownedSignature ? null : ownedSignature))}
+        />
+      ) : (
+        <ControlBar />
+      )}
       <div className="main-row">
         {/*
           左侧检查器：面板挤占编排区宽度（不浮在上面），页签 + 拖动手柄在 Dock 里。
@@ -451,7 +465,7 @@ function Shell() {
       {(moduleTabs.length > 0 || remoteTabs.length > 0) && (
         <Dock
           side="bottom"
-          open={s.ui.editorOpen && moduleTabs.length > 0}
+          open={showGuestStage || (s.ui.editorOpen && moduleTabs.length > 0)}
           tabs={moduleTabs}
           remoteTabs={remoteTabs}
           onRemoteSelect={(id, event) => {
@@ -461,9 +475,11 @@ function Shell() {
           active={activeModule?.id}
           onSelect={(id) =>
             s.setUi((u) =>
-              u.editorOpen && u.editor === id
-                ? { editorOpen: false }
-                : { editorOpen: true, editor: id as EditorTab },
+              showGuestStage
+                ? { editorOpen: true, editor: id as EditorTab }
+                : u.editorOpen && u.editor === id
+                  ? { editorOpen: false }
+                  : { editorOpen: true, editor: id as EditorTab },
             )
           }
           size={panelSize.bottomH}

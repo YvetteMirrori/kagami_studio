@@ -20,7 +20,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .blobs import BlobError
 from .runtime import CollabError, CollabRuntime, Connection
-from .schemas import BlobComplete, JobCreate, NodeCreate, PairApprove, PairRequest
+from .schemas import BlobComplete, DevicePermissionsUpdate, JobCreate, NodeCreate, PairApprove, PairRequest
 
 
 def _http_error(err: CollabError) -> HTTPException:
@@ -129,6 +129,14 @@ def create_collab_app(runtime: CollabRuntime, web_dir: str | Path | None = None)
         auth(request, role="host")
         try:
             return runtime.deny_pair(request_id)
+        except CollabError as err:
+            raise _http_error(err) from err
+
+    @app.patch("/api/collab/host/devices/{device_id}")
+    async def update_device_permissions(device_id: str, body: DevicePermissionsUpdate, request: Request):
+        auth(request, role="host")
+        try:
+            return await runtime.update_device_permissions(device_id, body.permissions)
         except CollabError as err:
             raise _http_error(err) from err
 

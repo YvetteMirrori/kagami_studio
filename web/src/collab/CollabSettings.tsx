@@ -645,15 +645,36 @@ export default function CollabSettings() {
                     </span>
                   </div>
                   <div className="collab-device-actions">
-                    <Button variant="primary" onClick={() => void host.actions.approve(request.requestId)}>
-                      允许连接
+                    <Button
+                      size="sm"
+                      title="只能查看主机工程，不能控制走带或编辑"
+                      onClick={() => void host.actions.approve(request.requestId, ['view'])}
+                    >
+                      只读
                     </Button>
-                    <Button onClick={() => void host.actions.deny(request.requestId)}>拒绝</Button>
+                    <Button
+                      size="sm"
+                      title="可查看、控制走带、上传文件和提交计算任务"
+                      onClick={() => void host.actions.approve(request.requestId, ['view', 'control', 'upload', 'compute'])}
+                    >
+                      允许控制
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      title="可控制并编辑收到的模块"
+                      onClick={() => void host.actions.approve(request.requestId, ['view', 'control', 'upload', 'edit', 'compute'])}
+                    >
+                      允许协作编辑
+                    </Button>
+                    <Button size="sm" onClick={() => void host.actions.deny(request.requestId)}>
+                      拒绝
+                    </Button>
                   </div>
                 </div>
               ))}
               <p className="collab-hint">
-                允许后设备将获得查看、走带控制、上传、计算和编辑权限（用于跨设备模块），可随时在下方设备列表移除设备。已配对但当时没有编辑权限的旧设备需要移除后重新配对才能接收模块。
+                按用途选择角色：「只读」仅查看工程；「允许控制」可操作走带、上传文件和提交计算任务；「允许协作编辑」还可在收到模块后在远端编辑。批准后仍可在下方已配对设备里随时切换「允许编辑 / 取消编辑」或移除设备；取消编辑会把该设备的模块归还主机。
               </p>
             </div>
           )}
@@ -676,7 +697,29 @@ export default function CollabSettings() {
                     )}
                   </div>
                   <div className="collab-device-actions">
-                    <Button variant="danger" onClick={() => void host.actions.revoke(device.id)}>
+                    {device.permissions.includes('edit') ? (
+                      <Button
+                        size="sm"
+                        title="取消后这台设备不能再编辑远端模块，归它所有模块会回到主机"
+                        onClick={() =>
+                          void host.actions.setDevicePermissions(
+                            device.id,
+                            device.permissions.filter((p) => p !== 'edit'),
+                          )
+                        }
+                      >
+                        取消编辑
+                      </Button>
+                    ) : (
+                      <Button
+                        size="sm"
+                        title="允许后可以接收并编辑跨设备模块"
+                        onClick={() => void host.actions.setDevicePermissions(device.id, [...device.permissions, 'edit'])}
+                      >
+                        允许编辑
+                      </Button>
+                    )}
+                    <Button size="sm" variant="danger" onClick={() => void host.actions.revoke(device.id)}>
                       移除设备
                     </Button>
                   </div>
