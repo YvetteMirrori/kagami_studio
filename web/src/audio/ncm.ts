@@ -3,17 +3,26 @@
  *
  * 容器解析步骤与 AES-128-ECB 解密后的密钥校验参考 taurusxin/ncmdump（MIT）：
  *   - 文件头 CTENFDAM；流密钥用 AES-128-ECB 解密并去掉 neteasecloudmusic 前缀；
- *   - 流密钥生成 256 字节 KeyBox / 掩码，对音频区逐字节 XOR；
+ *   - 流密钥生成 256 字节 KeyBox / 掩码，对音频区按 4 字节一组 XOR（32 位字加速）；
  *   - 音频格式只看还原后的前 4 字节（fLaC / ID3 / MPEG 帧头）。
  *
  * 这里刻意不解析元数据、跳过封面、不联网，也不写标签；导入只需要裸音频。
  */
+
+import { xorInPlace } from './ncmXor'
 
 export type NcmAudioFormat = 'mp3' | 'flac'
 
 export interface NcmAudio {
   format: NcmAudioFormat
   audio: Uint8Array<ArrayBuffer>
+}
+
+interface NcmLayout {
+  format: NcmAudioFormat
+  mask: Uint8Array
+  audioStart: number
+  audioLength: number
 }
 
 const CORE_KEY = new Uint8Array([
@@ -24,9 +33,23 @@ const FILE_MAGIC = 'CTENFDAM'
 const AES_BLOCK = 16
 const MAX_FIELD = 64 * 1024 * 1024
 
-/** 从 NCM 字节提取裸音频；不修改传入的缓冲区。 */
+/**
+ * 从 NCM 字节提取裸音频；不修改传入的缓冲区。
+ *
+ * 曾实测过 Web Worker 多核分块：在本机 Edge（32 逻辑核）上 44–90 MB 文件的主线程
+ * 32 位字处理只需约 21–35 ms，而 2/4/8 个 Worker 连同分块拷贝要 72–118 ms，
+ * Worker 启动和两次拷贝的开销大于并行收益，所以这里保留单线程 32 位字路径。
+ */
 export function extractNcmAudio(input: ArrayBuffer | ArrayBufferView): NcmAudio {
   const bytes = toBytes(input)
+  const layout = inspectNcm(bytes)
+  const audio = new Uint8Array(layout.audioLength)
+  audio.set(bytes.subarray(layout.audioStart))
+  xorInPlace(audio, layout.mask)
+  return { format: layout.format, audio }
+}
+
+function inspectNcm(bytes: Uint8Array): NcmLayout {
   const reader = new NcmReader(bytes)
 
   if (!matchesText(reader.read(8), FILE_MAGIC)) throw new Error('不是有效的 NCM 文件')
@@ -50,11 +73,10 @@ export function extractNcmAudio(input: ArrayBuffer | ArrayBufferView): NcmAudio 
   if (audioLength < 4) throw new Error('NCM 文件里没有音频数据')
   const format = detectFormat(bytes, audioStart, mask)
   if (!format) throw new Error('NCM 里的音频格式不受支持')
-
-  const audio = new Uint8Array(audioLength)
-  for (let i = 0; i < audioLength; i++) audio[i] = bytes[audioStart + i] ^ mask[i & 0xff]
-  return { format, audio }
+  return { format, mask, audioStart, audioLength }
 }
+
+
 
 function toBytes(input: ArrayBuffer | ArrayBufferView): Uint8Array {
   if (input instanceof ArrayBuffer) return new Uint8Array(input)
