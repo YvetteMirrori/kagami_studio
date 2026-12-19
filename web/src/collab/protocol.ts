@@ -173,6 +173,8 @@ export interface GatewayMessage {
   type: string
   id?: string
   payload?: unknown
+  /** 网关转发访客消息时附带的发送设备 id */
+  from?: string
   code?: string
   message?: string
 }

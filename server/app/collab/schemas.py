@@ -14,9 +14,9 @@ PROTOCOL_VERSION = 1
 CHUNK_SIZE = 4 * 1024 * 1024
 MAX_BLOB_SIZE = 2 * 1024 * 1024 * 1024
 
-# view 永远隐含在已配对设备上；edit 预留给后续双向编辑。
+# view 永远隐含在已配对设备上；批准后的设备可以编辑跨设备模块，主机仍可随时撤销。
 PERMISSIONS = ("view", "control", "upload", "edit", "compute")
-DEFAULT_GUEST_PERMISSIONS = ("view", "control", "upload", "compute")
+DEFAULT_GUEST_PERMISSIONS = ("view", "control", "upload", "edit", "compute")
 
 
 class DeviceInfo(BaseModel):

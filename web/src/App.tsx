@@ -35,7 +35,6 @@ import Arrange from './ui/Arrange'
 import ControlBar from './ui/ControlBar'
 import ContextMenu from './ui/ContextMenu'
 import EditorPane from './ui/EditorPane'
-import { TABS } from './ui/editorTabs'
 import { importLyricsFile, isLyricsFile } from './ui/lyricsImport'
 import { Dock } from './ui/Dock'
 import Inspector from './ui/Inspector'
@@ -44,9 +43,14 @@ import MenuBar from './ui/MenuBar'
 import StatusBar from './ui/StatusBar'
 import { run } from './ui/tasks'
 import { TOOLS } from './ui/tools'
+import { moduleLabel } from './workspace/modules'
+import ModuleDragOverlay from './workspace/ModuleDragOverlay'
+import { useModuleDrag } from './workspace/useModuleDrag'
+import { useModuleWorkspace } from './workspace/useModuleWorkspace'
 import './ui/tokens.css'
 import './ui/daw.css'
 import './ui/controls/controls.css'
+import './workspace/workspace.css'
 
 export default function App() {
   return (
@@ -77,6 +81,15 @@ function Shell() {
   })
   const [dragOver, setDragOver] = useState(false)
   const panelSize = usePanelSize()
+  const moduleView = useModuleWorkspace()
+  const { drag: moduleDrag, startDrag: startModuleDrag } = useModuleDrag({
+    workspace: moduleView.workspace,
+    selfId: moduleView.selfId,
+    enabled: moduleView.canDrag,
+    moveModule: moduleView.moveModule,
+  })
+  const moduleTabs = moduleView.visibleModules.map((id) => ({ id, label: moduleLabel(id) }))
+  const activeModule = moduleTabs.find((t) => t.id === s.ui.editor) ?? moduleTabs[0]
   const [toolMenu, setToolMenu] = useState<{ x: number; y: number } | null>(null)
   const mouse = useRef({ x: 300, y: 200 })
   useEffect(() => {
@@ -307,26 +320,29 @@ function Shell() {
         下方编辑部：所有下方面板（调音台 / Flex / 速度 / 和弦 / 歌词 / 音高线 /
         节拍器 / 段落）都在这一排页签里切换。点当前页签 = 收起；点别的 = 切换过去。
       */}
-      <Dock
-        side="bottom"
-        open={s.ui.editorOpen}
-        tabs={TABS}
-        active={s.ui.editor}
-        onSelect={(id) =>
-          s.setUi((u) =>
-            u.editorOpen && u.editor === id
-              ? { editorOpen: false }
-              : { editorOpen: true, editor: id as EditorTab },
-          )
-        }
-        size={panelSize.bottomH}
-        onResize={panelSize.resizeBottom}
-        resizeTitle="上下拖动调节下方面板高度"
-        panelClass="editor-pane"
-        ariaLabel="下方面板"
-      >
-        <EditorPane />
-      </Dock>
+      {moduleTabs.length > 0 && (
+        <Dock
+          side="bottom"
+          open={s.ui.editorOpen}
+          tabs={moduleTabs}
+          active={activeModule?.id}
+          onSelect={(id) =>
+            s.setUi((u) =>
+              u.editorOpen && u.editor === id
+                ? { editorOpen: false }
+                : { editorOpen: true, editor: id as EditorTab },
+            )
+          }
+          size={panelSize.bottomH}
+          onResize={panelSize.resizeBottom}
+          resizeTitle="上下拖动调节下方面板高度"
+          panelClass="editor-pane"
+          ariaLabel="下方面板"
+          onTabDragStart={moduleView.canDrag ? startModuleDrag : undefined}
+        >
+          <EditorPane moduleId={activeModule?.id as EditorTab | undefined} />
+        </Dock>
+      )}
 
       {toolMenu && (
         <ContextMenu
@@ -344,6 +360,7 @@ function Shell() {
       )}
       <StatusBar />
       <AskDialog />
+      <ModuleDragOverlay drag={moduleDrag} />
     </div>
   )
 }

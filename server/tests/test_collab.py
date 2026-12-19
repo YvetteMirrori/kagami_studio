@@ -81,14 +81,20 @@ def run_gateway(runtime: CollabRuntime, app=None):
         thread.join(timeout=5)
 
 
-def pair_guest(base: str, runtime: CollabRuntime, device: dict) -> tuple[str, str, str]:
+def pair_guest(
+    base: str,
+    runtime: CollabRuntime,
+    device: dict,
+    permissions: list[str] | None = None,
+) -> tuple[str, str, str]:
     status, state = http_json(base, "GET", "/api/collab/host/state", token=HOST_TOKEN)
     assert status == 200
     code = state["pairing"]["code"]
     _, pending = http_json(base, "POST", "/api/collab/pair", {"code": code, "device": device})
     request_id = pending["requestId"]
     assert pending["status"] == "pending"
-    http_json(base, "POST", f"/api/collab/host/pair/{request_id}/approve", {"permissions": ["view", "control", "upload", "compute"]}, token=HOST_TOKEN)
+    granted = permissions if permissions is not None else ["view", "control", "upload", "edit", "compute"]
+    http_json(base, "POST", f"/api/collab/host/pair/{request_id}/approve", {"permissions": granted}, token=HOST_TOKEN)
     _, approved = http_json(base, "GET", f"/api/collab/pair/{request_id}")
     assert approved["status"] == "approved"
     return request_id, approved["token"], approved["deviceId"]
@@ -132,6 +138,21 @@ def test_pairing_permissions_and_revocation(tmp_path: Path):
     with pytest.raises(CollabError) as revoked:
         runtime.authenticate_token(token)
     assert revoked.value.code == "E_AUTH"
+
+
+def test_default_guest_permissions_include_edit(tmp_path: Path):
+    """批准时不显式指定权限：默认允许远端模块编辑（主机仍可移除设备）。"""
+    runtime = make_runtime(tmp_path)
+    code = runtime.host_state()["pairing"]["code"]
+    req = runtime.pair_request(
+        code,
+        {"id": "tablet-default", "name": "Default Pad", "platform": "android", "appVersion": "0.2.5"},
+        "1.2.3.4",
+    )
+    approved = runtime.approve_pair(req["requestId"], None)
+    assert "edit" in approved["device"]["permissions"]
+    token = runtime.pair_status(req["requestId"])["token"]
+    assert "edit" in runtime.authenticate_token(token).permissions
 
 
 def test_blob_chunks_hash_and_range_checks(tmp_path: Path):
@@ -282,6 +303,71 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
                     broadcast = await recv_until(guest, "transport.state")
                     assert broadcast["payload"]["playing"] is True and broadcast["payload"]["seconds"] == 42
 
+                    # 访客的工程顶层字段补丁转发给主机，并带发送设备 id
+                    await guest.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "session.doc.patch",
+                                "id": "doc-1",
+                                "payload": {"fields": {"name": "Guest Edit"}, "versions": {"name": 3}},
+                            }
+                        )
+                    )
+                    forwarded_doc = await recv_until(host, "session.doc.patch")
+                    assert forwarded_doc["from"] == "tablet-1"
+                    assert forwarded_doc["id"] == "doc-1"
+                    assert forwarded_doc["payload"] == {"fields": {"name": "Guest Edit"}, "versions": {"name": 3}}
+
+                    # 主机广播权威字段补丁给所有访客
+                    await host.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "session.doc.patch",
+                                "id": "doc-2",
+                                "payload": {"fields": {"name": "Host Edit"}, "origin": "host-1"},
+                            }
+                        )
+                    )
+                    broadcast_doc = await recv_until(guest, "session.doc.patch")
+                    assert broadcast_doc["id"] == "doc-2"
+                    assert broadcast_doc["payload"] == {"fields": {"name": "Host Edit"}, "origin": "host-1"}
+
+                    # 工作区请求/移动转发给主机；主机广播工作区状态给访客
+                    await guest.send(json.dumps({"v": 1, "type": "workspace.request", "id": "ws-1", "payload": {}}))
+                    forwarded_ws = await recv_until(host, "workspace.request")
+                    assert forwarded_ws["from"] == "tablet-1" and forwarded_ws["payload"] == {}
+                    await guest.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "workspace.move",
+                                "id": "mod-1",
+                                "payload": {
+                                    "moduleId": "lyrics",
+                                    "targetDeviceId": "host-1",
+                                    "direction": "left",
+                                    "inferLayout": False,
+                                },
+                            }
+                        )
+                    )
+                    forwarded_move = await recv_until(host, "workspace.move")
+                    assert forwarded_move["from"] == "tablet-1"
+                    assert forwarded_move["payload"]["moduleId"] == "lyrics"
+                    await host.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "workspace.state",
+                                "payload": {"revision": 2, "devices": [], "modules": {}},
+                            }
+                        )
+                    )
+                    ws_broadcast = await recv_until(guest, "workspace.state")
+                    assert ws_broadcast["payload"] == {"revision": 2, "devices": [], "modules": {}}
+
                     # ping / pong
                     await guest.send(json.dumps({"v": 1, "type": "ping", "payload": {"t": 123}}))
                     pong = await recv_until(guest, "pong")
@@ -300,6 +386,43 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
                         pass
                     with pytest.raises(CollabError):
                         runtime.authenticate_token(guest_token)
+
+        asyncio.run(main())
+
+    run()
+
+
+def test_guest_without_edit_permission_cannot_patch_doc(tmp_path: Path):
+    runtime = make_runtime(tmp_path)
+
+    def run():
+        async def main():
+            with run_gateway(runtime) as (base, port):
+                device = {"id": "viewer-1", "name": "Viewer Pad", "platform": "android", "appVersion": "0.2.5"}
+                _, guest_token, _ = pair_guest(base, runtime, device, ["view", "control"])
+                import websockets
+
+                async with websockets.connect(f"ws://127.0.0.1:{port}/ws") as guest:
+                    await guest.send(json.dumps({"v": 1, "type": "hello", "token": guest_token, "device": device}))
+                    await guest.send(
+                        json.dumps(
+                            {
+                                "v": 1,
+                                "type": "session.doc.patch",
+                                "id": "doc-denied",
+                                "payload": {"fields": {"name": "Nope"}, "versions": {"name": 1}},
+                            }
+                        )
+                    )
+                    denied = None
+                    for _ in range(20):
+                        message = json.loads(await asyncio.wait_for(guest.recv(), timeout=5))
+                        if message.get("type") == "error":
+                            denied = message
+                            break
+                    assert denied is not None
+                    assert denied["code"] == "E_FORBIDDEN"
+                    assert denied.get("id") == "doc-denied"
 
         asyncio.run(main())
 

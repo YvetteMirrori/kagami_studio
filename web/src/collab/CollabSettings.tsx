@@ -16,6 +16,7 @@ import { discoverNearbyHosts, type NearbyHost } from './discovery'
 import { buildInviteUrl, parseInviteLink } from './invite'
 import QrScannerOverlay from './QrScannerOverlay'
 import type { UsbSetupResult } from './protocol'
+import DeviceLayoutEditor from '../workspace/DeviceLayoutEditor'
 
 function usbStatusText(usb: UsbSetupResult | undefined): string {
   if (!usb) return '等待主机启动'
@@ -568,6 +569,16 @@ export default function CollabSettings() {
 
           {hostState.desired && hostState.info && (
             <div className="collab-subsection">
+              <div className="collab-subtitle">跨设备模块与设备布局</div>
+              <p className="collab-hint">
+                下方面板的八个编辑器现在都是可拆装模块。按住模块页签旁的 ⠿ 手柄，朝目标设备所在方向把指针拖到窗口边缘（页面边缘会高亮），松手后模块就会移到那台设备并继续可编辑；在那边同样可以拖回来，或拖到另一台设备。离线或被移除编辑权限的设备，其模块会自动回到主机；也可以随时用下面的「召回主机」。
+              </p>
+              <DeviceLayoutEditor />
+            </div>
+          )}
+
+          {hostState.desired && hostState.info && (
+            <div className="collab-subsection">
               <div className="collab-subtitle">计算节点</div>
               <p className="collab-hint">
                 当前任务默认在本机主机执行。也可以把另一台运行 Kagami Studio 主后端的电脑加为远程计算节点：在那台电脑以局域网可访问的地址启动后端（例如{' '}
@@ -641,7 +652,9 @@ export default function CollabSettings() {
                   </div>
                 </div>
               ))}
-              <p className="collab-hint">允许后设备将获得查看、走带控制、上传和计算权限；可随时在下方设备列表撤销。</p>
+              <p className="collab-hint">
+                允许后设备将获得查看、走带控制、上传、计算和编辑权限（用于跨设备模块），可随时在下方设备列表移除设备。已配对但当时没有编辑权限的旧设备需要移除后重新配对才能接收模块。
+              </p>
             </div>
           )}
 

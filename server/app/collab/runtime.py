@@ -445,11 +445,23 @@ class CollabRuntime:
                     await self._host_publish(conn, msg)
                 elif mtype == "transport.state":
                     await self._host_transport(conn, msg)
+                elif mtype in ("workspace.state", "session.doc.patch"):
+                    await self._host_broadcast(conn, msg, mtype)
                 else:
                     await self._send_error(conn, "E_UNSUPPORTED", f"主机消息不支持：{mtype}")
             else:
                 if mtype == "control.command":
                     await self._guest_control(conn, msg)
+                elif mtype == "workspace.request":
+                    await self._guest_forward(conn, msg, mtype)
+                elif mtype == "workspace.move":
+                    if "control" not in conn.permissions:
+                        raise CollabError("设备没有移动模块的权限", "E_FORBIDDEN", 403)
+                    await self._guest_forward(conn, msg, mtype)
+                elif mtype == "session.doc.patch":
+                    if "edit" not in conn.permissions:
+                        raise CollabError("设备没有编辑权限", "E_FORBIDDEN", 403)
+                    await self._guest_forward(conn, msg, mtype)
                 else:
                     await self._send_error(conn, "E_UNSUPPORTED", f"设备消息不支持：{mtype}")
         except CollabError as err:
@@ -522,6 +534,40 @@ class CollabRuntime:
             "cycleOn": bool(payload.get("cycleOn")) and clean_cycle is not None,
             "hostTime": finite(payload.get("hostTime"), time.time()),
         }
+
+    async def _host_broadcast(self, conn: Connection, msg: dict[str, Any], mtype: str) -> None:
+        """主机向全部访客广播工作区状态或权威文档补丁。"""
+        if self.host_ws is not conn:
+            raise CollabError("主机连接已失效", "E_HOST_REPLACED", 409)
+        payload = msg.get("payload")
+        if not isinstance(payload, dict):
+            raise CollabError("broadcast payload 必须是对象", "E_INVALID", 400)
+        out: dict[str, Any] = {"v": PROTOCOL_VERSION, "type": mtype, "payload": payload}
+        if isinstance(msg.get("id"), str):
+            out["id"] = msg["id"]
+        await self._broadcast_to_guests(out)
+
+    async def _guest_forward(self, conn: Connection, msg: dict[str, Any], mtype: str) -> None:
+        """把访客的工作区请求/文档补丁转发给主机，并附上发送设备 id。"""
+        host = self.host_ws
+        if host is None:
+            raise CollabError("主机当前不在线", "E_HOST_OFFLINE", 503)
+        payload = msg.get("payload")
+        if not isinstance(payload, dict):
+            raise CollabError("payload 必须是对象", "E_INVALID", 400)
+        op_id = msg.get("id") or uuid.uuid4().hex
+        if not isinstance(op_id, str):
+            op_id = str(op_id)
+        out: dict[str, Any] = {
+            "v": PROTOCOL_VERSION,
+            "type": mtype,
+            "id": op_id[:100],
+            "payload": payload,
+            "from": conn.device_id,
+        }
+        sent = await self._send(host, out)
+        if not sent:
+            raise CollabError("主机当前不在线", "E_HOST_OFFLINE", 503)
 
     async def _guest_control(self, conn: Connection, msg: dict[str, Any]) -> None:
         if "control" not in conn.permissions:

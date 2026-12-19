@@ -10,7 +10,10 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 import { engine } from '../audio/engine'
 import { useSession } from '../daw/sessionContext'
+import type { Doc } from '../daw/types'
 import { openProjectFile } from '../project/projectFile'
+import { docFieldPatch, sanitizeDocFieldPatch } from '../workspace/sessionSync'
+import { normalizeStoredWorkspace, type WorkspaceDirection, type WorkspaceState } from '../workspace/workspace'
 import { downloadBytes } from './blobs'
 import { CollabSocket, fetchPairStatus, normalizeHostUrl, requestPairing } from './client'
 import { makeDeviceInfo } from './device'
@@ -34,6 +37,8 @@ export interface GuestCollabState {
   permissions: string[]
   transport: TransportState | null
   rttMs: number | null
+  /** 主机发布的工作区（设备虚拟布局和模块归属） */
+  workspace: WorkspaceState | null
 }
 
 export interface GuestCollabActions {
@@ -41,6 +46,8 @@ export interface GuestCollabActions {
   cancelPairing: () => void
   disconnect: () => Promise<void>
   sendControl: (command: ControlCommand) => boolean
+  /** 请求主机把本机持有的模块移到目标设备（拖到窗口边缘松手时调用） */
+  requestModuleMove: (moduleId: string, targetDeviceId: string, direction?: WorkspaceDirection, inferLayout?: boolean) => boolean
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -66,6 +73,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const [permissions, setPermissions] = useState<string[]>([])
   const [transport, setTransport] = useState<TransportState | null>(null)
   const [rttMs, setRttMs] = useState<number | null>(null)
+  const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
 
   const configRef = useRef<GuestConfig | null>(config)
   const statusRef = useRef<GuestStatus>(status)
@@ -88,6 +96,12 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const appliedBlobRef = useRef<string | null>(null)
   const syncingRef = useRef(false)
   const syncAgainRef = useRef(false)
+  const applyingRemoteRef = useRef(false)
+  const pendingFieldsRef = useRef<Record<string, number>>({})
+  const pendingVersionsRef = useRef<Record<string, number>>({})
+  const pendingValuesRef = useRef<Record<string, unknown>>({})
+  const docPatchTimerRef = useRef<number | null>(null)
+  const docPatchSeqRef = useRef(0)
 
   function setGuestStatus(next: GuestStatus): void {
     statusRef.current = next
@@ -99,6 +113,77 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       window.clearTimeout(reconnectTimerRef.current)
       reconnectTimerRef.current = null
     }
+  }
+
+  function clearGuestPendingDocFields(): void {
+    if (docPatchTimerRef.current !== null) {
+      window.clearTimeout(docPatchTimerRef.current)
+      docPatchTimerRef.current = null
+    }
+    pendingFieldsRef.current = {}
+    pendingVersionsRef.current = {}
+    pendingValuesRef.current = {}
+  }
+
+  function flushGuestDocPatch(): void {
+    if (!connectedRef.current || !configRef.current) return
+    if (!permissionsRef.current.includes('edit')) return
+    const keys = Object.keys(pendingFieldsRef.current)
+    if (keys.length === 0) return
+    const fields: Record<string, unknown> = {}
+    const versions: Record<string, number> = {}
+    for (const key of keys) {
+      fields[key] = pendingValuesRef.current[key]
+      versions[key] = pendingVersionsRef.current[key]
+    }
+    docPatchSeqRef.current += 1
+    const id = `doc-${Date.now().toString(36)}-${docPatchSeqRef.current}`
+    socketRef.current?.send({ v: 1, type: 'session.doc.patch', id, payload: { fields, versions } })
+  }
+
+  function scheduleGuestDocPatchFlush(): void {
+    if (docPatchTimerRef.current !== null) return
+    docPatchTimerRef.current = window.setTimeout(() => {
+      docPatchTimerRef.current = null
+      flushGuestDocPatch()
+    }, 30)
+  }
+
+  /** 主机/其它设备广播的顶层字段补丁：本地未确认的字段不被覆盖，等本机补丁到主机后再确认。 */
+  function handleHostDocPatch(message: GatewayMessage): void {
+    const payload =
+      message.payload && typeof message.payload === 'object' && !Array.isArray(message.payload)
+        ? (message.payload as Record<string, unknown>)
+        : {}
+    const current = sessionRef.current
+    const fields = sanitizeDocFieldPatch(payload.fields, current.doc)
+    const keys = Object.keys(fields)
+    if (keys.length === 0) return
+    const origin = typeof payload.origin === 'string' ? payload.origin : ''
+    const self = configRef.current?.deviceId || ''
+    if (origin && self && origin === self) {
+      const versionsRaw =
+        payload.versions && typeof payload.versions === 'object' && !Array.isArray(payload.versions)
+          ? (payload.versions as Record<string, unknown>)
+          : {}
+      for (const key of keys) {
+        const raw = versionsRaw[key]
+        if (typeof raw !== 'number' || !Number.isFinite(raw)) continue
+        if (pendingVersionsRef.current[key] === raw) {
+          delete pendingFieldsRef.current[key]
+          delete pendingVersionsRef.current[key]
+          delete pendingValuesRef.current[key]
+        }
+      }
+      if (Object.keys(pendingFieldsRef.current).length > 0) scheduleGuestDocPatchFlush()
+      return
+    }
+    const apply: Record<string, unknown> = {}
+    for (const [key, value] of Object.entries(fields)) {
+      if (pendingVersionsRef.current[key] !== undefined) continue
+      apply[key] = value
+    }
+    if (Object.keys(apply).length > 0) current.applyRemoteDocPatch(apply as Partial<Doc>)
   }
 
   function requestGuestSync(): void {
@@ -165,8 +250,14 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     loadedRef.current = false
     setSessionLoaded(false)
     const file = new File([bytes], snapshot.project.name || 'host.kagami', { type: 'application/zip' })
-    await openProjectFile(sessionRef.current.latest(), file)
+    applyingRemoteRef.current = true
+    try {
+      await openProjectFile(sessionRef.current.latest(), file)
+    } finally {
+      applyingRemoteRef.current = false
+    }
     if (configRef.current !== cfg) return
+    clearGuestPendingDocFields()
     appliedBlobRef.current = snapshot.project.blob
     loadedRef.current = true
     setSessionLoaded(true)
@@ -212,6 +303,9 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
         setHostCapabilities(welcome.hostCapabilities)
       }
       queueGuestSnapshot(welcome.session)
+      // 重连时把断开前尚未确认的本地编辑立即发给主机；再向主机要最新模块工作区。
+      flushGuestDocPatch()
+      socketRef.current?.send({ v: 1, type: 'workspace.request', id: `ws-${Date.now().toString(36)}`, payload: {} })
       if (welcome.transport) {
         transportRef.current = welcome.transport
         setTransport(welcome.transport)
@@ -221,6 +315,18 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     }
     if (message.type === 'session.snapshot') {
       queueGuestSnapshot(message.payload as SessionSnapshot)
+      return
+    }
+    if (message.type === 'workspace.state') {
+      if (message.payload && typeof message.payload === 'object' && !Array.isArray(message.payload)) {
+        const cfg = configRef.current
+        const next = normalizeStoredWorkspace(message.payload, cfg?.hostId || 'host', cfg?.hostName || '电脑主机')
+        setWorkspace(next)
+      }
+      return
+    }
+    if (message.type === 'session.doc.patch') {
+      handleHostDocPatch(message)
       return
     }
     if (message.type === 'transport.state') {
@@ -446,6 +552,8 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     latestSnapshotRef.current = null
     appliedBlobRef.current = null
     loadedRef.current = false
+    clearGuestPendingDocFields()
+    setWorkspace(null)
     clearGuestConfig()
     // 故意不把 guestActive 置回 false：紧接着的 beforeunload 必须跳过自动保存，
     // 否则主机工程会覆盖平板本机原来的自动保存。刷新后模块重新初始化，配置已清空，
@@ -493,6 +601,47 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     return sent
   }
 
+  function requestModuleMove(moduleId: string, targetDeviceId: string, direction?: WorkspaceDirection, inferLayout = false): boolean {
+    const socket = socketRef.current
+    if (!socket || !connectedRef.current) {
+      setError('主机当前不在线')
+      return false
+    }
+    if (!permissionsRef.current.includes('control')) {
+      setError('这台设备没有移动模块的权限')
+      return false
+    }
+    const opId = `mod-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+    const sent = socket.send({
+      v: 1,
+      type: 'workspace.move',
+      id: opId,
+      payload: { moduleId, targetDeviceId, direction, inferLayout },
+    })
+    if (!sent) setError('发送移动模块请求失败，请检查连接')
+    return sent
+  }
+
+  // 远端模块里的原生编辑操作先在本机乐观执行；把变化的顶层字段当成补丁发给主机。
+  // 主机确认（origin = 本机 + versions）后清除对应字段的待确认标记。
+  useEffect(() => {
+    return sessionRef.current.subscribeDocChanges((prev, next) => {
+      if (applyingRemoteRef.current) return
+      if (!configRef.current || !connectedRef.current || !loadedRef.current) return
+      if (!permissionsRef.current.includes('edit')) return
+      const fields = docFieldPatch(prev, next)
+      const keys = Object.keys(fields)
+      if (keys.length === 0) return
+      for (const key of keys) {
+        const version = (pendingVersionsRef.current[key] || 0) + 1
+        pendingVersionsRef.current[key] = version
+        pendingFieldsRef.current[key] = version
+        pendingValuesRef.current[key] = fields[key]
+      }
+      scheduleGuestDocPatchFlush()
+    })
+  }, [])
+
   // 如果上次以远端模式退出（页面刷新/重新打开），自动恢复连接
   useEffect(() => {
     if (autoInitRef.current) return
@@ -523,7 +672,8 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       permissions,
       transport,
       rttMs,
+      workspace,
     },
-    actions: { pair, cancelPairing, disconnect, sendControl },
+    actions: { pair, cancelPairing, disconnect, sendControl, requestModuleMove },
   }
 }

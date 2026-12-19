@@ -72,6 +72,8 @@ export type Action =
   | { type: 'group'; id: string; patch: Partial<Group>; coalesce?: string }
   | { type: 'undo' }
   | { type: 'redo' }
+  /** 远端设备编辑后的工程：作为主机的一次可撤销编辑进入历史 */
+  | { type: 'remoteDoc'; doc: Doc }
 
 export interface History {
   past: Doc[]
@@ -108,6 +110,7 @@ function retime(doc: Doc, next: Doc, rebase: boolean): Doc {
 function apply(doc: Doc, a: Action): Doc {
   switch (a.type) {
     case 'load':
+    case 'remoteDoc':
       return a.doc
     case 'patch':
       return { ...doc, ...a.patch }

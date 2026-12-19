@@ -10,6 +10,18 @@ import { useSession } from '../daw/sessionContext'
 import { documentName } from '../project/document'
 import { projectFileName, saveProject } from '../project/projectFile'
 import { isNativeApp } from '../platform/saveFile'
+import { MODULE_IDS, type ModuleId } from '../workspace/modules'
+import { applyDocFieldPatch, docFieldPatch, sanitizeDocFieldPatch } from '../workspace/sessionSync'
+import {
+  WORKSPACE_STORAGE_KEY,
+  inferDevicePosition,
+  mergeWorkspaceDevices,
+  normalizeStoredWorkspace,
+  workspaceContentEqual,
+  type WorkspaceDirection,
+  type WorkspacePeer,
+  type WorkspaceState,
+} from '../workspace/workspace'
 import { uploadBytes } from './blobs'
 import { CollabSocket } from './client'
 import { makeDeviceInfo, platformLabel } from './device'
@@ -50,6 +62,8 @@ export interface HostCollabState {
   peers: number
   sync: HostSyncState
   rttMs: number | null
+  /** 跨设备模块工作区：设备虚拟布局、各模块归属；主机是权威端 */
+  workspace: WorkspaceState | null
 }
 
 export interface HostCollabActions {
@@ -63,6 +77,12 @@ export interface HostCollabActions {
   removeNode: (nodeId: string) => Promise<boolean>
   configureUsb: () => Promise<void>
   refresh: () => Promise<void>
+  /** 主机侧拖动：把主机当前持有的模块移到目标设备（首次可推断目标设备所在方向） */
+  moveModule: (moduleId: ModuleId, targetDeviceId: string, direction?: WorkspaceDirection, inferLayout?: boolean) => boolean
+  /** 主机召回任意模块（含离线/远端设备上的模块） */
+  recallModule: (moduleId: ModuleId) => void
+  /** 手动摆放设备卡片（虚拟桌面坐标） */
+  setDevicePosition: (deviceId: string, x: number, y: number) => boolean
 }
 
 const messageOf = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -83,6 +103,7 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
   const [peers, setPeers] = useState(0)
   const [sync, setSync] = useState<HostSyncState>('idle')
   const [rttMs, setRttMs] = useState<number | null>(null)
+  const [workspace, setWorkspace] = useState<WorkspaceState | null>(null)
 
   const desiredRef = useRef(false)
   const infoRef = useRef<HostStartInfo | null>(null)
@@ -100,6 +121,8 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
   const publishAgainRef = useRef(false)
   const revisionRef = useRef(0)
   const autoInitRef = useRef(false)
+  const workspaceRef = useRef<WorkspaceState | null>(null)
+  const guestDocOriginRef = useRef<{ deviceId: string; versions: Record<string, number>; id?: string } | null>(null)
 
   function clearReconnectTimer(): void {
     if (reconnectTimerRef.current !== null) {
@@ -153,6 +176,122 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
       }
     } catch {
       /* 播放引擎尚未初始化等极端情况：等下一轮心跳 */
+    }
+  }
+
+  // ── 跨设备模块工作区（主机权威） ──
+  function sendWorkspaceState(): void {
+    const ws = workspaceRef.current
+    if (!ws || !connectedRef.current) return
+    socketRef.current?.send({ v: 1, type: 'workspace.state', payload: ws })
+  }
+
+  function commitWorkspace(next: WorkspaceState): void {
+    workspaceRef.current = next
+    setWorkspace(next)
+    try {
+      localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      /* 存不了就只在本次会话生效 */
+    }
+  }
+
+  function isWorkspaceDirection(value: unknown): value is WorkspaceDirection {
+    return value === 'left' || value === 'right' || value === 'top' || value === 'bottom'
+  }
+
+  function moveModuleInternal(
+    sourceId: string,
+    moduleId: ModuleId,
+    targetDeviceId: string,
+    direction: WorkspaceDirection | undefined,
+    inferLayout: boolean,
+    allowAnyOwner: boolean,
+  ): boolean {
+    const base = workspaceRef.current
+    if (!base) return false
+    if (!MODULE_IDS.includes(moduleId)) return false
+    const owner = base.modules[moduleId]
+    if (!allowAnyOwner && owner !== sourceId) return false
+    if (owner === targetDeviceId) return true
+    const target = base.devices.find((d) => d.id === targetDeviceId)
+    const source = base.devices.find((d) => d.id === sourceId)
+    if (!target || !target.online || !target.canReceive || !source) return false
+    const devices = inferLayout && direction ? inferDevicePosition(base, sourceId, targetDeviceId, direction) : base.devices
+    commitWorkspace({
+      ...base,
+      revision: base.revision + 1,
+      devices,
+      modules: { ...base.modules, [moduleId]: targetDeviceId },
+    })
+    return true
+  }
+
+  function moveModule(moduleId: ModuleId, targetDeviceId: string, direction?: WorkspaceDirection, inferLayout = false): boolean {
+    const hostId = infoRef.current?.hostId || workspaceRef.current?.devices.find((d) => d.kind === 'host')?.id
+    if (!hostId) return false
+    return moveModuleInternal(hostId, moduleId, targetDeviceId, direction, inferLayout, false)
+  }
+
+  function recallModule(moduleId: ModuleId): void {
+    const hostId = infoRef.current?.hostId || workspaceRef.current?.devices.find((d) => d.kind === 'host')?.id
+    if (!hostId) return
+    moveModuleInternal(hostId, moduleId, hostId, undefined, false, true)
+  }
+
+  function setDevicePosition(deviceId: string, x: number, y: number): boolean {
+    const base = workspaceRef.current
+    if (!base || !Number.isFinite(x) || !Number.isFinite(y)) return false
+    const device = base.devices.find((d) => d.id === deviceId)
+    if (!device || device.kind === 'host') return false
+    commitWorkspace({
+      ...base,
+      revision: base.revision + 1,
+      layoutManual: true,
+      devices: base.devices.map((d) => (d.id === deviceId ? { ...d, x, y } : d)),
+    })
+    return true
+  }
+
+  function handleGuestWorkspaceMove(message: GatewayMessage): void {
+    const from = typeof message.from === 'string' ? message.from : ''
+    const payload = message.payload && typeof message.payload === 'object' ? (message.payload as Record<string, unknown>) : {}
+    const moduleId = typeof payload.moduleId === 'string' ? (payload.moduleId as ModuleId) : null
+    const targetDeviceId = typeof payload.targetDeviceId === 'string' ? payload.targetDeviceId : ''
+    if (!from || !moduleId || !targetDeviceId) return
+    const direction = isWorkspaceDirection(payload.direction) ? payload.direction : undefined
+    moveModuleInternal(from, moduleId, targetDeviceId, direction, payload.inferLayout === true, false)
+  }
+
+  function docVersions(raw: unknown, keys: string[]): Record<string, number> {
+    const source = raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as Record<string, unknown>) : {}
+    const versions: Record<string, number> = {}
+    for (const key of keys) {
+      const value = source[key]
+      versions[key] = typeof value === 'number' && Number.isFinite(value) ? value : 0
+    }
+    return versions
+  }
+
+  function handleGuestDocPatch(message: GatewayMessage): void {
+    const from = typeof message.from === 'string' ? message.from : ''
+    if (!from) return
+    const payload = message.payload && typeof message.payload === 'object' && !Array.isArray(message.payload)
+      ? (message.payload as Record<string, unknown>)
+      : {}
+    const current = sessionRef.current
+    const fields = sanitizeDocFieldPatch(payload.fields, current.doc)
+    const keys = Object.keys(fields)
+    if (keys.length === 0) return
+    guestDocOriginRef.current = {
+      deviceId: from,
+      versions: docVersions(payload.versions, keys),
+      id: typeof message.id === 'string' ? message.id : undefined,
+    }
+    try {
+      current.dispatch({ type: 'remoteDoc', doc: applyDocFieldPatch(current.doc, fields) })
+    } finally {
+      guestDocOriginRef.current = null
     }
   }
 
@@ -215,6 +354,18 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     }
     if (message.type === 'control.command') {
       void applyRemoteControl(message.payload as ControlCommand | undefined)
+      return
+    }
+    if (message.type === 'workspace.request') {
+      sendWorkspaceState()
+      return
+    }
+    if (message.type === 'workspace.move') {
+      handleGuestWorkspaceMove(message)
+      return
+    }
+    if (message.type === 'session.doc.patch') {
+      handleGuestDocPatch(message)
       return
     }
     if (message.type === 'error') {
@@ -544,6 +695,66 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     }
   }, [desired, info?.localUrl, info?.hostToken])
 
+  // 本地工程编辑 → 顶层字段补丁广播给所有访客；访客编辑经主机应用后也走这里
+  // （带 origin = 发送设备 id + versions，供源设备清除待确认字段）。
+  useEffect(() => {
+    return sessionRef.current.subscribeDocChanges((prev, next) => {
+      if (!connectedRef.current || peersRef.current <= 0) return
+      const fields = docFieldPatch(prev, next)
+      if (Object.keys(fields).length === 0) return
+      const origin = guestDocOriginRef.current
+      const payload: Record<string, unknown> = {
+        fields,
+        origin: origin ? origin.deviceId : infoRef.current?.hostId || 'host',
+      }
+      const message: Record<string, unknown> = { v: 1, type: 'session.doc.patch', payload }
+      if (origin) {
+        payload.versions = origin.versions
+        if (origin.id) message.id = origin.id
+      }
+      socketRef.current?.send(message)
+    })
+  }, [])
+
+  // 工作区初始化 / 设备列表合并：设备坐标保留，离线或被撤销编辑权限的设备归还模块。
+  useEffect(() => {
+    const hostId = info?.hostId
+    if (!hostId) return
+    const hostName = info?.hostName || '电脑主机'
+    let base = workspaceRef.current
+    if (!base || !base.devices.some((d) => d.id === hostId && d.kind === 'host')) {
+      let stored: unknown = null
+      try {
+        const raw = JSON.parse(localStorage.getItem(WORKSPACE_STORAGE_KEY) || 'null') as unknown
+        if (raw && typeof raw === 'object' && Array.isArray((raw as { devices?: unknown }).devices)) {
+          const list = (raw as { devices: unknown[] }).devices
+          if (list.some((d) => d && typeof d === 'object' && (d as { id?: unknown; kind?: unknown }).id === hostId && (d as { kind?: unknown }).kind === 'host')) {
+            stored = raw
+          }
+        }
+      } catch {
+        stored = null
+      }
+      base = normalizeStoredWorkspace(stored, hostId, hostName)
+      workspaceRef.current = base
+      setWorkspace(base)
+    }
+    const peerList: WorkspacePeer[] = gateway?.devices
+      ? gateway.devices.map((d) => ({ id: d.id, name: d.name, online: d.online, permissions: d.permissions }))
+      : []
+    const merged = mergeWorkspaceDevices(base, hostId, hostName, peerList)
+    if (!workspaceContentEqual(base, merged)) {
+      commitWorkspace({ ...merged, revision: base.revision + 1 })
+    }
+  }, [info?.hostId, info?.hostName, gateway])
+
+  // 主机是工作区权威：连接/访客变化/布局变化后把最新状态推给所有访客
+  useEffect(() => {
+    if (!connected || !workspace) return
+    sendWorkspaceState()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [connected, peers, workspace])
+
   // 走带状态广播：播放/暂停/定位后立即发，播放中周期校正；暂停时本地 seek 也会被发现
   useEffect(() => {
     if (!connected) return
@@ -553,17 +764,18 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connected])
 
-  // 有平板在线时，工程/音频变化后防抖发布新的工程快照
+  // 有平板在线时，工程快照用于初始加入/重连和音频内容变化（doc 编辑走实时字段补丁）；
+  // 访客数量变化（连接/断开/重连）时也重新发布一次，让重连设备拿到最新工程。
   useEffect(() => {
     if (!connected || peers <= 0) return
     const timer = window.setTimeout(() => void publishProject(), 1200)
     return () => window.clearTimeout(timer)
-    // publishProject 每渲染都会新建，不放进依赖；doc/buffers 变化才是触发条件
+    // publishProject 每渲染都会新建，不放进依赖；buffers/peers 变化才是触发条件
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, peers, session.doc, session.buffers])
+  }, [connected, peers, session.buffers])
 
   return {
-    state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh },
+    state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs, workspace },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, configureUsb, refresh, moveModule, recallModule, setDevicePosition },
   }
 }

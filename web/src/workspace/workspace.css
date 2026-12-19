@@ -1,0 +1,292 @@
+/* 模块拖拽移动与设备布局编辑器 */
+
+.module-tab-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  min-width: 0;
+}
+
+.module-tab-grip {
+  flex: none;
+  width: 1.15rem;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-left: none;
+  border-radius: 0 var(--r6) var(--r6) 0;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.module-tab-grip:hover {
+  color: var(--text);
+  background: var(--bg3);
+}
+
+.module-tab-grip:active {
+  cursor: grabbing;
+}
+
+.module-tab-wrap .side-tab.side-bottom {
+  border-radius: var(--r6) 0 0 var(--r6);
+}
+
+/* —— 拖动时的浮层 —— */
+
+.module-drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+}
+
+.module-drag-edge {
+  position: fixed;
+  pointer-events: none;
+  background: var(--accent);
+  box-shadow: 0 0 28px var(--accent);
+  opacity: 0.88;
+}
+
+.module-drag-edge.edge-left {
+  left: 0;
+  top: 0;
+  width: 9px;
+  height: 100vh;
+}
+
+.module-drag-edge.edge-right {
+  right: 0;
+  top: 0;
+  width: 9px;
+  height: 100vh;
+}
+
+.module-drag-edge.edge-top {
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 9px;
+}
+
+.module-drag-edge.edge-bottom {
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 9px;
+}
+
+.module-drag-edge.blocked {
+  background: var(--line-strong);
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+.module-drag-ghost {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--r8);
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  transform: translate(14px, 14px);
+}
+
+.module-drag-ghost-label {
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.module-drag-ghost-sub {
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+
+.module-drag-hint {
+  position: fixed;
+  left: 50%;
+  top: 18px;
+  transform: translateX(-50%);
+  max-width: min(86vw, 640px);
+  padding: 0.5rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text);
+  font-size: var(--font-sm);
+  text-align: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.module-drag-hint.ready {
+  border-color: var(--accent);
+}
+
+/* —— 主机设置：设备布局 —— */
+
+.layout-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s12);
+}
+
+.layout-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r10);
+  background: var(--bg0);
+  touch-action: none;
+  user-select: none;
+}
+
+.layout-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 5% 5%;
+}
+
+.layout-device {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: clamp(5px, 0.55vw, 10px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  background: var(--bg1);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.22);
+}
+
+.layout-device.host {
+  border-color: var(--accent);
+  background: var(--bg2);
+  cursor: default;
+}
+
+.layout-device.offline {
+  opacity: 0.55;
+}
+
+.layout-device.dragging {
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+}
+
+.layout-device-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: clamp(9px, 0.8vw, 12px);
+  min-width: 0;
+}
+
+.layout-device-head strong {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layout-device-kind {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+  font-size: 0.82em;
+}
+
+.layout-device-meta {
+  color: var(--muted);
+  font-size: clamp(8px, 0.68vw, 10px);
+  line-height: 1.25;
+}
+
+.layout-device-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.layout-device-empty {
+  color: var(--muted);
+  font-size: clamp(8px, 0.68vw, 10px);
+}
+
+.layout-module-chip {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--text-dim);
+  font-size: clamp(8px, 0.66vw, 10px);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.layout-module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.layout-module-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: var(--font-sm);
+}
+
+.layout-module-owner {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layout-recall {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r6);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-xs);
+  cursor: pointer;
+}
+
+.layout-recall:hover {
+  border-color: var(--accent);
+  background: var(--bg3);
+}

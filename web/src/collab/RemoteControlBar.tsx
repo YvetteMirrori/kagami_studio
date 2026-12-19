@@ -103,7 +103,7 @@ export default function RemoteControlBar() {
       </div>
 
       <div className="cb-group right remote-hint">
-        <span>平板只读跟随主机工程</span>
+        <span>{state.permissions.includes('edit') ? '远端跟随主机工程 · 可编辑收到的模块' : '只读跟随主机工程'}</span>
         <span className="remote-hint-more">控制与配对在「设置 → 多设备协同」</span>
       </div>
     </div>

@@ -48,6 +48,12 @@ export interface Session {
   history: History
   doc: Doc
   dispatch: (a: Action) => void
+  /** 订阅本地 dispatch 引起的文档变化（远端应用文档不触发），返回取消函数 */
+  subscribeDocChanges: (listener: (prev: Doc, next: Doc) => void) => () => void
+  /** 静默应用父设备发来的整份文档（不触发本地变化通知，不进入本机撤销历史） */
+  applyRemoteDoc: (doc: Doc) => void
+  /** 静默应用父设备发来的顶层字段补丁 */
+  applyRemoteDocPatch: (patch: Partial<Doc>) => void
   ui: UiState
   setUi: (patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) => void
   /** 原始音频（按 source id） */

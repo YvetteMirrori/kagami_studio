@@ -1,4 +1,5 @@
 import type { EditorTab } from '../daw/sessionContext'
+import { MODULE_IDS, moduleLabel } from '../workspace/moduleIds'
 
 /**
  * 下方区域里所有的页签。
@@ -11,13 +12,4 @@ import type { EditorTab } from '../daw/sessionContext'
  * 但它其实就是「下方区域的一个视图」，和和弦 / 歌词 / 节拍器是一类东西，
  * 所以统一成同一排页签：一个入口、一套切换逻辑、一样的外观。
  */
-export const TABS: { id: EditorTab; label: string }[] = [
-  { id: 'mixer', label: '调音台' },
-  { id: 'flex', label: 'Flex 编辑' },
-  { id: 'tempo', label: '速度与拍子' },
-  { id: 'chords', label: '和弦' },
-  { id: 'lyrics', label: '歌词' },
-  { id: 'pitch', label: '音高线' },
-  { id: 'metronome', label: '节拍器' },
-  { id: 'sections', label: '段落' },
-]
+export const TABS: { id: EditorTab; label: string }[] = MODULE_IDS.map((id) => ({ id, label: moduleLabel(id) }))

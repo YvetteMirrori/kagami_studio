@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import type { PointerEvent, ReactNode } from 'react'
 
 import { ResizeGrip } from './ResizeGrip'
 import { SideTab } from './SideTab'
@@ -38,6 +38,8 @@ export interface DockProps {
   panelClass?: string
   /** 面板的无障碍名称 */
   ariaLabel?: string
+  /** 模块页签：按住页签旁的手柄拖到窗口边缘，把模块移到另一台设备 */
+  onTabDragStart?: (id: string, event: PointerEvent<HTMLElement>) => void
   children: ReactNode
 }
 
@@ -52,6 +54,7 @@ export function Dock({
   resizeTitle,
   panelClass = '',
   ariaLabel,
+  onTabDragStart,
   children,
 }: DockProps) {
   // 单页签不传 active 时默认就是它
@@ -88,9 +91,9 @@ export function Dock({
         <div className="bottom-tab-list" role="tablist" aria-label={ariaLabel}>
           {tabs.map((t) => {
             const on = open && current === t.id
-            return (
+            const tab = (
               <button
-                key={t.id}
+                key={onTabDragStart ? undefined : t.id}
                 role="tab"
                 aria-selected={on}
                 className={`side-tab side-bottom ${on ? 'on' : ''}`}
@@ -99,6 +102,24 @@ export function Dock({
               >
                 <span>{t.label}</span>
               </button>
+            )
+            if (!onTabDragStart) return tab
+            return (
+              <span className="module-tab-wrap" key={t.id}>
+                {tab}
+                <button
+                  type="button"
+                  className="module-tab-grip"
+                  aria-label={`拖动${t.label}到另一台设备`}
+                  title="按住拖到窗口边缘，把模块移动到另一台设备"
+                  onPointerDown={(e) => {
+                    e.preventDefault()
+                    onTabDragStart(t.id, e)
+                  }}
+                >
+                  ⠿
+                </button>
+              </span>
             )
           })}
         </div>
