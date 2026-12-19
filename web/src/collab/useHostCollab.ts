@@ -15,11 +15,13 @@ import { CollabSocket } from './client'
 import { makeDeviceInfo, platformLabel } from './device'
 import { hostEnabledPreference, readGuestConfig, setHostEnabledPreference } from './flags'
 import {
+  addComputeNode as apiAddComputeNode,
   approvePair as apiApprovePair,
   denyPair as apiDenyPair,
   fetchHostGatewayStatus,
   fetchHostState,
   fetchMainHealth,
+  removeComputeNode as apiRemoveComputeNode,
   revokeDevice as apiRevokeDevice,
   rotatePairing as apiRotatePairing,
   startHostGateway,
@@ -56,6 +58,8 @@ export interface HostCollabActions {
   approve: (requestId: string, permissions?: string[]) => Promise<void>
   deny: (requestId: string) => Promise<void>
   revoke: (deviceId: string) => Promise<void>
+  addNode: (name: string, url: string) => Promise<boolean>
+  removeNode: (nodeId: string) => Promise<boolean>
   refresh: () => Promise<void>
 }
 
@@ -461,6 +465,32 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
     }
   }
 
+  async function addNode(name: string, url: string): Promise<boolean> {
+    const hostInfo = infoRef.current
+    if (!hostInfo?.localUrl || !hostInfo.hostToken) return false
+    try {
+      await apiAddComputeNode(hostInfo.localUrl, hostInfo.hostToken, name, url)
+      await refreshGateway(true)
+      return true
+    } catch (err) {
+      setError(messageOf(err))
+      return false
+    }
+  }
+
+  async function removeNode(nodeId: string): Promise<boolean> {
+    const hostInfo = infoRef.current
+    if (!hostInfo?.localUrl || !hostInfo.hostToken) return false
+    try {
+      await apiRemoveComputeNode(hostInfo.localUrl, hostInfo.hostToken, nodeId)
+      await refreshGateway(true)
+      return true
+    } catch (err) {
+      setError(messageOf(err))
+      return false
+    }
+  }
+
   const refresh = () => refreshGateway(true)
 
   // 自动启动上次打开的主机模式（平板有 guest 配置时不会触发）
@@ -518,6 +548,6 @@ export function useHostCollab(): { state: HostCollabState; actions: HostCollabAc
 
   return {
     state: { desired, info, connected, busy, error, gateway, peers, sync, rttMs },
-    actions: { start, stop, rotatePairing, approve, deny, revoke, refresh },
+    actions: { start, stop, rotatePairing, approve, deny, revoke, addNode, removeNode, refresh },
   }
 }

@@ -10,6 +10,7 @@ import time
 import urllib.error
 import urllib.request
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
@@ -133,7 +134,9 @@ def test_blob_chunks_hash_and_range_checks(tmp_path: Path):
     data = b"a" * (4 * 1024 * 1024) + b"tail"
     sha = hashlib.sha256(data).hexdigest()
     store.put_chunk(sha, 0, data[: 4 * 1024 * 1024])
+    assert store.received_chunks(sha) == [0]
     store.put_chunk(sha, 1, data[4 * 1024 * 1024 :])
+    assert store.received_chunks(sha) == [0, 1]
     # 尚未 complete 时不可下载
     with pytest.raises(BlobError):
         store.read_bytes(sha)
@@ -182,6 +185,8 @@ def test_job_queue_roundtrip_and_cancel(tmp_path: Path):
     bad_sha = "0" * 64
     with pytest.raises(Exception):
         jobs.submit("test.echo", {"data": bad_sha}, {})
+    with pytest.raises(Exception):
+        jobs.submit("test.echo", {"data": in_sha}, {"suffix": "!"}, target="another-device")
 
 
 # ── 真实 HTTP + WebSocket 集成 ──
@@ -237,10 +242,13 @@ def test_gateway_http_ws_session_and_transport(tmp_path: Path):
 
                 ws_base = f"ws://127.0.0.1:{port}/ws"
                 async with websockets.connect(ws_base) as host, websockets.connect(ws_base) as guest:
-                    await host.send(json.dumps({"v": 1, "type": "hello", "token": HOST_TOKEN, "device": {"name": "Test PC", "platform": "windows", "appVersion": "test"}}))
+                    host_device = {"name": "Test PC", "platform": "windows", "appVersion": "test", "capabilities": {"compute": {"cores": 8, "gpu": "Test GPU"}}}
+                    await host.send(json.dumps({"v": 1, "type": "hello", "token": HOST_TOKEN, "device": host_device}))
                     host_welcome = await recv_until(host, "welcome")
                     assert host_welcome["payload"]["role"] == "host"
                     assert host_welcome["payload"]["peers"] == []
+                    _, host_state = http_json(base, "GET", "/api/collab/host/state", token=HOST_TOKEN)
+                    assert host_state["hostCapabilities"]["compute"]["gpu"] == "Test GPU"
 
                     # 主机先发布工程与走带状态
                     await host.send(json.dumps({"v": 1, "type": "session.publish", "payload": {"revision": 1, "title": "Demo", "project": {"blob": sha, "size": len(project), "name": "demo.kagami"}}}))
@@ -325,3 +333,91 @@ def test_job_http_auth_and_execution(tmp_path: Path):
         assert runtime.blobs.read_bytes(result_sha) == b"hello-out"
         _, listing = http_json(base, "GET", "/api/collab/jobs", token=HOST_TOKEN)
         assert any(j["id"] == job["id"] for j in listing["jobs"])
+
+
+def test_remote_compute_node_routes_jobs(tmp_path: Path):
+    """远端节点（独立 HTTP 分析后端）可注册，任务按 target 路由到对应节点。"""
+    runtime = make_runtime(tmp_path)
+
+    class FakeNode(BaseHTTPRequestHandler):
+        request_paths: list[str] = []
+
+        def log_message(self, *args):  # noqa: D401 - 测试安静输出
+            return
+
+        def _json(self, payload: object, status: int = 200) -> None:
+            data = json.dumps(payload).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            if self.path == "/api/ping":
+                self._json({"app": "kagami_studio"})
+            elif self.path == "/api/health":
+                self._json({"ok": True, "cuda": True, "gpu": "Fake GPU", "backend": "fake"})
+            else:
+                self._json({"detail": "Not Found"}, 404)
+
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            body = self.rfile.read(length)
+            FakeNode.request_paths.append(self.path)
+            if self.path.startswith("/api/analyze/onsets"):
+                self._json({"onsets": [{"time": 0.5, "strength": 0.9}], "duration": 1.0, "elapsed": 0.01})
+            else:
+                self._json({"detail": "Not Found"}, 404)
+
+    fake = ThreadingHTTPServer(("127.0.0.1", 0), FakeNode)
+    fake_thread = threading.Thread(target=fake.serve_forever, daemon=True)
+    fake_thread.start()
+    url = f"http://127.0.0.1:{fake.server_address[1]}"
+    try:
+        with run_gateway(runtime) as (base, _port):
+            status, added = http_json(base, "POST", "/api/collab/host/nodes", {"name": "Fake GPU PC", "url": url}, token=HOST_TOKEN)
+            assert status == 200
+            node = added["node"]
+            assert node["id"].startswith("node-")
+            assert node["capabilities"]["server"]["cuda"] is True
+            _, listed = http_json(base, "GET", "/api/collab/nodes", token=HOST_TOKEN)
+            assert [n["id"] for n in listed["nodes"]][:1] == [runtime.store.host_id]
+            assert [n["id"] for n in listed["nodes"]][1] == node["id"]
+            # 节点配置持久化：同一数据目录重新创建运行时后节点仍在
+            reloaded = make_runtime(tmp_path)
+            assert [n["id"] for n in reloaded.nodes_public() if n["kind"] == "node"] == [node["id"]]
+
+            in_sha, _ = runtime.blobs.put_bytes(b"remote-pcm")
+            status, job = http_json(
+                base,
+                "POST",
+                "/api/collab/jobs",
+                {"task": "analyze.onsets", "inputs": {"pcm": in_sha}, "target": node["id"]},
+                token=HOST_TOKEN,
+            )
+            assert status == 200 and job["deviceId"] == node["id"]
+            for _ in range(200):
+                _, current = http_json(base, "GET", f"/api/collab/jobs/{job['id']}", token=HOST_TOKEN)
+                if current["state"] in ("done", "error"):
+                    break
+                time.sleep(0.02)
+            assert current["state"] == "done", current
+            result = json.loads(runtime.blobs.read_bytes(current["result"]["json"]["blob"]))
+            assert result["onsets"] == [{"time": 0.5, "strength": 0.9}]
+            assert any(path.startswith("/api/analyze/onsets") for path in FakeNode.request_paths)
+
+            # 不存在的目标节点直接拒绝；重复添加和非法地址也被拒绝
+            assert http_json_error(
+                base, "POST", "/api/collab/jobs", {"task": "analyze.onsets", "inputs": {"pcm": in_sha}, "target": "node-nope"}, token=HOST_TOKEN
+            ) == 400
+            assert http_json_error(base, "POST", "/api/collab/host/nodes", {"name": "dup", "url": url}, token=HOST_TOKEN) == 409
+            assert http_json_error(base, "POST", "/api/collab/host/nodes", {"name": "bad", "url": "ftp://x"}, token=HOST_TOKEN) == 400
+
+            status, removed = http_json(base, "DELETE", f"/api/collab/host/nodes/{node['id']}", token=HOST_TOKEN)
+            assert status == 200 and removed["ok"]
+            _, after = http_json(base, "GET", "/api/collab/nodes", token=HOST_TOKEN)
+            assert all(n["id"] != node["id"] for n in after["nodes"])
+    finally:
+        fake.shutdown()
+        fake.server_close()

@@ -210,6 +210,172 @@
   padding: 0 var(--s16);
 }
 
+/* ---- 主机计算任务 ---- */
+
+.collab-jobs-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s10);
+  margin-top: var(--s10);
+}
+
+.collab-jobs-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: var(--s10);
+}
+
+.collab-node-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  margin-top: var(--s10);
+}
+
+.collab-node-form .collab-input {
+  flex: 1 1 16em;
+  min-width: 0;
+}
+
+.collab-node-form .collab-node-name {
+  flex: 0 1 10em;
+}
+
+.collab-jobs-row .collab-field {
+  min-width: 0;
+}
+
+.collab-jobs-row select.collab-input {
+  width: 100%;
+}
+
+.collab-file-pick {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s8);
+  min-height: var(--ctl-h, 2.2rem);
+}
+
+.collab-file-name {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.collab-progress {
+  display: inline-block;
+  flex: 1;
+  min-width: 80px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--bg2);
+  border: 1px solid var(--line);
+}
+
+.collab-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+
+.collab-progress-inline {
+  max-width: 10em;
+}
+
+.collab-jobs-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin-top: var(--s14);
+}
+
+.collab-job {
+  padding: var(--s10) var(--s12);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  background: var(--bg3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--s4);
+}
+
+.collab-job.state-error {
+  border-color: var(--danger-line, rgb(255 107 125 / 0.42));
+}
+
+.collab-job-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s8);
+  font-size: 0.867rem;
+}
+
+.collab-job-state {
+  flex: none;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.collab-job-state.state-done {
+  color: var(--ok);
+  background: rgb(80 220 150 / 0.13);
+}
+
+.collab-job-state.state-error {
+  color: var(--danger, #ff6b7d);
+  background: var(--danger-soft, rgb(255 107 125 / 0.14));
+}
+
+.collab-job-state.state-cancelled {
+  color: var(--muted);
+  background: var(--bg2);
+}
+
+.collab-job-meta {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.collab-job-progress-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  flex-wrap: wrap;
+}
+
+.collab-job-progress-row .collab-hint {
+  margin: 0;
+  flex: 1 1 6em;
+}
+
+.collab-job-results {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s6);
+  margin-top: var(--s4);
+}
+
+.collab-job-results .collab-hint {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .collab-jobs-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- 平板远端控制条 ---- */
 
 .control-bar.remote-control-bar {

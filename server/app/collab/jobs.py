@@ -87,6 +87,11 @@ class JobManager:
     ) -> dict[str, Any]:
         if task not in self.handlers:
             raise JobError(f"不支持的任务类型：{task}")
+        if target is not None and target != self.device_id:
+            current = self.handlers.get(task)
+            if current is None:
+                raise JobError("目标设备不具备该任务的执行能力")
+            raise JobError("目标设备当前不在线或不支持该任务")
         for key, sha in inputs.items():
             self.blobs.validate_sha(sha)
             if not self.blobs.exists(sha):
@@ -296,7 +301,7 @@ class JobManager:
                 last_progress = max(last_progress, 0.02 + value * 0.85)
                 progress(str(status.get("state") or "running"), last_progress)
                 time.sleep(0.5)
-                status = self._backend_json(f"/api/separate/{backend_id}")
+                status = self._backend_json(f"/api/separate/{backend_id}", method="GET", timeout=30)
             progress("downloading", 0.9)
             stems: dict[str, dict[str, Any]] = {}
             for stem in status.get("stemList") or status.get("stems") or []:

@@ -2,7 +2,7 @@
 
 import { apiUrl } from '../apiBase'
 import { gatewayRequest } from './client'
-import type { HostStartInfo, HostState, PairingInfo } from './protocol'
+import type { ComputeNode, HostStartInfo, HostState, PairingInfo } from './protocol'
 
 async function mainJson<T>(path: string, init?: RequestInit): Promise<T> {
   let res: Response
@@ -79,4 +79,22 @@ export async function revokeDevice(baseUrl: string, token: string, deviceId: str
     method: 'DELETE',
     token,
   })
+}
+
+/** 添加一台远端 Kagami 主后端作为计算节点；返回添加后的节点列表。 */
+export async function addComputeNode(baseUrl: string, token: string, name: string, url: string): Promise<ComputeNode[]> {
+  const res = await gatewayRequest<{ nodes: ComputeNode[] }>(baseUrl, '/api/collab/host/nodes', {
+    method: 'POST',
+    token,
+    body: { name, url },
+  })
+  return res.nodes
+}
+
+export async function removeComputeNode(baseUrl: string, token: string, nodeId: string): Promise<ComputeNode[]> {
+  const res = await gatewayRequest<{ nodes: ComputeNode[] }>(baseUrl, `/api/collab/host/nodes/${encodeURIComponent(nodeId)}`, {
+    method: 'DELETE',
+    token,
+  })
+  return res.nodes
 }

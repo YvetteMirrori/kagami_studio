@@ -8,13 +8,19 @@ from __future__ import annotations
 
 import asyncio
 import hmac
+import json
+import os
+import re
 import secrets
 import threading
 import time
+import urllib.error
+import urllib.request
 import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 from .blobs import BlobStore
 from .jobs import JobError, JobManager
@@ -76,7 +82,12 @@ class CollabRuntime:
         self._loop: asyncio.AbstractEventLoop | None = None
         self.host_ws: Connection | None = None
         self.guest_ws: dict[str, Connection] = {}
+        self.host_capabilities: dict[str, Any] = {}
         self.snapshot: dict[str, Any] | None = None
+        # 远端计算节点：每台节点的任务交给自己的 JobManager（同一 blob 存储，
+        # 只是 HTTP 分析后端地址指向另一台电脑）。节点 id 以 node- 开头。
+        self.remote_managers: dict[str, JobManager] = {}
+        self.remote_nodes: dict[str, dict[str, Any]] = {}
         self.transport: dict[str, Any] | None = None
         self._pair_code = ""
         self._pair_expires = 0.0
@@ -84,6 +95,7 @@ class CollabRuntime:
         self._pair_attempts: dict[str, list[float]] = {}
         self._lock = threading.RLock()
         self.jobs.set_emit(self._emit_job)
+        self._load_nodes()
 
     # ── 生命周期 / 事件循环 ──
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
@@ -91,6 +103,8 @@ class CollabRuntime:
 
     def start(self) -> None:
         self.jobs.start()
+        for manager in list(self.remote_managers.values()):
+            manager.start()
 
     def _emit_job(self, event: dict[str, Any]) -> None:
         loop = self._loop
@@ -277,6 +291,8 @@ class CollabRuntime:
             "hostId": self.store.host_id,
             "hostName": self.host_name,
             "hostConnected": self.host_ws is not None,
+            "hostCapabilities": self.host_capabilities,
+            "nodes": self.nodes_public(),
             "pairing": pairing,
             "pending": pending,
             "devices": devices,
@@ -327,6 +343,8 @@ class CollabRuntime:
             except Exception:
                 pass
         self.host_ws = conn
+        capabilities = device_info.get("capabilities") if isinstance(device_info, dict) else None
+        self.host_capabilities = dict(capabilities) if isinstance(capabilities, dict) else {}
         if name:
             self.host_name = name
             conn.name = name
@@ -381,6 +399,7 @@ class CollabRuntime:
                     "session": self.snapshot,
                     "transport": self.transport,
                     "hostOnline": self.host_ws is not None,
+                    "hostCapabilities": self.host_capabilities,
                     "serverTime": time.time(),
                 },
             },
@@ -604,23 +623,170 @@ class CollabRuntime:
             await self._send(self.host_ws, message)
         await self._broadcast_to_guests(message)
 
+    # ── 计算节点（主机本地 + 远端 HTTP 节点） ──
+    def _nodes_path(self) -> Path:
+        return self.data_dir / "nodes.json"
+
+    def _load_nodes(self) -> None:
+        try:
+            raw = json.loads(self._nodes_path().read_text(encoding="utf-8"))
+        except Exception:
+            return
+        if not isinstance(raw, list):
+            return
+        for item in raw:
+            if not isinstance(item, dict):
+                continue
+            node_id = item.get("id")
+            url = item.get("url")
+            if not isinstance(node_id, str) or not isinstance(url, str) or not node_id.startswith("node-"):
+                continue
+            if not re.match(r"^https?://", url):
+                continue
+            try:
+                manager = JobManager(self.blobs, url, node_id)
+                manager.set_emit(self._emit_job)
+            except Exception:
+                continue
+            self.remote_managers[node_id] = manager
+            self.remote_nodes[node_id] = {
+                "id": node_id,
+                "name": str(item.get("name") or url)[:128],
+                "url": url,
+                "capabilities": item.get("capabilities") if isinstance(item.get("capabilities"), dict) else {"server": {}},
+                "tasks": [str(t) for t in item.get("tasks", [])] if isinstance(item.get("tasks"), list) else sorted(self.jobs.handlers),
+                "createdAt": float(item.get("createdAt") or time.time()),
+            }
+
+    def _save_nodes(self) -> None:
+        path = self._nodes_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+        try:
+            tmp.write_text(json.dumps(list(self.remote_nodes.values()), ensure_ascii=False, indent=2), encoding="utf-8")
+            os.replace(tmp, path)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+    def _probe_node(self, base_url: str) -> dict[str, Any]:
+        def get_json(path: str) -> Any:
+            req = urllib.request.Request(base_url + path, method="GET")
+            with urllib.request.urlopen(req, timeout=4) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+
+        ping = get_json("/api/ping")
+        if not isinstance(ping, dict) or ping.get("app") != "kagami_studio":
+            raise CollabError("目标地址不是 Kagami Studio 分析后端", "E_NODE", 400)
+        health = get_json("/api/health")
+        return health if isinstance(health, dict) else {}
+
+    def add_node(self, name: str, url: str) -> dict[str, Any]:
+        raw = (url or "").strip()
+        parsed = urlparse(raw)
+        if parsed.scheme not in ("http", "https") or not parsed.netloc:
+            raise CollabError("节点地址无效，需要 http://主机:端口", "E_NODE", 400)
+        base = f"{parsed.scheme}://{parsed.netloc}"
+        if any(n["url"] == base for n in self.remote_nodes.values()):
+            raise CollabError("这台计算节点已经添加过了", "E_NODE", 409)
+        try:
+            health = self._probe_node(base)
+        except CollabError:
+            raise
+        except Exception as err:
+            raise CollabError(f"节点不可达或不是 Kagami 后端：{err}", "E_NODE", 400) from err
+        node_id = "node-" + uuid.uuid4().hex[:8]
+        node = {
+            "id": node_id,
+            "name": (name or "").strip()[:128] or base,
+            "url": base,
+            "capabilities": {"server": health},
+            "tasks": sorted(self.jobs.handlers),
+            "createdAt": time.time(),
+        }
+        manager = JobManager(self.blobs, base, node_id)
+        manager.set_emit(self._emit_job)
+        self.remote_managers[node_id] = manager
+        self.remote_nodes[node_id] = node
+        self._save_nodes()
+        manager.start()
+        return self._node_public(node)
+
+    def remove_node(self, node_id: str) -> bool:
+        if node_id not in self.remote_nodes:
+            return False
+        self.remote_nodes.pop(node_id, None)
+        self.remote_managers.pop(node_id, None)
+        self._save_nodes()
+        return True
+
+    def _local_node_public(self) -> dict[str, Any]:
+        return {
+            "id": self.store.host_id,
+            "name": self.host_name,
+            "kind": "host",
+            "url": None,
+            "online": True,
+            "capabilities": self.host_capabilities,
+            "tasks": sorted(self.jobs.handlers),
+        }
+
+    @staticmethod
+    def _node_public(node: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "id": node["id"],
+            "name": node["name"],
+            "kind": "node",
+            "url": node["url"],
+            "online": True,
+            "capabilities": node.get("capabilities") or {},
+            "tasks": list(node.get("tasks") or []),
+        }
+
+    def nodes_public(self) -> list[dict[str, Any]]:
+        # 本地节点名称可能被主机 hello 更新；远端节点顺序保持添加顺序
+        return [self._local_node_public()] + [self._node_public(n) for n in self.remote_nodes.values()]
+
     # ── 任务入口（REST 调用） ──
+    def _manager_for_target(self, target: str | None) -> JobManager:
+        node_id = (target or "").strip() or self.store.host_id
+        if node_id in ("auto", "host", self.store.host_id):
+            return self.jobs
+        manager = self.remote_managers.get(node_id)
+        if manager is None:
+            raise CollabError("目标计算节点不存在", "E_NODE_NOT_FOUND", 400)
+        return manager
+
     def submit_job(self, identity: Identity, task: str, inputs: dict[str, str], params: dict[str, Any], target: str | None = None) -> dict[str, Any]:
         self.require_permission(identity, "compute")
+        manager = self._manager_for_target(target)
+        # 把 target 转成实际 manager 后，JobManager 内部只认自己的 device_id；
+        # 指定一个非本机的 target 会被 _manager_for_target 路由到对应节点。
         try:
-            return self.jobs.submit(task, inputs, params, requested_by=identity.device_id, target=target)
+            return manager.submit(task, inputs, params, requested_by=identity.device_id, target=manager.device_id)
         except JobError as err:
             raise CollabError(str(err), "E_JOB", 400) from err
 
+    def _all_managers(self) -> list[JobManager]:
+        return [self.jobs, *list(self.remote_managers.values())]
+
     def list_jobs(self) -> list[dict[str, Any]]:
-        return self.jobs.list()
+        jobs: list[dict[str, Any]] = []
+        for manager in self._all_managers():
+            jobs.extend(manager.list(limit=50))
+        jobs.sort(key=lambda j: j.get("createdAt") or 0, reverse=True)
+        return jobs[:50]
 
     def get_job(self, job_id: str) -> dict[str, Any] | None:
-        return self.jobs.get(job_id)
+        for manager in self._all_managers():
+            job = manager.get(job_id)
+            if job is not None:
+                return job
+        return None
 
     def cancel_job(self, identity: Identity, job_id: str) -> dict[str, Any]:
         self.require_permission(identity, "compute")
-        job = self.jobs.cancel(job_id)
-        if job is None:
-            raise CollabError("找不到任务", "E_NOT_FOUND", 404)
-        return job
+        for manager in self._all_managers():
+            job = manager.cancel(job_id)
+            if job is not None:
+                return job
+        raise CollabError("找不到任务", "E_NOT_FOUND", 404)

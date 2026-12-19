@@ -104,3 +104,4 @@ export function makeDeviceInfo(name?: string, id?: string): DeviceInfo {
     capabilities: collectCapabilities(),
   }
 }
+

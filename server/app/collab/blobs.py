@@ -69,6 +69,20 @@ class BlobStore:
             tmp.write_bytes(data)
             os.replace(tmp, d / str(index))
 
+    def received_chunks(self, sha: str) -> list[int]:
+        """已经收到的分块序号（未完成的 blob 用于断点续传）。"""
+        sha = self.validate_sha(sha)
+        if self.exists(sha):
+            return []
+        d = self.chunks_dir / sha
+        if not d.is_dir():
+            return []
+        out: list[int] = []
+        for entry in d.iterdir():
+            if entry.is_file() and entry.name.isdigit():
+                out.append(int(entry.name))
+        return sorted(out)
+
     def complete(self, sha: str, size: int) -> int:
         sha = self.validate_sha(sha)
         if size < 0 or size > MAX_BLOB_SIZE:

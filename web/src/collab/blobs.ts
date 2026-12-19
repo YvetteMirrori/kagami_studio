@@ -52,12 +52,28 @@ export async function uploadBytes(
   if (head.status !== 404) throw await responseError(head)
 
   const total = Math.ceil(bytes.byteLength / COLLAB_CHUNK_SIZE)
+  // 上次上传中断时服务端已经留了部分分块：查询后跳过，实现断点续传
+  let already: Set<number> = new Set()
+  try {
+    const statusRes = await fetch(`${base}/api/collab/blobs/${sha}/chunks`, { method: 'GET', headers: auth(token) })
+    if (statusRes.ok) {
+      const status = (await statusRes.json()) as { received?: unknown }
+      if (Array.isArray(status.received)) already = new Set(status.received.filter((n): n is number => typeof n === 'number'))
+    }
+  } catch {
+    /* 旧版本网关没有分块状态接口：退回从头上传，分块写入是幂等的 */
+  }
   let next = 0
   let done = 0
   const worker = async (): Promise<void> => {
     for (;;) {
       const index = next++
       if (index >= total) return
+      if (already.has(index)) {
+        done += 1
+        onProgress?.(done / total)
+        continue
+      }
       const start = index * COLLAB_CHUNK_SIZE
       const part = bytes.slice(start, Math.min(bytes.byteLength, start + COLLAB_CHUNK_SIZE))
       await fetchOrThrow(`${base}/api/collab/blobs/${sha}/chunks/${index}`, {

@@ -45,3 +45,8 @@ class JobCreate(BaseModel):
     inputs: dict[str, str] = Field(default_factory=dict)
     params: dict[str, Any] = Field(default_factory=dict)
     target: str | None = Field(default=None, max_length=128)
+
+
+class NodeCreate(BaseModel):
+    name: str = Field(default="", max_length=128)
+    url: str = Field(min_length=1, max_length=512)

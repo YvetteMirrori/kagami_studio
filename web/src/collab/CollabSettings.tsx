@@ -7,7 +7,9 @@ import { useState } from 'react'
 
 import { isNativeApp } from '../platform/saveFile'
 import { Button, Section, Toggle } from '../ui/controls'
+import CollabJobs from './CollabJobs'
 import { useCollab } from './context'
+import { capabilitySummary } from './capabilities'
 
 function permissionsText(permissions: string[]): string {
   const names: Record<string, string> = {
@@ -43,12 +45,30 @@ export default function CollabSettings() {
   const native = isNativeApp()
   const [hostUrl, setHostUrl] = useState(rememberedHostUrl)
   const [pairCode, setPairCode] = useState('')
+  const [nodeUrl, setNodeUrl] = useState('')
+  const [nodeName, setNodeName] = useState('')
+  const [nodeBusy, setNodeBusy] = useState(false)
 
   const hostState = host.state
   const guestState = guest.state
   const pairing = hostState.gateway?.pairing
   const devices = hostState.gateway?.devices ?? []
   const pending = hostState.gateway?.pending ?? []
+  const computeNodes = hostState.gateway?.nodes ?? []
+
+  const addComputeNode = async () => {
+    if (!nodeUrl.trim() || nodeBusy) return
+    setNodeBusy(true)
+    try {
+      const ok = await host.actions.addNode(nodeName.trim(), nodeUrl.trim())
+      if (ok) {
+        setNodeUrl('')
+        setNodeName('')
+      }
+    } finally {
+      setNodeBusy(false)
+    }
+  }
   const pairSeconds = pairing ? Math.ceil(pairing.expiresInMs / 1000) : 0
 
   const submitPair = () => {
@@ -69,6 +89,7 @@ export default function CollabSettings() {
   return (
     <div className="collab-settings">
       {guestState.mode ? (
+        <>
         <Section
           title="已连接到主机"
           hint="当前页面显示的是电脑主机上的工程副本，不会写回平板的本地工程自动保存。断开后会重新载入页面并恢复平板本机工程。"
@@ -110,6 +131,12 @@ export default function CollabSettings() {
                 <span>{guestState.rttMs} ms</span>
               </div>
             )}
+            {capabilitySummary(guestState.hostCapabilities) && (
+              <div className="collab-kv">
+                <span>主机能力</span>
+                <span>{capabilitySummary(guestState.hostCapabilities)}</span>
+              </div>
+            )}
           </div>
           {guestState.error && <p className="collab-err">{guestState.error}</p>}
           <div className="collab-btn-row">
@@ -118,6 +145,8 @@ export default function CollabSettings() {
             </Button>
           </div>
         </Section>
+        {guestState.connected && guestState.sessionLoaded && <CollabJobs />}
+        </>
       ) : (
         <Section
           title="连接到电脑主机"
@@ -237,6 +266,12 @@ export default function CollabSettings() {
                   <span>工程同步</span>
                   <span>{syncText}</span>
                 </div>
+                {capabilitySummary(hostState.gateway?.hostCapabilities) && (
+                  <div className="collab-kv">
+                    <span>主机能力</span>
+                    <span>{capabilitySummary(hostState.gateway?.hostCapabilities)}</span>
+                  </div>
+                )}
                 {hostState.rttMs !== null && (
                   <div className="collab-kv">
                     <span>本机网关延迟</span>
@@ -252,6 +287,62 @@ export default function CollabSettings() {
                 USB 连接时可在电脑执行 adb reverse tcp:18766 tcp:18766，平板地址填写 {hostState.info.localUrl}。
               </p>
             </>
+          )}
+
+          {hostState.desired && hostState.info && (
+            <div className="collab-subsection">
+              <div className="collab-subtitle">计算节点</div>
+              <p className="collab-hint">
+                当前任务默认在本机主机执行。也可以把另一台运行 Kagami Studio 主后端的电脑加为远程计算节点：在那台电脑以局域网可访问的地址启动后端（例如{' '}
+                <code>uvicorn app.main:app --host 0.0.0.0 --port 18765</code>），再在下面填它的地址。远程节点的分析接口没有额外鉴权，只建议在可信局域网或防火墙后使用。
+              </p>
+              <div className="collab-node-form">
+                <input
+                  className="collab-input"
+                  type="url"
+                  inputMode="url"
+                  placeholder="节点地址，例如 http://192.168.1.50:18765"
+                  value={nodeUrl}
+                  onChange={(e) => setNodeUrl(e.target.value)}
+                  autoCapitalize="off"
+                  autoCorrect="off"
+                  spellCheck={false}
+                />
+                <input
+                  className="collab-input collab-node-name"
+                  placeholder="节点名称（可选）"
+                  value={nodeName}
+                  onChange={(e) => setNodeName(e.target.value)}
+                />
+                <Button variant="primary" disabled={!nodeUrl.trim() || nodeBusy} onClick={() => void addComputeNode()}>
+                  {nodeBusy ? '正在检查节点…' : '添加计算节点'}
+                </Button>
+              </div>
+              {computeNodes.map((node) => (
+                <div className="collab-device" key={node.id}>
+                  <div className="collab-device-main">
+                    <div className="collab-device-name">
+                      <span className={`collab-dot ${node.kind === 'host' ? 'on' : ''}`} />
+                      <strong>{node.name}</strong>
+                    </div>
+                    <span className="collab-device-meta">
+                      {node.kind === 'host' ? '本机主机' : '远程计算节点'} · {node.kind === 'host' ? (node.url ?? 'localhost') : node.url} ·{' '}
+                      {node.tasks.length} 类任务
+                    </span>
+                    {capabilitySummary(node.capabilities) && (
+                      <span className="collab-device-meta">{capabilitySummary(node.capabilities)}</span>
+                    )}
+                  </div>
+                  {node.kind === 'node' && (
+                    <div className="collab-device-actions">
+                      <Button variant="danger" onClick={() => void host.actions.removeNode(node.id)}>
+                        移除节点
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
           )}
 
           {pending.length > 0 && (
@@ -290,6 +381,9 @@ export default function CollabSettings() {
                     <span className="collab-device-meta">
                       {device.platform} · {device.online ? '在线' : '离线'} · {permissionsText(device.permissions)}
                     </span>
+                    {capabilitySummary(device.capabilities) && (
+                      <span className="collab-device-meta">{capabilitySummary(device.capabilities)}</span>
+                    )}
                   </div>
                   <div className="collab-device-actions">
                     <Button variant="danger" onClick={() => void host.actions.revoke(device.id)}>
@@ -302,6 +396,8 @@ export default function CollabSettings() {
           )}
         </Section>
       )}
+
+      {!native && !guestState.mode && hostState.connected && <CollabJobs />}
 
       {native && !guestState.mode && (
         <p className="collab-hint collab-native-hint">

@@ -30,6 +30,7 @@ export interface GuestCollabState {
   pending: string | null
   hostName: string | null
   hostOnline: boolean
+  hostCapabilities: Record<string, unknown>
   permissions: string[]
   transport: TransportState | null
   rttMs: number | null
@@ -61,6 +62,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
   const [pending, setPending] = useState<string | null>(null)
   const [hostName, setHostName] = useState<string | null>(initialConfig?.hostName ?? null)
   const [hostOnline, setHostOnline] = useState(true)
+  const [hostCapabilities, setHostCapabilities] = useState<Record<string, unknown>>({})
   const [permissions, setPermissions] = useState<string[]>([])
   const [transport, setTransport] = useState<TransportState | null>(null)
   const [rttMs, setRttMs] = useState<number | null>(null)
@@ -206,6 +208,9 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       permissionsRef.current = perms
       setPermissions(perms)
       if (welcome.host?.name) setHostName(welcome.host.name)
+      if (welcome.hostCapabilities && typeof welcome.hostCapabilities === 'object') {
+        setHostCapabilities(welcome.hostCapabilities)
+      }
       queueGuestSnapshot(welcome.session)
       if (welcome.transport) {
         transportRef.current = welcome.transport
@@ -452,6 +457,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
     setHostName(null)
     hostOnlineRef.current = true
     setHostOnline(true)
+    setHostCapabilities({})
     // 刷新后 autosave 才会从平板本机工程恢复；远端副本从未写入本机自动保存
     window.location.reload()
   }
@@ -498,6 +504,7 @@ export function useGuestCollab(): { state: GuestCollabState; actions: GuestColla
       pending,
       hostName,
       hostOnline,
+      hostCapabilities,
       permissions,
       transport,
       rttMs,

@@ -17,7 +17,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .blobs import BlobError
 from .runtime import CollabError, CollabRuntime, Connection
-from .schemas import BlobComplete, JobCreate, PairApprove, PairRequest
+from .schemas import BlobComplete, JobCreate, NodeCreate, PairApprove, PairRequest
 
 
 def _http_error(err: CollabError) -> HTTPException:
@@ -108,6 +108,28 @@ def create_collab_app(runtime: CollabRuntime) -> FastAPI:
             raise HTTPException(status_code=404, detail="设备不存在")
         return {"ok": True}
 
+    # ── 计算节点（本地主机 + 可选远端 Kagami 后端） ──
+    @app.get("/api/collab/nodes")
+    async def compute_nodes(request: Request):
+        auth(request, permission="view")
+        return {"nodes": runtime.nodes_public()}
+
+    @app.post("/api/collab/host/nodes")
+    async def add_compute_node(body: NodeCreate, request: Request):
+        auth(request, role="host")
+        try:
+            node = await run_in_threadpool(runtime.add_node, body.name, body.url)
+        except CollabError as err:
+            raise _http_error(err) from err
+        return {"node": node, "nodes": runtime.nodes_public()}
+
+    @app.delete("/api/collab/host/nodes/{node_id}")
+    async def remove_compute_node(node_id: str, request: Request):
+        auth(request, role="host")
+        if not runtime.remove_node(node_id):
+            raise HTTPException(status_code=404, detail="计算节点不存在")
+        return {"ok": True, "nodes": runtime.nodes_public()}
+
     # ── 内容寻址 blob ──
     @app.head("/api/collab/blobs/{sha}")
     async def blob_head(sha: str, request: Request):
@@ -124,6 +146,17 @@ def create_collab_app(runtime: CollabRuntime) -> FastAPI:
                 "Accept-Ranges": "bytes",
             },
         )
+
+    @app.get("/api/collab/blobs/{sha}/chunks")
+    async def blob_chunks(sha: str, request: Request):
+        """未完成 blob 已收到的分块序号；前端重试上传时跳过这些块。"""
+        auth(request, permission="upload")
+        try:
+            received = await run_in_threadpool(runtime.blobs.received_chunks, sha)
+            complete = await run_in_threadpool(runtime.blobs.exists, sha)
+        except BlobError as err:
+            raise HTTPException(status_code=400, detail=str(err)) from err
+        return {"sha": sha, "received": received, "complete": complete}
 
     @app.put("/api/collab/blobs/{sha}/chunks/{index}")
     async def blob_put_chunk(sha: str, index: int, request: Request):

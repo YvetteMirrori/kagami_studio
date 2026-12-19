@@ -58,11 +58,23 @@ export interface TransportState {
   hostTime?: number
 }
 
+export interface ComputeNode {
+  id: string
+  name: string
+  kind: 'host' | 'node'
+  url: string | null
+  online: boolean
+  capabilities: Record<string, unknown>
+  tasks: string[]
+}
+
 export interface HostState {
   protocol: number
   hostId: string
   hostName: string
   hostConnected: boolean
+  hostCapabilities?: Record<string, unknown>
+  nodes?: ComputeNode[]
   pairing: PairingInfo
   pending: PendingPairRequest[]
   devices: DeviceSummary[]
@@ -108,6 +120,7 @@ export interface WelcomePayload {
   session: SessionSnapshot | null
   transport: TransportState | null
   hostOnline: boolean
+  hostCapabilities?: Record<string, unknown>
   peers?: { id: string; name: string; platform: string }[]
   pairing?: PairingInfo
   serverTime?: number
