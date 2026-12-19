@@ -19,11 +19,14 @@
 加密格式的共同点：文件本身不是音频容器，要先解密出 mp3/flac 字节，
 再交给正常解码流程。ffmpeg 也解不了它们。
 
+> 解码器文件会被 `import.meta.glob` 提前加载，所以注册函数要从 `../decoderRegistry`
+> 导入，**不要**从 `../decoders` 反向导入（后者是本目录的自动加载入口，会形成循环初始化）。
+
 ## 怎么写
 
 ```ts
 import { decodeAudioFile } from '../clip'
-import { registerAudioDecoder } from '../decoders'
+import { registerAudioDecoder } from '../decoderRegistry'
 
 registerAudioDecoder('.ncm', async (file, ctx) => {
   ctx?.report?.('正在解密「' + file.name + '」…')

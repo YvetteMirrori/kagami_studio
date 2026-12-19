@@ -133,6 +133,10 @@ runtime/Lib/site-packages/<包名>-<版本>.dist-info/licenses/
 
 （`@capacitor/core` 只在安卓包里出现。）
 
+`web/src/audio/ncm.ts` 的 NCM 解密逻辑参考 [taurusxin/ncmdump](https://github.com/taurusxin/ncmdump)（MIT），
+为独立 TypeScript 实现，不随包分发原 C++ 二进制；真实样本测试使用其
+`test/test.ncm`，许可原文见 `web/src/audio/__fixtures__/ncmdump-test.LICENSE.txt`。
+
 ---
 
 ## 四、需要特别注意的两点

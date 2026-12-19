@@ -214,6 +214,7 @@
 ### 13. 音频格式
 
 - **直接导入**：WAV / MP3 / M4A（AAC）/ FLAC / OGG —— 这些格式由浏览器直接解码
+- **网易云音乐 `.ncm`**：在浏览器内提取原始 MP3 / FLAC 后直接导入，不上传文件、不联网，也不需要安装 ffmpeg
 - **安装 ffmpeg 后可导入**：APE、WMA、AIFF、DSD（.dsf / .dff）、AMR、CAF 等。
   浏览器无法解码时，程序会将文件交给**本机**的 ffmpeg 转为 WAV 再解码，全程不联网
 - ffmpeg **不随本程序分发**，需自行安装：`winget install Gyan.FFmpeg`（Windows）、

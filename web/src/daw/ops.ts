@@ -36,6 +36,9 @@ export async function importAudio(s: Session, file: File): Promise<void> {
   const clip = await decodeAudioFile(file, {
     report: (text) => say(s, text, { busy: true }),
   })
+  // 解码器可能把文件换成了另一种格式（例如 NCM → 原始 MP3/FLAC）；
+  // 工程里存 clip.file，而不是用户拖进来的加密原文件。
+  const sourceFile = clip.file
   const doc = s.doc
   const ids = idMaker(doc)
   const sourceId = ids.next()
@@ -44,7 +47,7 @@ export async function importAudio(s: Session, file: File): Promise<void> {
   const region: Region = { id: ids.next(), sourceId, start: beatOf(doc, 0), srcStart: 0, srcEnd: clip.buffer.duration }
   const track: Track = {
     id: trackId,
-    name: file.name.replace(/\.[^.]+$/, ''),
+    name: sourceFile.name.replace(/\.[^.]+$/, ''),
     color: TRACK_COLORS[Object.keys(doc.groups).length % TRACK_COLORS.length],
     sourceId,
     regions: [region],
@@ -54,11 +57,11 @@ export async function importAudio(s: Session, file: File): Promise<void> {
     solo: false,
   }
   s.addBuffers([[sourceId, clip.buffer]])
-  s.addFile(sourceId, file)
+  s.addFile(sourceId, sourceFile)
   s.dispatch({
     type: 'patch',
     patch: {
-      sources: { ...doc.sources, [sourceId]: { id: sourceId, name: file.name, groupId, stem: null, duration: clip.buffer.duration } },
+      sources: { ...doc.sources, [sourceId]: { id: sourceId, name: sourceFile.name, groupId, stem: null, duration: clip.buffer.duration } },
       groups: {
         ...doc.groups,
         [groupId]: { id: groupId, name: track.name, fileSourceId: sourceId, flexOn: false, flex: null, follow: null, analysis: null },
@@ -68,7 +71,7 @@ export async function importAudio(s: Session, file: File): Promise<void> {
     },
   })
   s.setUi({ currentTrack: trackId, selected: [region.id] })
-  say(s, `已导入「${file.name}」（${clip.buffer.duration.toFixed(1)} 秒）`)
+  say(s, `已导入「${sourceFile.name}」（${clip.buffer.duration.toFixed(1)} 秒）`)
 }
 
 /** 当前轨所在的组（没有当前轨时用第一组） */

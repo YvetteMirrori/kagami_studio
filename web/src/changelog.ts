@@ -47,6 +47,7 @@ export const RELEASES: Release[] = [
         { kind: 'new', text: '界面密度：新增紧凑 / 常规 / 宽松三档，仅调整间距而不改变字号' },
         { kind: 'new', text: '多语言界面：新增 English、日本語、한국어、Español、Français、Русский、العربية 七种语言' },
         { kind: 'new', text: '自定义语言包：在「设置 → 语言」中导入 JSON 或 .zip 语言包，立即生效且无需重启' },
+        { kind: 'new', text: '网易云音乐 .ncm：在浏览器内解密并提取原始 MP3 / FLAC 后导入，不上传文件、不联网，无需安装 ffmpeg' },
         { kind: 'new', text: '外部音频格式：浏览器无法解码的格式（APE、WMA、AIFF、DSD 等）可由本机 ffmpeg 转码后导入' },
         { kind: 'new', text: '节拍器节拍型：一拍一行的网格与拍号行首标记，支持四档重音与预设模板' },
         { kind: 'new', text: '节拍器音量：可在节拍器面板中调节，与调音台的节拍器通道同步' },
