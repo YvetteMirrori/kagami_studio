@@ -37,9 +37,9 @@ export const KIND_LABEL: Record<ChangeKind, string> = {
 /** 最新的在最前面 */
 export const RELEASES: Release[] = [
     {
-      version: '0.2.5',
-      date: '2026-12-15',
-      summary: '插件包、多语言界面、节拍器与歌词编辑体验',
+      version: '1.1.0',
+      date: '2026-12-20',
+      summary: '多设备协同、手机面板工作台、插件包与多语言界面',
       changes: [
         { kind: 'new', text: '插件包：主题包、语言包、功能包统一为 .zip 或 JSON 包，带 manifest.json 校验与类型提示' },
         { kind: 'new', text: '功能包：在「设置 → 功能包」中安装后为节拍器增加可选参数，Swing 改由 Swing 功能包提供' },

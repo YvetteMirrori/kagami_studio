@@ -1,9 +1,7 @@
-> **`desktop-dev` 分支** · 桌面线 · **0.2.5-alpha「协同」**
+> **`main` 分支** · 正式版 · **1.1.0「协同」**
 >
-> 主线功能以 [`main`](https://github.com/YvetteMirrori/kagami_studio/tree/main) 为准。
-> 本分支的发行包使用独立的 `desktop-dev` 更新通道，与主线互不干扰。
-> 当前**尚未发布 GitHub Release**，获取方式见「[本地运行/构建](#run)」；
-> 与主线的差异见「[版本与发布](#versioning)」。
+> 1.1.0 相对 1.0.0 的功能变化见「[本版本功能更新](#release-notes)」；
+> 获取发行包或自行构建见「[本地运行/构建](#run)」。
 
 <div align="center">
 
@@ -16,7 +14,7 @@
 
 <br>
 
-**0.2.5-alpha**「协同」
+**1.1.0**「协同」
 
 ![React](https://img.shields.io/badge/React_19-20232A?logo=react&logoColor=61DAFB)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
@@ -289,8 +287,8 @@
 <a name="run"></a>
 <img src="docs/readme/05-run.svg" width="100%" alt="05 本地运行 / 构建">
 
-> 本分支（`desktop-dev`）尚未发布 GitHub Release。要使用或验证，请按下文自行构建；
-> 主线 `main` 的发布包见 [Releases](https://github.com/YvetteMirrori/kagami_studio/releases)。
+> 发行包见 [Releases](https://github.com/YvetteMirrori/kagami_studio/releases)。
+> 如果最新 Release 尚未包含 1.1.0，可按下面步骤自行构建。
 
 ### 前置条件
 
@@ -401,14 +399,14 @@ cd android
 
 ### 五、发版注意事项
 
-本分支的 `desktop/CHANNEL` 为 `desktop-dev`，因此构建产物的 `latest.json` 里带的是这个通道值，
-更新器只在通道一致时提示升级。
+1.1.0 是正式版。`desktop/CHANNEL` 的临时 `desktop-dev` 覆盖已在合并到 `main` 时移除，
+构建产物会按版本号自动写入 `stable` 通道；更新器只在通道一致时提示升级。
 
-当前策略是**暂不发 Release**：`desktop-dev` 通道不占用 GitHub 的 `releases/latest`，
-以免影响主线用户收到的更新。若将来需要发布，必须显式指定目标分支，否则 tag 会打在默认分支上：
+发版时请确认 `main` 上版本号、更新日志与 README 一致，打 tag 并从默认分支创建 Release，
+上传完整包、更新包与 `latest.json`：
 
 ```powershell
-gh release create v0.2.5 --target desktop-dev --prerelease KagamiStudio-win64.zip kagami-app-0.2.5.zip latest.json
+gh release create v1.1.0 --target main KagamiStudio-win64.zip kagami-app-1.1.0.zip latest.json
 ```
 
 <br>
@@ -522,7 +520,7 @@ kagami_studio/
 <a name="release-notes"></a>
 <img src="docs/readme/09-release.svg" width="100%" alt="09 本版本功能更新">
 
-本版本 **0.2.5-alpha「协同」** 相对 0.2.4 的功能变化，重点是电脑主机、平板/手机与浏览器访客之间的多设备协作；更早的版本记录见应用内「关于 → 更新日志」。
+本版本 **1.1.0「协同」** 相对 1.0.0 的主要功能变化，重点是电脑主机、平板/手机与浏览器访客之间的多设备协作；更早的版本记录见应用内「关于 → 更新日志」。
 以下按使用者可观察到的行为分组。
 
 ### 新增
@@ -543,6 +541,8 @@ kagami_studio/
 - **界面密度**：紧凑 / 常规 / 宽松三档，仅调整间距，不改变字号
 - **多语言界面**：新增 English、日本語、한국어、Español、Français、Русский、العربية 七种语言；
   可在「设置 → 语言」导入自定义 JSON / .zip 语言包，立即生效且无需重启
+- **网易云音乐 .ncm 导入**：在浏览器内解密并提取原始 MP3 / FLAC 后导入，不上传文件、不联网，
+  无需安装 ffmpeg
 - **外部音频格式**：浏览器无法直接解码的 APE、WMA、AIFF、DSD、AMR、CAF 等，可由本机 ffmpeg
   转码为 WAV 后导入（不随程序分发，需自行安装）
 - **节拍器节拍型**：一拍一行的网格与拍号行首标记，四档重音（静音 / 弱 / 拍 / 重音）、
@@ -553,6 +553,7 @@ kagami_studio/
 
 - **设备布局与离线模块**：设备卡片可直接改名，新增「横排」「竖排」「恢复默认布局」预设；布局与模块归属同时保存到协同网关，换浏览器或清站点数据后仍能恢复。仍有编辑权限的设备离线时不再自动归还模块，重连后恢复归属；只有移除设备或取消编辑权限才召回主机
 - **协同连接与触控体验**：主机自动列出并标注局域网、移动热点与 Tailscale 等虚拟网卡地址，可填写自定义外部地址生成邀请链接，USB 连接时启动会自动配置 `adb reverse`；远端控制条新增「查看主机编排 / 返回模块工作台」切换，页签、设备卡片与权限按钮补充更明确的触控和读屏提示，触控设备页签与握把至少 44px
+- **Linux 与跨平台构建**：补齐 AppImage、Debian / RPM 打包脚本与跨平台启动器，Windows 与 Linux 共用同一版本号与构建流程
 - **和弦编辑器**：工具栏精简为「和弦名 / 级数」、调性状态（点击展开原调与移调）和「更多操作」（重新识别和弦、对齐到拍）；低频动作不再占主视线
 - **和弦谱**：小节号放大、当前小节以强调色竖条与底色标出；每拍一条淡竖线，段落标记显示在对应小节上；播放或跳转时自动滚动，让当前行尽量居中（歌曲首尾行贴边）
 - **节拍器界面**：两列布局与分段选择器；网格与延迟读数改为卡片呈现
@@ -583,14 +584,10 @@ kagami_studio/
 版本号只有一个来源：`desktop/VERSION`。网页、Windows 包、安卓 APK 与自动更新清单均从它推导，
 无需分别维护。
 
-- 当前处于 **0.x 预发布** 阶段，本分支为 **0.2.5-alpha「协同」**，功能与工程文件格式仍可能变动
-- 更新的可见性由 `desktop/CHANNEL` 决定，更新器仅在同一通道内提示升级：
-  - `main` 分支：`alpha` 通道（major < 1 时自动推导）
-  - `desktop-dev` 分支：`desktop-dev` 通道（本文件所在分支）
-  两条线的用户不会互相收到升级提示
-- 本分支**暂不发布 GitHub Release**。原因与发布方式见「[本地运行/构建](#run)」第五节
-- 本版本相对 `main` 的功能变化见「[本版本功能更新](#release-notes)」
-- 发版流程、通道机制以及与历史 `v1.0.0` release 的关系，见 [docs/VERSIONING.md](docs/VERSIONING.md)
+- 当前版本为 **1.1.0「协同」**（正式版，`stable` 更新通道），相对 1.0.0 的功能变化见「[本版本功能更新](#release-notes)」
+- 更新的可见性由 `desktop/CHANNEL` 或版本号推导决定，更新器仅在同一通道内提示升级：`1.x` 正式版自动推导为 `stable`；`0.x` 历史预发布为 `alpha`
+- 1.1.0 合并到 `main` 时已移除 `desktop/CHANNEL` 的临时 `desktop-dev` 覆盖；以后若再开独立开发分支，仍可用该文件指定通道
+- 发版流程与通道机制见 [docs/VERSIONING.md](docs/VERSIONING.md)
 
 
 ## 许可证
