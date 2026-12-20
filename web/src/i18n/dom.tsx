@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 import { installCanvasI18n, setCanvasTranslator } from './canvas'
 
-import { useLang } from './index'
+import { useLang } from './hooks'
 import { compile, fill } from './template'
 
 /**

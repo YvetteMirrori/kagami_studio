@@ -6,7 +6,7 @@ import { CollabProvider } from './collab/CollabProvider'
 import BrowserGuestGate from './collab/BrowserGuestGate'
 import { useCollab } from './collab/context'
 import { isBrowserGuest, isGuestActive } from './collab/flags'
-import { clearGuestViewHost, readGuestViewHost, saveGuestViewHost } from './collab/guestViewPreference'
+import { setGuestViewHostPreference, useGuestViewHostPreference } from './collab/guestViewPreference'
 import { detectRemoteDeviceClass, type RemoteDeviceClass } from './collab/remoteDevice'
 import RemoteControlBar from './collab/RemoteControlBar'
 import { beatOf, snapBeat, snapStep, timeOf } from './daw/grid'
@@ -126,11 +126,9 @@ function Shell() {
   const dropTargets = moduleView.workspace
     ? moduleView.workspace.devices.filter((d) => d.id !== moduleView.selfId && d.online && d.canReceive)
     : []
-  // 访客默认进入自己的模块工作台；点击「查看主机编排」时记住当时拥有的模块签名，
-  // 一旦又收到/失去模块就自动回到工作台，避免新模块到了却仍停在主机编排里。
-  const [guestHostView, setGuestHostView] = useState<string | null>(null)
-  const guestViewRestoredRef = useRef(false)
-  const lastGuestSignatureRef = useRef<string | null>(null)
+  // 访客默认进入自己的模块工作台；手动选择「查看主机编排」时记住当时的模块签名，
+  // 一旦又收到/失去模块、签名不再匹配，就自动回到工作台，避免新模块到了却仍停在主机画面。
+  const hostViewSignature = useGuestViewHostPreference()
   const [moduleMenu, setModuleMenu] = useState<{
     moduleId: ModuleId
     x: number
@@ -246,37 +244,21 @@ function Shell() {
   const panelAvailable =
     guestView && (phoneGuest || (collab.guest.state.sessionLoaded && moduleTabs.length > 0))
   const ownedSignature = moduleTabs.map((t) => `${t.id}:${t.label}`).join(',')
-  const showGuestPanel = panelAvailable && guestHostView !== ownedSignature
+  const guestOwnershipReady =
+    guestView && collab.guest.state.sessionLoaded && Boolean(moduleView.workspace)
+  // 本机记住的手动「主机编排」选择只在模块签名仍然一致、且工作区已经载入时生效。
+  const manualMirrorActive =
+    guestOwnershipReady && hostViewSignature !== null && hostViewSignature === ownedSignature
+  const showGuestPanel = panelAvailable && !manualMirrorActive
   const showGuestMirror = guestView && !showGuestPanel
-  // 本机记住的手动「主机编排」选择：等首次工作区载入后，只有模块签名仍一致才恢复，
-  // 避免主机已经调整过模块归属时还把手机停在主机画面。
+  // 收到或失去模块后，旧选择立即因签名不匹配而失效（上面的派生逻辑）；这里再清掉
+  // 本机记录，避免模块集合以后恰好恢复成旧签名时自动跳回主机画面。
   useEffect(() => {
-    if (!guestView || guestViewRestoredRef.current) return
-    if (!collab.guest.state.sessionLoaded || !moduleView.workspace) return
-    guestViewRestoredRef.current = true
-    lastGuestSignatureRef.current = ownedSignature
-    const saved = readGuestViewHost()
-    if (saved === null) return
-    if (saved === ownedSignature) setGuestHostView(saved)
-    else clearGuestViewHost()
-  }, [guestView, collab.guest.state.sessionLoaded, moduleView.workspace, ownedSignature])
-  // 收到或失去模块后回到面板工作台，并清掉旧签名；否则模块集合若以后恰好恢复成
-  // 旧签名，会没有任何操作就自动跳回主机画面。
-  useEffect(() => {
-    if (!guestView) return
-    const previous = lastGuestSignatureRef.current
-    if (previous === null || previous === ownedSignature) return
-    lastGuestSignatureRef.current = ownedSignature
-    setGuestHostView(null)
-    clearGuestViewHost()
-  }, [guestView, ownedSignature])
+    if (!guestOwnershipReady || hostViewSignature === null) return
+    if (hostViewSignature !== ownedSignature) setGuestViewHostPreference(null)
+  }, [guestOwnershipReady, hostViewSignature, ownedSignature])
   const toggleGuestView = () => {
-    const next = showGuestPanel ? ownedSignature : null
-    guestViewRestoredRef.current = true
-    lastGuestSignatureRef.current = ownedSignature
-    setGuestHostView(next)
-    if (next === null) clearGuestViewHost()
-    else saveGuestViewHost(next)
+    setGuestViewHostPreference(showGuestPanel ? ownedSignature : null)
   }
   const dirty = !guestView && isDirty(s.doc, file)
   useEffect(() => {

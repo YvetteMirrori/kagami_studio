@@ -1,13 +1,6 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 
+import { I18nCtx, type Ctx } from './context'
 import { loadCustomPacks, parsePackFile, saveCustomPacks } from './customPacks'
 
 /**
@@ -82,19 +75,6 @@ export interface ImportResult {
   message: string
 }
 
-interface Ctx {
-  lang: string
-  packs: LangPack[]
-  /** 哪些 code 是用户导入的（设置里据此显示「删除」） */
-  customCodes: string[]
-  setLang: (code: string) => void
-  t: (key: string, vars?: Record<string, string | number>) => string
-  importPack: (file: File) => Promise<ImportResult>
-  removePack: (code: string) => void
-}
-
-const I18nCtx = createContext<Ctx | null>(null)
-
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<string>(detect)
   const [custom, setCustom] = useState<LangPack[]>(() => loadCustomPacks())
@@ -102,6 +82,9 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const packs = useMemo(() => sortPacks([...BUILTIN, ...custom]), [custom])
   const byCode = useMemo(() => new Map(packs.map((p) => [p.code, p])), [packs])
   const customCodes = useMemo(() => custom.map((p) => p.code), [custom])
+  // 如果当前语言包已经不存在（例如导入的语言包被删掉），本次渲染直接回退到中文，
+  // 不需要在 effect 里再 setLang 触发一轮额外渲染。removePack 仍会把状态落回中文。
+  const activeLang = byCode.has(lang) ? lang : FALLBACK
 
   const setLang = useCallback((code: string) => {
     setLangState(code)
@@ -141,49 +124,22 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   // 让浏览器/读屏知道当前语言，也方便调试时一眼看出生效了没有；
   // 顺带把书写方向同步到 <html> —— 阿拉伯语这类 RTL 语言靠它整体翻转布局。
   useEffect(() => {
-    document.documentElement.lang = lang
-    document.documentElement.dir = byCode.get(lang)?.dir ?? 'ltr'
-  }, [lang, byCode])
-
-  // 导入的语言包被删掉后，当前语言可能已经不存在了 —— 兜底回中文
-  useEffect(() => {
-    if (!byCode.has(lang)) setLang(FALLBACK)
-  }, [byCode, lang, setLang])
+    document.documentElement.lang = activeLang
+    document.documentElement.dir = byCode.get(activeLang)?.dir ?? 'ltr'
+  }, [activeLang, byCode])
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => {
-      const pack = byCode.get(lang)
+      const pack = byCode.get(activeLang)
       const text = pack?.messages[key] ?? byCode.get(FALLBACK)?.messages[key] ?? key
       return format(text, vars)
     },
-    [lang, byCode],
+    [activeLang, byCode],
   )
 
   const value = useMemo<Ctx>(
-    () => ({ lang, packs, customCodes, setLang, t, importPack, removePack }),
-    [lang, packs, customCodes, setLang, t, importPack, removePack],
+    () => ({ lang: activeLang, packs, customCodes, setLang, t, importPack, removePack }),
+    [activeLang, packs, customCodes, setLang, t, importPack, removePack],
   )
   return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>
-}
-
-export function useT(): Ctx['t'] {
-  const ctx = useContext(I18nCtx)
-  if (!ctx) throw new Error('useT 必须在 I18nProvider 里用')
-  return ctx.t
-}
-
-export function useLang(): Pick<
-  Ctx,
-  'lang' | 'packs' | 'customCodes' | 'setLang' | 'importPack' | 'removePack'
-> {
-  const ctx = useContext(I18nCtx)
-  if (!ctx) throw new Error('useLang 必须在 I18nProvider 里用')
-  return {
-    lang: ctx.lang,
-    packs: ctx.packs,
-    customCodes: ctx.customCodes,
-    setLang: ctx.setLang,
-    importPack: ctx.importPack,
-    removePack: ctx.removePack,
-  }
 }

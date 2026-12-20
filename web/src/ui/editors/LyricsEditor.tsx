@@ -24,9 +24,13 @@ export default function LyricsEditor() {
   const [anchor, setAnchor] = useState<string | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const lines = doc.lyrics
-  // 双语 LRC 里原文和译文共用时间戳，时间轴同一时刻只能放一行 —— 由 show 决定给哪行
-  const show = { orig: s.ui.lyricOrig, trans: s.ui.lyricTrans }
-  const blocks = useMemo(() => lyricBlocks(doc, Infinity, show), [doc, show.orig, show.trans])
+  // 双语 LRC 里原文和译文共用时间戳，时间轴同一时刻只能放一行 —— 由原文/译文开关决定给哪行
+  const showOrig = s.ui.lyricOrig
+  const showTrans = s.ui.lyricTrans
+  const blocks = useMemo(
+    () => lyricBlocks(doc, Infinity, { orig: showOrig, trans: showTrans }),
+    [doc, showOrig, showTrans],
+  )
   // 加 10ms 容差：Tone 的 transport.seconds 经 tick 取整后可能比 seek 目标少几毫秒，
   // 否则点某句的时间戳（或播放刚越过句首）时，高亮与自动滚动会落到上一句
   const currentId = blocks.find((b) => t + 0.01 >= b.start && t + 0.01 < b.end)?.line.id ?? null
@@ -35,7 +39,7 @@ export default function LyricsEditor() {
   const kinds = useMemo(() => classifyLyrics(lines), [lines])
   const visible = (l: LyricLine) => {
     const k = kinds.get(l.id) ?? 'orig'
-    return k === 'orig' ? show.orig : show.trans
+    return k === 'orig' ? showOrig : showTrans
   }
   const hiddenCount = lines.filter((l) => !visible(l)).length
 

@@ -1,5 +1,5 @@
 import { Capacitor, registerPlugin } from '@capacitor/core'
-import { useCallback, useMemo, useSyncExternalStore } from 'react'
+import { useCallback, useSyncExternalStore } from 'react'
 
 import {
   THEME_PACKS,
@@ -179,21 +179,18 @@ export function removeThemePack(id: string): void {
 
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, getTheme, getTheme)
-  // 主题包列表变了（导入 / 删除）也要重渲染
-  const version = useSyncExternalStore(subscribeThemePacks, themePacksVersion, themePacksVersion)
+  // 主题包列表变了（导入 / 删除）也要重渲染；实际列表在渲染时直接读取最新快照，
+  // 列表很小，不值得用 useMemo 缓存，也避免出现「依赖了 version 却没在回调里读它」。
+  useSyncExternalStore(subscribeThemePacks, themePacksVersion, themePacksVersion)
   const set = useCallback((t: Theme) => setTheme(t), [])
-  const themes = useMemo<ThemeOption[]>(
-    () =>
-      allThemePacks().map((p) => ({
-        id: p.id,
-        label: p.label,
-        hint: p.hint,
-        dark: p.dark,
-        custom: !THEME_PACKS.some((b) => b.id === p.id),
-      })),
-    [version],
-  )
-  const customCodes = useMemo(() => customThemePacks().map((p) => p.id), [version])
+  const themes: ThemeOption[] = allThemePacks().map((p) => ({
+    id: p.id,
+    label: p.label,
+    hint: p.hint,
+    dark: p.dark,
+    custom: !THEME_PACKS.some((b) => b.id === p.id),
+  }))
+  const customCodes = customThemePacks().map((p) => p.id)
   const importPack = useCallback((file: File) => importThemePack(file), [])
   const removePack = useCallback((id: string) => removeThemePack(id), [])
   return { theme, setTheme: set, themes, customCodes, importPack, removePack }

@@ -193,3 +193,18 @@ export const IconEraser = () => (
     <path d="M10.2 7.6 17.4 14.8" />
   </Svg>
 )
+/** 撤销：逆时针弧线 + 左上箭头（各家软件通用的样子） */
+export const IconUndo = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="3 5 3 11 9 11" />
+    <path d="M4.6 16.5a8 8 0 1 0 1.9-9.9L3 11" />
+  </svg>
+)
+
+/** 重做：把撤销的弧线左右镜像 */
+export const IconRedo = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+    <polyline points="21 5 21 11 15 11" />
+    <path d="M19.4 16.5a8 8 0 1 1-1.9-9.9L21 11" />
+  </svg>
+)

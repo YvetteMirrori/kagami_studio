@@ -17,7 +17,7 @@ const apiTarget = process.env.VITE_API_PROXY || 'http://127.0.0.1:18765'
 /** 读仓库里的文本文件，去掉 BOM；读不到返回空串 */
 function readText(rel: string): string {
   try {
-    return readFileSync(resolve(__dirname, rel), 'utf8').replace(/^\uFEFF/, '')
+    return readFileSync(resolve(import.meta.dirname, rel), 'utf8').replace(/^\uFEFF/, '')
   } catch {
     return ''
   }
@@ -36,7 +36,8 @@ const version = readText('../desktop/VERSION').trim() || '0.0.0-dev'
  *
  * 和 desktop/build.py 里的规则保持一致 —— 前端只是把它显示出来（「关于」里的
  * 通道标签），真正决定更新可见性的是写进 latest.json 的那个值。
- * desktop-dev 分支就是靠它把自己和主线的 alpha 隔开。
+ * 1.x 正式版按 major 推导为 stable；需要隔离测试通道的分支可放一个
+ * desktop/CHANNEL 文件覆盖。
  */
 const major = Number(version.split('.')[0])
 const channel =
@@ -59,6 +60,28 @@ export default defineConfig({
     __APP_CHANNEL__: JSON.stringify(channel),
     __LICENSE_TEXT__: JSON.stringify(licenseText),
     __NOTICES_TEXT__: JSON.stringify(noticesText),
+  },
+  build: {
+    rolldownOptions: {
+      output: {
+        // 把大依赖和独立功能拆成低于 Vite 默认 500 kB 警告线的 chunk：第三方库按包
+        // 拆分，语言翻译、协同与编辑器各自成块，便于并行加载和长期缓存。
+        codeSplitting: {
+          groups: [
+            { name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
+            { name: 'tone', test: /node_modules[\\/]tone[\\/]/ },
+            { name: 'three', test: /node_modules[\\/]three[\\/]/, maxSize: 400 * 1024 },
+            { name: 'wavesurfer', test: /node_modules[\\/]wavesurfer\.js[\\/]/ },
+            { name: 'stretch', test: /node_modules[\\/]signalsmith-stretch[\\/]/ },
+            { name: 'vendor', test: /node_modules[\\/]/ },
+            { name: 'translations', test: /src[\\/]i18n[\\/]ui[\\/]/ },
+            { name: 'i18n', test: /src[\\/]i18n[\\/]/ },
+            { name: 'collab', test: /src[\\/]collab[\\/]/ },
+            { name: 'editors', test: /src[\\/]ui[\\/]editors[\\/]/ },
+          ],
+        },
+      },
+    },
   },
   server: {
     host: true, // 监听 0.0.0.0，同一局域网的平板也能直接开这个地址

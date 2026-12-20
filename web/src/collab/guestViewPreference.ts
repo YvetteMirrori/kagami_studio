@@ -5,6 +5,8 @@
  * 面板工作台，避免旧模块签名在以后恰好匹配时突然跳回主机画面。
  */
 
+import { useSyncExternalStore } from 'react'
+
 const STORAGE_KEY = 'kagami.collab.guestViewHost'
 
 type ReadableStorage = Pick<Storage, 'getItem'>
@@ -42,4 +44,40 @@ export function clearGuestViewHost(storage: WritableStorage | null = localStore(
   } catch {
     /* ignore */
   }
+}
+
+const listeners = new Set<() => void>()
+let snapshotLoaded = false
+let snapshotValue: string | null = null
+
+/** 给 useSyncExternalStore 的当前本机选择（按需从 localStorage 读一次）。 */
+function getSnapshot(): string | null {
+  if (!snapshotLoaded) {
+    snapshotValue = readGuestViewHost()
+    snapshotLoaded = true
+  }
+  return snapshotValue
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/**
+ * 修改本机选择并通知使用它的界面。传 null 表示清除（回到默认面板）。
+ * 不使用 React state，避免在 effect 里同步 setState 触发额外渲染。
+ */
+export function setGuestViewHostPreference(signature: string | null): void {
+  snapshotLoaded = true
+  snapshotValue = signature
+  if (signature === null) clearGuestViewHost()
+  else saveGuestViewHost(signature)
+  for (const listener of [...listeners]) listener()
+}
+
+export function useGuestViewHostPreference(): string | null {
+  return useSyncExternalStore(subscribe, getSnapshot, getSnapshot)
 }

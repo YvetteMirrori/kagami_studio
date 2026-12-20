@@ -33,8 +33,9 @@ import AppMark from './AppMark'
 import About from './About'
 import Settings from './Settings'
 import { IconGear } from './icons'
-import { useT } from '../i18n'
-import { QuickBar, QuickConfig, useQuickActions } from './quickActions'
+import { useT } from '../i18n/hooks'
+import { useQuickActions } from './quickActions'
+import { QuickBar, QuickConfig } from './quickActionsUi'
 import { useTheme } from './theme'
 
 /** 顶部菜单栏 */
