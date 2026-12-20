@@ -7,6 +7,7 @@ WebSocket 的协议细节集中在 ``handle_message`` 里；REST 路由委托这
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import hmac
 import json
 import os
@@ -115,10 +116,8 @@ class CollabRuntime:
             if self._loop and not self._loop.is_closed():
                 self._loop.create_task(self._broadcast_job(event))
 
-        try:
+        with contextlib.suppress(RuntimeError):
             loop.call_soon_threadsafe(schedule)
-        except RuntimeError:
-            pass
 
     # ── 鉴权 ──
     def authenticate_token(self, token: str) -> Identity:
@@ -280,10 +279,8 @@ class CollabRuntime:
         conn = self.guest_ws.pop(device_id, None)
         if conn:
             await self._send(conn, self._error_message("E_REVOKED", "你已被主机移除，请重新配对"))
-            try:
+            with contextlib.suppress(Exception):
                 await conn.ws.close(code=4003)
-            except Exception:
-                pass
         if existed:
             await self._broadcast_peer_state()
         return existed
@@ -361,10 +358,8 @@ class CollabRuntime:
         name = str(device_info.get("name") or "").strip()[:128]
         old = self.host_ws
         if old is not None and old is not conn:
-            try:
+            with contextlib.suppress(Exception):
                 await old.ws.close(code=4001)
-            except Exception:
-                pass
         self.host_ws = conn
         capabilities = device_info.get("capabilities") if isinstance(device_info, dict) else None
         self.host_capabilities = dict(capabilities) if isinstance(capabilities, dict) else {}
@@ -404,10 +399,8 @@ class CollabRuntime:
         self.store.update_device_info(conn.device_id, device_info)
         old = self.guest_ws.get(conn.device_id)
         if old is not None and old is not conn:
-            try:
+            with contextlib.suppress(Exception):
                 await old.ws.close(code=4001)
-            except Exception:
-                pass
         self.guest_ws[conn.device_id] = conn
         await self._send(
             conn,

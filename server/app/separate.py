@@ -273,7 +273,6 @@ def _run_via_child(job: Job, mix: np.ndarray) -> None:
 
     进度靠一个 JSON 文件传（每 0.3 秒刷新），取消就 terminate 子进程。
     """
-    import json
     import shutil
     import subprocess
     import sys
@@ -380,9 +379,7 @@ def _read_child_progress(prog: Path, job: Job) -> None:
     except Exception:  # noqa: BLE001
         return
     st = data.get("state")
-    if st in ("loading", "running"):
-        job.state = st
-    elif st in ("error", "cancelled"):
+    if st in ("loading", "running") or st in ("error", "cancelled"):
         job.state = st
     # "done" 由 _run_via_child 在收集完 stem 之后再置上
     if isinstance(data.get("progress"), (int, float)):

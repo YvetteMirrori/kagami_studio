@@ -23,6 +23,7 @@ import os
 import sys
 import threading
 import time
+from contextlib import suppress
 from pathlib import Path
 
 import numpy as np
@@ -92,7 +93,7 @@ def main() -> int:
 
     def publish() -> None:
         while not done.is_set():
-            try:
+            with suppress(Exception):  # 写进度失败不能影响分轨
                 _write_json(
                     prog_path,
                     {
@@ -103,8 +104,6 @@ def main() -> int:
                         "error": job.error,
                     },
                 )
-            except Exception:  # noqa: BLE001 — 写进度失败不能影响分轨
-                pass
             time.sleep(0.3)
 
     t = threading.Thread(target=publish, name="sep-progress", daemon=True)

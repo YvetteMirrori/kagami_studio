@@ -7,6 +7,7 @@ KAGAMI_COLLAB_DATA 来改监听地址、端口和数据目录（测试或开发�
 
 from __future__ import annotations
 
+import contextlib
 import os
 import secrets
 import threading
@@ -80,10 +81,8 @@ class CollabSupervisor:
                 time.sleep(0.05)
             if not server.started:
                 server.should_exit = True
-                try:
+                with contextlib.suppress(Exception):
                     thread.join(timeout=3)
-                except Exception:
-                    pass
                 raise RuntimeError(f"协同网关无法在 {bind}:{port} 启动（端口可能被占用）")
 
             addresses = addresses_for_port(port)
@@ -128,10 +127,8 @@ class CollabSupervisor:
         with self._lock:
             beacon, self._discovery = self._discovery, None
             if beacon is not None:
-                try:
+                with contextlib.suppress(Exception):
                     beacon.stop()
-                except Exception:
-                    pass
             server = self._server
             thread = self._thread
             if server is not None:

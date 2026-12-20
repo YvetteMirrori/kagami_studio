@@ -200,13 +200,13 @@ async def set_memory_wall(request: Request):
     try:
         body = await request.json()
     except Exception:
-        raise HTTPException(400, "请求体必须是 JSON")
+        raise HTTPException(400, "请求体必须是 JSON") from None
     if not isinstance(body, dict):
         raise HTTPException(400, "请求体必须是 JSON 对象")
     try:
         limit = float(body.get("limit_mb", 0) or 0)
     except (TypeError, ValueError):
-        raise HTTPException(400, "limit_mb 必须是数字")
+        raise HTTPException(400, "limit_mb 必须是数字") from None
     enabled = bool(body.get("enabled", limit > 0))
     return memory.set_limit(limit, enabled)
 

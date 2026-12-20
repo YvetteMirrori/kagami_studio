@@ -7,6 +7,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import queue
 import threading
@@ -15,7 +16,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from typing import Any, Callable
+from collections.abc import Callable
+from functools import partial
+from typing import Any
 
 from .blobs import BlobStore
 
@@ -50,7 +53,7 @@ class JobManager:
         self._emit = emit
         self._lock = threading.RLock()
         self._jobs: dict[str, dict[str, Any]] = {}
-        self._queue: "queue.Queue[str]" = queue.Queue()
+        self._queue: queue.Queue[str] = queue.Queue()
         self._thread: threading.Thread | None = None
         self.handlers: dict[str, HandlerFn] = {}
         self._register_defaults()
@@ -159,10 +162,8 @@ class JobManager:
 
     def _emit_event(self, snapshot: dict[str, Any]) -> None:
         if self._emit:
-            try:
+            with contextlib.suppress(Exception):
                 self._emit({"type": "job.event", "payload": snapshot})
-            except Exception:
-                pass
 
     def _set(self, job_id: str, **fields: Any) -> dict[str, Any]:
         with self._lock:
@@ -176,10 +177,8 @@ class JobManager:
             if not job or job["state"] != "running":
                 return
             job["phase"] = phase
-            try:
+            with contextlib.suppress(TypeError, ValueError):
                 job["progress"] = max(0.0, min(1.0, float(value)))
-            except (TypeError, ValueError):
-                pass
             snapshot = self._public(job)
         self._emit_event(snapshot)
 
@@ -210,7 +209,7 @@ class JobManager:
                 if handler is None:
                     raise JobError(f"不支持的任务类型：{job['task']}")
                 inputs = {k: self.blobs.read_bytes(v) for k, v in job["inputs"].items()}
-                result = handler(inputs, job["params"], lambda p, v: self._progress(job_id, p, v), cancel)
+                result = handler(inputs, job["params"], partial(self._progress, job_id), cancel)
                 if cancel.is_set():
                     raise JobCancelled()
                 snapshot = self._set(job_id, state="done", phase="done", progress=1.0, result=result, finishedAt=time.time())
@@ -290,10 +289,8 @@ class JobManager:
             last_progress = 0.02
             while status.get("state") != "done":
                 if cancel.is_set():
-                    try:
+                    with contextlib.suppress(Exception):
                         self._backend_json(f"/api/separate/{backend_id}", method="DELETE", timeout=10)
-                    except Exception:
-                        pass
                     raise JobCancelled()
                 if status.get("state") in ("error", "cancelled"):
                     raise JobError(str(status.get("error") or ("已取消" if status.get("state") == "cancelled" else "分轨失败")))
@@ -314,7 +311,5 @@ class JobManager:
             progress("downloading", 0.99)
             return {"stems": stems}
         finally:
-            try:
+            with contextlib.suppress(Exception):
                 self._backend_json(f"/api/separate/{backend_id}", method="DELETE", timeout=10)
-            except Exception:
-                pass

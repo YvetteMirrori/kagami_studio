@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import ipaddress
 import json
 import os
@@ -82,14 +83,12 @@ class LanBeacon:
             now = time.monotonic()
             if now - last_announce >= 3.0:
                 for target in targets:
-                    try:
+                    with contextlib.suppress(OSError):
                         sock.sendto(message, (target, discovery_port))
-                    except OSError:
-                        pass
                 last_announce = now
             try:
                 data, addr = sock.recvfrom(4096)
-            except socket.timeout:
+            except TimeoutError:
                 continue
             except OSError:
                 break
@@ -100,10 +99,8 @@ class LanBeacon:
             except Exception:
                 continue
             if isinstance(msg, dict) and msg.get("kagami") in ("collab.discover", "collab.announce.probe"):
-                try:
+                with contextlib.suppress(OSError):
                     sock.sendto(message, addr)
-                except OSError:
-                    pass
 
     def start(self) -> dict[str, Any]:
         if self._sock is not None:
@@ -134,10 +131,8 @@ class LanBeacon:
         self._stop.set()
         sock, self._sock = self._sock, None
         if sock is not None:
-            try:
+            with contextlib.suppress(OSError):
                 sock.close()
-            except OSError:
-                pass
         thread, self._thread = self._thread, None
         if thread is not None and thread.is_alive() and thread is not threading.current_thread():
             thread.join(timeout=2)

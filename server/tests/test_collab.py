@@ -21,7 +21,7 @@ import uvicorn
 from app.collab.app import create_collab_app
 from app.collab.blobs import BlobError, BlobStore
 from app.collab.discovery import LanBeacon
-from app.collab.jobs import JobManager
+from app.collab.jobs import JobError, JobManager
 from app.collab.net import classify_ip
 from app.collab.runtime import CollabError, CollabRuntime
 from app.collab.usb import configure_usb_reverse
@@ -206,12 +206,12 @@ def test_job_queue_roundtrip_and_cancel(tmp_path: Path):
     assert store.read_bytes(result["blob"]) == b"hello!"
     assert any(e["payload"]["state"] == "done" for e in events)
 
-    with pytest.raises(Exception):
+    with pytest.raises(JobError):
         jobs.submit("missing.task", {}, {})
     bad_sha = "0" * 64
-    with pytest.raises(Exception):
+    with pytest.raises(JobError):
         jobs.submit("test.echo", {"data": bad_sha}, {})
-    with pytest.raises(Exception):
+    with pytest.raises(JobError):
         jobs.submit("test.echo", {"data": in_sha}, {"suffix": "!"}, target="another-device")
 
 
@@ -540,7 +540,7 @@ def test_remote_compute_node_routes_jobs(tmp_path: Path):
 
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0"))
-            body = self.rfile.read(length)
+            self.rfile.read(length)
             FakeNode.request_paths.append(self.path)
             if self.path.startswith("/api/analyze/onsets"):
                 self._json({"onsets": [{"time": 0.5, "strength": 0.9}], "duration": 1.0, "elapsed": 0.01})
