@@ -5,6 +5,8 @@
 # 测试
 pytest==8.4.2
 pytest-timeout==2.4.0
+# fastapi.testclient（Starlette 1.10+）需要 httpx2
+httpx2==2.18.0
 
 # 静态检查（不等同于运行时依赖，装不装都不影响程序）
 ruff==0.14.6
