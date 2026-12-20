@@ -12,6 +12,7 @@ import type { Session } from '../daw/sessionContext'
 import { emptyDoc } from '../daw/store'
 import type { Doc } from '../daw/types'
 import { openProjectFile, PROJECT_EXT, projectFileName, saveProject } from './projectFile'
+import { isNativeApp } from '../platform/saveFile'
 
 // —— File System Access API（TypeScript 自带的 DOM 类型里还没有这几个） ——
 type Permission = 'granted' | 'denied' | 'prompt'
@@ -64,8 +65,15 @@ export function isDirty(doc: Doc, f: DocFile = state): boolean {
 }
 
 /** 标题上显示的名字 */
+/**
+ * 标题栏显示的工程名。
+ * 顺序：用户自己起的名字 → 已保存的文件名 → 第一个音频组的名字 → 「未命名工程」。
+ * 用户重命名只改标题，不改磁盘上的文件名。
+ */
 export function documentName(s: Session, f: DocFile = state): string {
-  if (f.name) return f.name.replace(/\.kagami$/i, '')
+  const custom = s.doc.name?.trim()
+  if (custom) return custom
+  if (f.name) return f.name.replace(/\.kagami\$/i, '')
   const g = Object.values(s.doc.groups)[0]
   return g ? g.name : '未命名工程'
 }
@@ -124,7 +132,9 @@ const isAbort = (e: unknown) => e instanceof DOMException && e.name === 'AbortEr
 /** 另存为：选位置（Chrome / Edge）或下载。返回 false 表示用户取消了 */
 export async function saveAs(s: Session, withStems = state.withStems): Promise<boolean> {
   let handle: ProjectHandle | null = null
-  if (fsWindow.showSaveFilePicker) {
+  // 平板上必须跳过：Android WebView 里 showSaveFilePicker 是存在的（Chrome 151 实现了），
+  // 但弹不出选择框，await 会永远悬着 —— 表现出来就是「点了保存什么都不发生」。
+  if (fsWindow.showSaveFilePicker && !isNativeApp()) {
     try {
       handle = await fsWindow.showSaveFilePicker({ suggestedName: state.name ?? projectFileName(s), types: PICKER_TYPES })
     } catch (e) {
@@ -156,17 +166,22 @@ async function writeProject(s: Session, handle: ProjectHandle | null, withStems:
   try {
     const blob = await saveProject(s.latest(), withStems)
     let name: string
+    let where: string | null = null
     if (handle) {
       await writeHandle(handle, blob)
       name = handle.name
     } else {
       name = state.name ?? projectFileName(s)
-      downloadBlob(blob, name)
+      where = await downloadBlob(blob, name)
     }
     setDocFile({ name, handle, savedDoc: doc, withStems })
     const mb = (blob.size / 1024 / 1024).toFixed(1)
     s.latest().setStatus({
-      text: handle ? `已保存到「${name}」（${mb} MB）` : `已下载「${name}」（${mb} MB）：这个浏览器不能直接写文件，保存一次就下载一次`,
+      text: handle
+        ? `已保存到「${name}」（${mb} MB）`
+        : where
+          ? `已保存「${name}」到${where}（${mb} MB）`
+          : `已下载「${name}」（${mb} MB）：此浏览器不支持直接写入文件，每次保存将下载一次`,
     })
     return true
   } catch (e) {
@@ -175,10 +190,10 @@ async function writeProject(s: Session, handle: ProjectHandle | null, withStems:
   }
 }
 
-/** 有没保存的更改时问「保存 / 不保存 / 取消」。返回 true 表示可以继续（已保存或不要了） */
+/** 有没保存的更改时问「保存 / 不保存 / 取消」。返回 true 表示可以继续（已保存或放弃更改） */
 export async function confirmSaveChanges(s: Session, action: string): Promise<boolean> {
   if (!isDirty(s.latest().doc)) return true
-  const choice = await askUser('保存更改？', `「${documentName(s)}」有没保存到文件的更改。${action}之前要保存吗？`, [
+  const choice = await askUser('保存更改？', `「${documentName(s)}」有尚未保存到文件的更改。是否在${action}前保存？`, [
     { id: 'save', label: '保存', primary: true },
     { id: 'discard', label: '不保存' },
     { id: 'cancel', label: '取消' },
@@ -207,7 +222,8 @@ export async function openFrom(s: Session, file: File, handle: ProjectHandle | n
 /** 文件 → 打开工程：先问要不要保存当前的，再选文件 */
 export async function openProject(s: Session): Promise<void> {
   if (!(await confirmSaveChanges(s, '打开别的工程'))) return
-  if (fsWindow.showOpenFilePicker) {
+  // 同上：平板上用 <input type=file>，Capacitor 会把它接到系统的文件选择器
+  if (fsWindow.showOpenFilePicker && !isNativeApp()) {
     let handle: ProjectHandle
     try {
       ;[handle] = await fsWindow.showOpenFilePicker({ types: PICKER_TYPES })

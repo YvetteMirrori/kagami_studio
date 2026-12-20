@@ -4,12 +4,13 @@
  */
 import * as Tone from 'tone'
 import { analyzeOnBackend } from '../audio/api'
+import { getPitchModel } from '../ui/analysisPrefs'
 import { decodeAudioFile, encodeWav } from '../audio/clip'
 import { createFlex, detectOnsets, dstToSrc as srcFromDst, settle, srcToDst } from '../audio/flex'
 import { defaultPattern } from '../audio/metronome'
 import { separateStems, mixStems, STEM_LABELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
 import { analyzeBeats, type BeatAnalysis } from '../audio/tempo'
-import { buildTrack, fixedBeatSeconds, type TempoModel } from '../audio/tempoModel'
+import { buildTempo, buildTrack, fitConstantTempo, fixedBeatSeconds, suggestTempoMode, type TempoModel, type TempoMode } from '../audio/tempoModel'
 import { barAtBeat, barStart, beatOf, timeOf } from './grid'
 import { clearRange, copyRange, paste, placement, rippleDelete, splitRegion, type Ctx } from './regions'
 import { beatAtPos, finalOf, followAnchors, groupPoints, homeRegion, localOf, localPos } from './follow'
@@ -31,7 +32,13 @@ export function selectBars(s: Session, from: number, to: number): void {
 
 export async function importAudio(s: Session, file: File): Promise<void> {
   say(s, `正在导入「${file.name}」…`, { busy: true })
-  const clip = await decodeAudioFile(file)
+  // 自定义解码器（加密格式等）可以通过 report 更新状态栏
+  const clip = await decodeAudioFile(file, {
+    report: (text) => say(s, text, { busy: true }),
+  })
+  // 解码器可能把文件换成了另一种格式（例如 NCM → 原始 MP3/FLAC）；
+  // 工程里存 clip.file，而不是用户拖进来的加密原文件。
+  const sourceFile = clip.file
   const doc = s.doc
   const ids = idMaker(doc)
   const sourceId = ids.next()
@@ -40,7 +47,7 @@ export async function importAudio(s: Session, file: File): Promise<void> {
   const region: Region = { id: ids.next(), sourceId, start: beatOf(doc, 0), srcStart: 0, srcEnd: clip.buffer.duration }
   const track: Track = {
     id: trackId,
-    name: file.name.replace(/\.[^.]+$/, ''),
+    name: sourceFile.name.replace(/\.[^.]+$/, ''),
     color: TRACK_COLORS[Object.keys(doc.groups).length % TRACK_COLORS.length],
     sourceId,
     regions: [region],
@@ -50,11 +57,11 @@ export async function importAudio(s: Session, file: File): Promise<void> {
     solo: false,
   }
   s.addBuffers([[sourceId, clip.buffer]])
-  s.addFile(sourceId, file)
+  s.addFile(sourceId, sourceFile)
   s.dispatch({
     type: 'patch',
     patch: {
-      sources: { ...doc.sources, [sourceId]: { id: sourceId, name: file.name, groupId, stem: null, duration: clip.buffer.duration } },
+      sources: { ...doc.sources, [sourceId]: { id: sourceId, name: sourceFile.name, groupId, stem: null, duration: clip.buffer.duration } },
       groups: {
         ...doc.groups,
         [groupId]: { id: groupId, name: track.name, fileSourceId: sourceId, flexOn: false, flex: null, follow: null, analysis: null },
@@ -64,7 +71,7 @@ export async function importAudio(s: Session, file: File): Promise<void> {
     },
   })
   s.setUi({ currentTrack: trackId, selected: [region.id] })
-  say(s, `已导入「${file.name}」（${clip.buffer.duration.toFixed(1)} 秒）`)
+  say(s, `已导入「${sourceFile.name}」（${clip.buffer.duration.toFixed(1)} 秒）`)
 }
 
 /** 当前轨所在的组（没有当前轨时用第一组） */
@@ -87,7 +94,7 @@ export function srcToTimeline(s: Session, g: Group, times: number[]): number[] {
 
 export async function separate(start: Session, g: Group, model: SeparationModel, signal: AbortSignal, onProgress: (phase: SeparationPhase, value: number) => void) {
   const buffer = start.buffers.get(g.fileSourceId)
-  if (!buffer) throw new Error('找不到这一组的原始音频')
+  if (!buffer) throw new Error('未找到该音频组的原始音频')
   const stems = await separateStems(buffer, model, onProgress, signal)
   // 分轨要等很久，这期间工程可能改过（比如一键扒歌先应用了速度，片段位置变了），按最新的工程加分轨
   const s = start.latest()
@@ -131,7 +138,7 @@ export async function separate(start: Session, g: Group, model: SeparationModel,
 
 export async function analyzeTempo(s: Session, g: Group, signal?: AbortSignal): Promise<BeatAnalysis> {
   const buffer = s.buffers.get(g.fileSourceId)
-  if (!buffer) throw new Error('找不到这一组的原始音频')
+  if (!buffer) throw new Error('未找到该音频组的原始音频')
   say(s, '正在识别速度（Beat This!）…', { busy: true })
   const analysis = await analyzeBeats(buffer, signal)
   s.dispatch({ type: 'group', id: g.id, patch: { analysis } })
@@ -139,18 +146,29 @@ export async function analyzeTempo(s: Session, g: Group, signal?: AbortSignal): 
   return analysis
 }
 
-/** 把识别出的拍点应用为项目速度（速度轨道，网格跟着歌走，音频不动）；factor 修正 ×2 / ÷2；拍号按识别结果 */
-export function applyDetectedTempo(s: Session, g: Group, factor: number, setMeter = true): boolean {
+/** 把识别出的拍点应用为项目速度；factor 修正 ×2 / ÷2；mode 决定恒速拟合（fixed）还是逐拍速度轨道（跟随拍点）；拍号按识别结果 */
+export function applyDetectedTempo(
+  s: Session,
+  g: Group,
+  factor: number,
+  setMeter = true,
+  mode: TempoMode | 'auto' = 'auto',
+): boolean {
   if (!g.analysis) return false
   const a = g.analysis
   const mapped: BeatAnalysis = { ...a, beats: srcToTimeline(s, g, a.beats), downbeats: srcToTimeline(s, g, a.downbeats) }
-  const built = buildTrack(mapped, factor, g.name)
+  const built = buildTempo(mapped, factor, g.name, { beatUnit: s.doc.beatUnit, mode })
   if (!built) {
-    say(s, '拍点太少，没法生成速度轨道', { error: true })
+    say(s, '拍点太少，无法生成速度轨道', { error: true })
     return false
   }
   setTempo(s, built.model, { rebase: true, meters: setMeter && built.beatsPerBar ? [{ bar: 0, beatsPerBar: built.beatsPerBar }] : undefined })
-  say(s, `项目速度已跟随「${g.name}」${built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''}。打开这条轨的 Flex 后，改速度音频会跟着变`)
+  const meterText = built.beatsPerBar ? `，拍号 ${built.beatsPerBar}/${s.doc.beatUnit}` : ''
+  if (built.model.kind === 'fixed') {
+    say(s, `项目速度已设为恒速 ${built.model.bpm.toFixed(2)} BPM${meterText}。`)
+  } else {
+    say(s, `项目速度已设为跟随「${g.name}」${meterText}。开启该轨的 Flex 后，修改速度时音频将跟随变速`)
+  }
   return true
 }
 
@@ -343,17 +361,17 @@ export function clearTempoNodes(s: Session, a?: number, b?: number): void {
 export function averageTempoRange(s: Session, a: number, b: number): void {
   const t = trackFromFixed(s)
   const next = averageSpan(t, indexOfBeat(t, a), indexOfBeat(t, b), s.doc.beatUnit)
-  if (!next) return say(s, '选区太短：至少要一拍')
+  if (!next) return say(s, '选区过短：至少需要一拍')
   setTempo(s, next)
   const i0 = indexOfBeat(t, a)
-  say(s, `选区的速度已拉平到 ${((60 / (next.beats[i0 + 1] - next.beats[i0])) * (4 / s.doc.beatUnit)).toFixed(1)} BPM`)
+  say(s, `选区速度已统一为 ${((60 / (next.beats[i0 + 1] - next.beats[i0])) * (4 / s.doc.beatUnit)).toFixed(1)} BPM`)
 }
 
 /** 第 [a, b) 拍从第一拍的速度直线渐变到最后一拍的速度 */
 export function rampTempoRange(s: Session, a: number, b: number): void {
   const t = trackFromFixed(s)
   const next = rampSpan(t, indexOfBeat(t, a), indexOfBeat(t, b), s.doc.beatUnit)
-  if (!next) return say(s, '选区太短：至少要两拍')
+  if (!next) return say(s, '选区过短：至少需要两拍')
   setTempo(s, next)
 }
 
@@ -379,14 +397,22 @@ export function removeMeterAt(s: Session, bar: number): void {
  * 用平均速度对齐：项目速度改成固定的平均速度，这一组识别出的每一拍绑定到网格上的对应拍（打开 Flex 和跟随），
  * 所以整首歌被拉成稳定的速度；之后改速度，音频跟着变。第一个小节首拍留在原来的时间位置。
  */
-export function alignToGrid(s: Session, g: Group, factor: number, round: boolean): void {
+export function alignToGrid(
+  s: Session,
+  g: Group,
+  factor: number,
+  round: boolean,
+  mode: TempoMode | 'auto' = 'auto',
+): void {
   if (!g.analysis) return
   const built = buildTrack(g.analysis, factor, g.name)
   if (!built || built.model.kind !== 'track') return
   const { beats, anchor, average } = built.model
-  const exact = (average * 4) / s.doc.beatUnit
+  const resolved = mode === 'auto' ? suggestTempoMode(g.analysis, factor) : mode
+  const fit = resolved === 'constant' ? fitConstantTempo(g.analysis, factor, s.doc.beatUnit) : null
+  const exact = fit ? fit.bpm : (average * 4) / s.doc.beatUnit
   const bpm = round ? Math.round(exact) : Math.round(exact * 10) / 10
-  const offset = srcToTimeline(s, g, [beats[anchor]])[0]
+  const offset = fit ? srcToTimeline(s, g, [fit.offset])[0] : srcToTimeline(s, g, [beats[anchor]])[0]
   const tempo: TempoModel = { kind: 'fixed', bpm, offset }
   const anchors = beats.map((src, i) => ({ pos: localPos(s.doc, g, src), beat: i - anchor }))
   const next: Group = { ...g, flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: { anchors } }
@@ -405,7 +431,7 @@ export function alignToGrid(s: Session, g: Group, factor: number, round: boolean
       })),
     }),
   })
-  say(s, `已用平均速度 ${bpm} BPM 对齐「${g.name}」：每一拍都拉到网格上，之后改速度音频会跟着变`)
+  say(s, `已按平均速度 ${bpm} BPM 对齐「${g.name}」：每一拍已对齐到网格，之后修改速度时音频将跟随变速`)
 }
 
 /* ============================== Flex ============================== */
@@ -423,7 +449,7 @@ export function setFlexOn(s: Session, g: Group, on: boolean): void {
   const off = { ...g, flexOn: false, follow: null }
   const anchors = followAnchors(s.doc, s.doc, off)
   s.dispatch({ type: 'group', id: g.id, patch: { flexOn: true, flex: g.flex ?? { markers: [], threshold: 0.2 }, follow: anchors.length >= 2 ? { anchors } : null } })
-  say(s, `「${g.name}」Flex 开，跟随速度：改速度轨里的速度，这首歌会跟着变快变慢（音高不变）`)
+  say(s, `「${g.name}」Flex 已开，跟随速度：修改速度轨后，这首歌将随之变速（音高不变）`)
   if (!g.flex) void detectFlex(s, g, true)
 }
 
@@ -492,7 +518,7 @@ export async function analyzeChords(s: Session, g: Group): Promise<void> {
   const parts = stems.map((x) => s.buffers.get(x.id)).filter((b): b is AudioBuffer => !!b)
   const buffer = parts.length ? mixStems(parts) : s.buffers.get(g.fileSourceId)
   if (!buffer) return
-  say(s, parts.length ? '正在识别和弦（用去掉人声和鼓的分轨）…' : '正在识别和弦…（先分轨再识别会更准）', { busy: true })
+  say(s, parts.length ? '正在识别和弦（用去掉人声和鼓的分轨）…' : '正在识别和弦…（先分轨可提高准确度）', { busy: true })
   const result = await analyzeOnBackend<{ chords: ChordSegment[]; key: KeyInfo & { score: number }; elapsed: number }>('/api/analyze/chords', buffer)
   const starts = srcToTimeline(s, g, result.chords.map((c) => c.start))
   const ends = srcToTimeline(s, g, result.chords.map((c) => c.end))
@@ -513,14 +539,26 @@ export function pitchSource(s: Pick<Session, 'doc'>, g: Group) {
 export async function analyzePitch(start: Session, g: Group, signal?: AbortSignal): Promise<void> {
   const src = pitchSource(start, g)
   const buffer = src && start.buffers.get(src.id)
-  if (!src || !buffer) throw new Error('找不到这一组的音频')
-  const which = src.stem === 'vocals' ? '人声分轨' : '原始音频（没分轨，伴奏会干扰，先分轨会准很多）'
+  if (!src || !buffer) throw new Error('未找到该音频组的音频')
+  const which = src.stem === 'vocals' ? '人声分轨' : '原始音频（未分轨，伴奏会干扰，建议先分轨）'
+  const wanted = getPitchModel()
   say(start, `正在识别人声音高（用${which}）…`, { busy: true })
-  const result = await analyzeOnBackend<{ hop: number; cents: number[]; elapsed: number; model: string }>('/api/analyze/pitch', buffer, signal, 16000)
+  const result = await analyzeOnBackend<{ hop: number; cents: number[]; elapsed: number; model: string }>(
+    '/api/analyze/pitch',
+    buffer,
+    signal,
+    16000,
+    // auto / tiny / full —— full 和 tiny 参数量差 45 倍，让用户自己选
+    wanted === 'auto' ? undefined : { model: wanted },
+  )
   const s = start.latest()
   s.dispatch({ type: 'patch', patch: { pitch: { sourceId: src.id, hop: result.hop, cents: result.cents } } })
   const voiced = result.cents.filter((c) => c > 0).length
-  say(s, `音高线识别完成（用${which.replace(/（.*/, '')}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`)
+  const modelName = result.model === 'full' ? '完整模型' : '小模型'
+  say(
+    s,
+    `音高线识别完成（用${which.replace(/（.*/, '')}，${modelName}，${(voiced * result.hop).toFixed(0)} 秒有人声，用时 ${result.elapsed.toFixed(1)} 秒）`,
+  )
 }
 
 /* ============================== 录音 ============================== */
@@ -605,7 +643,7 @@ export function addRecording(s: Session, take: { buffer: AudioBuffer; start: num
       ...ids.patch(),
     },
   })
-  say(s, `已把${name}（${duration.toFixed(1)} 秒）放进「${RECORDING_TRACK_NAME}」轨`)
+  say(s, `已将${name}（${duration.toFixed(1)} 秒）放入「${RECORDING_TRACK_NAME}」轨`)
 }
 
 /* ============================== 片段编辑 ============================== */
@@ -640,7 +678,7 @@ export function splitRegionAt(s: Session, regionId: string, beat: number): void 
   )
 }
 
-/** 合并（⌘J / 胶水）：同一条轨上首尾相接、用的是同一段音频的相邻片段合成一个 */
+/** 合并（Ctrl+J / 胶水）：同一条轨上首尾相接、用的是同一段音频的相邻片段合成一个 */
 export function joinRegions(s: Session, ids: string[]): void {
   const sel = new Set(ids)
   let joined = 0
@@ -666,7 +704,7 @@ export function joinRegions(s: Session, ids: string[]): void {
     return { ...t, regions: out }
   })
   if (!joined) {
-    say(s, '没有可以合并的片段：要选中同一条轨上首尾相接、来自同一段音频的片段', { error: true })
+    say(s, '没有可合并的片段：需要选中同一轨上首尾相接、来自同一段音频的片段', { error: true })
     return
   }
   s.dispatch({ type: 'tracks', tracks })
@@ -810,9 +848,42 @@ export function trimRegion(s: Session, id: string, side: 'left' | 'right', beat:
 }
 
 
+/**
+ * 用数值设定片段「用原始音频的哪一段」（源内起止，单位秒）。
+ *
+ * 和拖边缘的 trimRegion 区别：这里**不动时间线位置**（start 不变），
+ * 改的只是片段里播放的是哪一段音频。扒歌时靠它精确切出主歌、副歌。
+ *
+ * 夹紧规则：两段都限制在 [0, 源时长]，并保证至少 MIN_LEN 秒，
+ * 所以把起点拖过终点时会把终点往后推，而不是变成负数长度。
+ */
+const MIN_SRC_LEN = 0.05
+
+export function setRegionSource(
+  s: Session,
+  id: string,
+  next: { srcStart?: number; srcEnd?: number },
+  coalesce?: string,
+): void {
+  const tracks = s.doc.tracks.map((t) => ({
+    ...t,
+    regions: t.regions.map((r) => {
+      if (r.id !== id) return r
+      const dur = s.doc.sources[r.sourceId]?.duration ?? r.srcEnd
+      let a = next.srcStart ?? r.srcStart
+      let b = next.srcEnd ?? r.srcEnd
+      a = Math.max(0, Math.min(dur - MIN_SRC_LEN, a))
+      b = Math.max(a + MIN_SRC_LEN, Math.min(dur, b))
+      if (Math.abs(a - r.srcStart) < 1e-6 && Math.abs(b - r.srcEnd) < 1e-6) return r
+      return { ...r, srcStart: a, srcEnd: b }
+    }),
+  }))
+  s.dispatch({ type: 'patch', patch: { tracks }, coalesce })
+}
+
+
 /** 小节号（从 1 起算）→ 拍 */
 export const beatOfBar = (doc: Doc, bar1: number) => barStart(doc.meters, bar1 - 1)
-
 /** 当前播放位置：编辑用 */
 export const playheadBeat = (doc: Doc) => beatOf(doc, Tone.getTransport().seconds)
 

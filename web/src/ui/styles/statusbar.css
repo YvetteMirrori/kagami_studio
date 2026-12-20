@@ -1,0 +1,115 @@
+/* 状态栏：状态文字、进度、小节选区输入与选区信息。 */
+/* ============================== 状态栏 ============================== */
+.statusbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s12);
+  /* 26px 太矮，里面的按钮只有 18px 高 */
+  min-height: 2.4em;
+  padding: 0.2em var(--s10);
+  background: var(--bg2);
+  border-top: 1px solid var(--line);
+  flex: none;
+  font-size: 0.867rem;
+}
+
+.status-text {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  min-width: 0;
+  color: var(--muted);
+}
+
+.status-text.error {
+  color: var(--danger);
+}
+
+.status-msg {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-text button {
+  /* 用 rem 而不是 em：这里的 font-size 被调小过，em 会按那个小字号算，
+     按钮反而更矮。rem 始终相对根字号。 */
+  height: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0 0.7rem;
+  font-size: 0.867rem;
+}
+
+.spinner {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  animation: spin 0.8s linear infinite;
+  flex: none;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.progress {
+  width: 120px;
+  height: 6px;
+  border-radius: var(--r3);
+  background: var(--bg0);
+  overflow: hidden;
+  flex: none;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.status-right {
+  display: flex;
+  align-items: center;
+  gap: var(--s12);
+  flex: none;
+}
+
+.bar-select {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  color: var(--muted);
+}
+
+.bar-select input {
+  /* 数字居中：这样「1」和「12」都对着输入框中间 */
+  text-align: center;
+  width: 3.2rem;
+  height: var(--ctl-h-sm) !important;
+}
+
+.bar-select button {
+  /* 原来 18px，点不准；用 rem 保证相对根字号缩放 */
+  height: 1.9rem;
+  min-height: 1.9rem;
+  font-size: 0.867rem;
+}
+
+.sel-info {
+  /*
+   * 放在「小节」控件左边：它的字数会变（未选择 / 选中 N 个片段 / 选区 2.1 – 8.1 …），
+   * 在左边往左长，右边那组高频点击的按钮就不会被推来推去。
+   * min-width: 0 + 省略号：真的长到放不下时截断，别把状态栏撑开。
+   */
+  color: var(--text);
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+

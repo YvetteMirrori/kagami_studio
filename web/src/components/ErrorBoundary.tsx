@@ -31,9 +31,9 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
     return (
       <main className="app">
         <section className="panel crash" role="alert">
-          <h2>页面出错了</h2>
+          <h2>页面出现错误</h2>
           <p>
-            播放已经停止。把下面的出错信息复制给开发者，可以帮忙找到原因；点「重新加载」回到页面（载入的音频需要重新拖进来）。
+            播放已停止。请将下方错误信息复制给开发者以便定位原因；点击「重新加载」返回页面（已载入的音频需重新拖入）。
           </p>
           <div className="crash-actions">
             <button className="primary" onClick={() => location.reload()}>

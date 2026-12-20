@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!-- Base application theme. -->
+    <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
+        <!-- Customize your theme here. -->
+        <item name="colorPrimary">@color/colorPrimary</item>
+        <item name="colorPrimaryDark">@color/colorPrimaryDark</item>
+        <item name="colorAccent">@color/colorAccent</item>
+        <item name="android:windowBackground">@color/kagami_bg</item>
+    </style>
+
+    <!-- Capacitor 的 BridgeActivity 在 onCreate 里会把 Activity 换成这个主题 -->
+    <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="windowActionBar">false</item>
+        <item name="windowNoTitle">true</item>
+        <item name="android:background">@null</item>
+
+        <!--
+            深色应用，窗口背景必须显式给成深色。
+            Capacitor 7 的 adjustMarginsForEdgeToEdge=force 会把 WebView 内缩一圈，
+            状态栏和底部导航栏那两条露出来的就是这个窗口背景；
+            而 DayNight 主题在系统亮色模式下默认是白的，于是上下各多出一条白杠。
+        -->
+        <item name="android:windowBackground">@color/kagami_bg</item>
+        <item name="android:statusBarColor">@color/kagami_bg</item>
+        <item name="android:navigationBarColor">@color/kagami_bg</item>
+        <!-- 深底上用浅色系统图标（false = 不要深色图标） -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+
+    <!-- 启动画面：Capacitor 生成的 splash.png 是纯白，深色界面上启动时会闪一下 -->
+    <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+        <item name="android:background">@color/kagami_bg</item>
+        <item name="windowSplashScreenBackground">@color/kagami_bg</item>
+    </style>
+</resources>

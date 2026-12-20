@@ -4,10 +4,9 @@ import * as Tone from 'tone'
 import { dstToSrc, type MapPoint } from './flex'
 import { barAtBeat, beatOf, timeOf } from '../daw/grid'
 import type { MeterChange } from '../daw/types'
-import { CLICK_VELOCITY, defaultPattern, type StepLevel } from './metronome'
+import { CLICK_SOUND_SPEC, CLICK_VELOCITY, defaultPattern, type ClickSound, type StepLevel } from './metronome'
 import type { TempoModel } from './tempoModel'
 
-const PITCH: Record<1 | 2 | 3, number> = { 1: 880, 2: 1320, 3: 1760 }
 /** 每次往前排多少秒的节拍器声音 */
 const WINDOW = 0.1
 const LATENCY_KEY = 'kagami.outputLatency'
@@ -105,6 +104,10 @@ class ProjectEngine {
   }
   private clickOn = true
   private clickVolume = -6
+  /** 音色（beep 电子音默认） */
+  private clickSound: ClickSound = 'beep'
+  /** 功能包提供的步进时间变换（k 步在拍内 0..1 的位置）；null = 平直 k/sub */
+  private stepTiming: ((k: number, sub: number) => number) | null = null
   private synth: Tone.Synth | null = null
   private master: Tone.Channel | null = null
   private masterMeter: Tone.Meter | null = null
@@ -184,6 +187,17 @@ class ProjectEngine {
     return reportedLatency()
   }
 
+  /** 底层 AudioContext（延迟回环测量这类需要直接操作音频图的地方用） */
+  get rawContext(): AudioContext {
+    return Tone.getContext().rawContext as AudioContext
+  }
+
+  /** 设备指纹：采样率 + 浏览器报告的两段延迟。换输出设备/改缓冲会变，延迟 profile 按它分 */
+  get deviceLatencyKey(): string {
+    const raw = Tone.getContext().rawContext as AudioContext
+    return `${raw.sampleRate}|${Math.round((raw.baseLatency || 0) * 1000)}|${Math.round((raw.outputLatency || 0) * 1000)}`
+  }
+
   contextTimeAt(perfMs: number): number {
     return Tone.getContext().rawContext.currentTime + (perfMs - performance.now()) / 1000
   }
@@ -216,10 +230,41 @@ class ProjectEngine {
     this.reschedule()
   }
 
-  setClick(on: boolean, db: number): void {
+  /** 节拍器开关 / 音量 / 音色 */
+  setClick(on: boolean, db: number, sound: ClickSound = this.clickSound): void {
     this.clickOn = on
     this.clickVolume = db
-    if (this.synth) this.synth.volume.value = db
+    this.clickSound = sound
+    if (this.synth) {
+      this.applyClickSound()
+      this.synth.volume.value = db
+    }
+  }
+
+  /**
+   * 设置步进时间变换：功能包（例如 Swing）可以改写第 k 步在一拍里的位置（0..1）。
+   * null 恢复默认的 k / sub。只影响之后的窗口；当前已排好的 ≤0.1 秒照常响。
+   */
+  setStepTiming(fn: ((k: number, sub: number) => number) | null): void {
+    this.stepTiming = fn
+  }
+
+  /** 播放一小节试听音（节拍型试听用）；level 0 不响 */
+  previewClick(level: StepLevel): void {
+    if (level <= 0) return
+    void Tone.start()
+    this.ensureSynth()
+    if (!this.synth) return
+    const s = CLICK_SOUND_SPEC[this.clickSound]
+    this.synth.triggerAttackRelease(s.pitch[level - 1], s.dur, Tone.now(), CLICK_VELOCITY[level as 1 | 2 | 3])
+  }
+
+  /** 在给定的 AudioContext 时间播一声（回环延迟测量用） */
+  clickAt(level: 1 | 2 | 3, when: number): void {
+    this.ensureSynth()
+    if (!this.synth) return
+    const s = CLICK_SOUND_SPEC[this.clickSound]
+    this.synth.triggerAttackRelease(s.pitch[level - 1], s.dur, when, CLICK_VELOCITY[level])
   }
 
   setMasterVolume(db: number): void {
@@ -500,6 +545,29 @@ class ProjectEngine {
     else await this.play()
   }
 
+  /**
+   * 预备拍：不启动走带，只单独响 N 小节的节拍器，响完 resolve。
+   *
+   * 录音前必须有这个 —— 否则按下录音键的瞬间就开始录，
+   * 第一句必然被吞掉（人还没准备好，手指还压在按键上）。
+   *
+   * 音高 / 力度 / 速度都用和走带里同一套，听起来才是同一件事。
+   */
+  async countIn(bars: number, beatsPerBar: number, bpm: number): Promise<void> {
+    if (bars <= 0 || !this.clickOn || !this.synth) return
+    const perBar = Math.max(1, Math.round(beatsPerBar))
+    const spb = 60 / Math.max(20, bpm)
+    const beats = Math.round(bars) * perBar
+    const now = Tone.now() + 0.12
+    const spec = CLICK_SOUND_SPEC[this.clickSound]
+    for (let i = 0; i < beats; i++) {
+      const level = i % perBar === 0 ? 3 : 2
+      this.synth.triggerAttackRelease(spec.pitch[level - 1], spec.dur, now + i * spb, CLICK_VELOCITY[level as 1 | 2 | 3])
+    }
+    // 最后一拍要响完再交还，所以多等一点
+    await new Promise((r) => setTimeout(r, ((beats - 1) * spb + 0.3) * 1000))
+  }
+
   seek(seconds: number): void {
     const wasPlaying = this.playing
     if (wasPlaying) this.pause()
@@ -538,8 +606,13 @@ class ProjectEngine {
     this.scheduledUntil = end
     const { subdivision: sub, meters, pattern } = this.grid
     const base = meters[0]?.beatsPerBar ?? 4
-    const first = Math.floor(beatOf(this.grid, start))
-    const last = Math.ceil(beatOf(this.grid, end))
+    const spec = CLICK_SOUND_SPEC[this.clickSound]
+    // 窗口边界是 0.1 秒的整数倍，拍点（120 BPM 的 0.5 秒）也落在边界上。
+    // from / scheduledUntil 的浮点误差会让边界上的那一拍同时不满足前后两个窗口，
+    // 于是被跳过（实测 0.5 秒那拍经常不响）。所有比较都留 1e-6 的容差。
+    const EPS = 1e-6
+    const first = Math.floor(beatOf(this.grid, start - EPS))
+    const last = Math.ceil(beatOf(this.grid, end - EPS))
     for (let n = first; n <= last; n++) {
       const t0 = timeOf(this.grid, n)
       const t1 = timeOf(this.grid, n + 1)
@@ -548,13 +621,15 @@ class ProjectEngine {
       // 换了拍号的小节用默认图案（重音、拍、弱）
       const pat = beatsPerBar === base ? pattern : defaultPattern({ beatsPerBar, beatUnit: this.grid.beatUnit, subdivision: sub })
       for (let k = 0; k < sub; k++) {
-        const t = t0 + ((t1 - t0) * k) / sub
-        if (t < start || t >= end) continue
+        // 功能包（如 Swing）可以改写每一步在拍内的位置；没有功能包时就是 k / sub
+        const pos = this.stepTiming ? this.stepTiming(k, sub) : k / sub
+        const t = t0 + (t1 - t0) * pos
+        if (t < start - EPS || t >= end - EPS) continue
         const when = contextTime + (t - from)
         const index = beatInBar * sub + k
         const level = pat[index] ?? 0
         if (this.clickOn && level > 0 && this.synth) {
-          this.synth.triggerAttackRelease(PITCH[level as 1 | 2 | 3], 0.03, when, CLICK_VELOCITY[level as 1 | 2 | 3])
+          this.synth.triggerAttackRelease(spec.pitch[level - 1], spec.dur, when, CLICK_VELOCITY[level as 1 | 2 | 3])
           if (k === 0) this.beatClicks = [...this.beatClicks.slice(-63), when]
         }
         Tone.getDraw().schedule(() => this.emitStep(index), when + this.latency)
@@ -584,6 +659,17 @@ class ProjectEngine {
       envelope: { attack: 0.001, decay: 0.04, sustain: 0, release: 0.01 },
     }).toDestination()
     this.synth.volume.value = this.clickVolume
+    this.applyClickSound()
+  }
+
+  /** 把当前音色的振荡器 / 包络套到 synth 上（切换音色时调用） */
+  private applyClickSound(): void {
+    if (!this.synth) return
+    const s = CLICK_SOUND_SPEC[this.clickSound]
+    this.synth.oscillator.type = s.osc
+    this.synth.envelope.attack = s.attack
+    this.synth.envelope.decay = s.decay
+    this.synth.envelope.release = s.release
   }
 
   private emitStep(index: number): void {

@@ -1,14 +1,44 @@
-# PyTorch 需要单独按显卡装（见 README），这里不写，避免 pip 装成 CPU 版：
-#   显卡版（NVIDIA）：pip install torch torchaudio --index-url https://download.pytorch.org/whl/cu128
-#   CPU 版：          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
-fastapi
-uvicorn[standard]
-numpy
-# 节拍/小节首拍检测，MIT：https://github.com/CPJKU/beat_this
-beat-this @ https://github.com/CPJKU/beat_this/archive/refs/heads/main.zip
-# 瞬变（音头）检测，ISC：https://github.com/librosa/librosa
-librosa
-# 分轨（人声 / 鼓 / 贝斯 / 其他），MIT：https://github.com/adefossez/demucs
-demucs>=4.1.0
-# 人声音高线（CREPE），MIT：https://github.com/maxrmorrison/torchcrepe
-torchcrepe
+# Kagami Studio 后端依赖
+#
+# 全部锁死版本。
+#
+# 现在**不需要 PyTorch**：四个模型（分轨 / 节拍 / 音高 / 和弦）都走 ONNX Runtime，
+# 权重放在 server/*.onnx。详见 docs/onnx-migration.md。
+#
+# 要**自己重新生成**那些 ONNX（拿不到发布的包时）才需要 PyTorch，
+# 见 server/requirements-export.txt 和 docs/BUILD-MODELS.md。
+#
+# 升级任何一个之前先留意这些「用到内部 API」的地方：
+#
+#   · librosa 1.0 把 sequence.viterbi 的入参改成了 (n_states, n_steps)，
+#     app/pitch_onnx.py 直接按新接口传（转置成 (360, T)）。再改签名会炸。
+#   · librosa.filters.mel 的 htk / norm 要和导出时用的 mel 刻度对齐，
+#     app/beat_onnx.py 用 htk=False, norm=None（对应 torchaudio 的 slaney）。
+#   · librosa.cqt 的 n_bins=144 / bins_per_octave=24 是和弦模型的训练配置，
+#     改了 CQT 形状就和 btc_chords.onnx 对不上。
+#   · scipy.ndimage.median_filter 的 reflect 补边要和 torchcrepe.filter.median
+#     一致（app/pitch_onnx.py 用它做后处理）。
+#
+# 升级后先跑：
+#     verify_stems_onnx.py     （分轨，与 torch 的逐位对比）
+#     compare_beat_onnx.py     （节拍，应为 0.0 ms）
+
+# ---- Web 框架 ----
+fastapi==0.165.2
+uvicorn[standard]==0.55.0
+
+# ---- 数值 / 音频基础 ----
+numpy==2.5.5
+scipy==1.18.1
+soundfile==0.14.0
+scikit-learn==1.9.1
+
+# ---- 分析：瞬变（音头）检测 + CQT + 重采样 + Viterbi ----
+# ISC，https://github.com/librosa/librosa
+librosa==1.0.1
+numba==0.68.1
+llvmlite==0.50.0
+
+# ---- 推理：四个模型都跑在这上面 ----
+# MIT，https://github.com/microsoft/onnxruntime
+onnxruntime==1.32.0

@@ -10,10 +10,14 @@
   --text: #dcdde1;
   --muted: #8d8f97;
   --dim: #5f616a;
+  /* 菜单里快捷键提示的颜色：比 --muted 更淡，让位给菜单条目本身 */
+  --shortcut: #757882;
   --accent: #8f74ff;
   --accent-soft: rgb(143 116 255 / 0.22);
   --cycle: #e2b93b;
   --cycle-soft: rgb(226 185 59 / 0.16);
+  /* 循环色用作**文字**时的版本。深色主题下和 cycle 同色即可 */
+  --cycle-ink: #e2b93b;
   --playhead: #ffffff;
   --flex: #f39a3c;
   --danger: #ff6b7d;
@@ -23,13 +27,232 @@
   --mute: #4c8dff;
   --solo: #f2c94c;
 
+  /* ══════════════════════════════════════════════════════════════════
+     canvas 绘制用色（编排区 / 标尺 / 和弦·歌词轨 / 速度轨 / 音高线）
+     ──────────────────────────────────────────────────────────────────
+     <canvas> 的 fillStyle / strokeStyle 不认 CSS 变量，所以这些值由绘图
+     代码在每次绘制时主动读一遍（ui/theme.ts 的 cssVar）。规则只有三条：
+
+       1. 画布上的颜色一律用 cssVar 读，不要写字面量。
+          写死的话切到浅色主题会原样照搬深色主题的颜色。
+            对：g.fillStyle = cssVar('--cv-chord', '#8f74ff')
+            错：g.fillStyle = 'rgba(143,116,255,0.9)'
+
+       2. 不用自己处理主题切换 —— useCanvas 已经把 theme 放进了依赖数组
+          （见 ui/canvas.ts），换主题时会自动重画一遍。
+
+       3. 3D 小人舞台（mascots/scene.ts）的配色属于美术资源而不是界面
+          主题，所以**不在**这里，也不该跟着深浅色变。
+
+     命名：--cv-* 通用画布色；--cv-piano-* 专给音高线。
+     ══════════════════════════════════════════════════════════════════ */
+  --cv-lane: #202125;
+  --cv-lane-alt: #1d1e22;
+  --cv-ruler: #26272c;
+  --cv-grid: rgba(255, 255, 255, 0.1);
+  --cv-grid-weak: rgba(255, 255, 255, 0.04);
+  --cv-text: #c9cad0;
+  --cv-text-dim: #6c6e76;
+  --cv-line: rgba(255, 255, 255, 0.08);
+  --cv-ink: #ffffff;
+  --cv-chord-text: #e8e2ff;
+  --cv-lyrics-text: #f6e3e8;
+  --cv-marker: #38bdf8;
+  --cv-cycle: #e2b93b;
+  --cv-cycle-weak: rgb(226 185 59 / 0.25);
+  --cv-chord: rgb(143 116 255 / 0.9);
+  --cv-chord-weak: rgb(143 116 255 / 0.22);
+  --cv-lyric: rgb(224 112 138 / 0.95);
+  --cv-lyric-weak: rgb(224 112 138 / 0.18);
+  --cv-sel: rgb(143 116 255 / 0.8);
+  --cv-sel-weak: rgb(143 116 255 / 0.18);
+  --cv-tempo: #69d29b;
+  --cv-tempo-weak: rgb(105 210 155 / 0.12);
+  --cv-tempo-fill: rgb(105 210 155 / 0.1);
+  --cv-tip-bg: rgb(0 0 0 / 0.55);
+  --cv-tip-text: #f2f3f5;
+  --cv-clip-text: #101114;
+  --cv-flex: #f39a3c;
+  --cv-flex-weak: rgb(243 154 60 / 0.55);
+
+  /* ── 音高线画布 ── */
+  --cv-piano-bg: #1c1d21;
+  --cv-piano-black-row: #17181b;
+  --cv-piano-octave: #3a3c44;
+  --cv-piano-beat: #26282d;
+  --cv-piano-lyrics-bg: #202125;
+  --cv-piano-lyric-tick: rgba(120,200,255,0.9);
+  --cv-piano-lyric-text: #cfe9ff;
+  --cv-piano-hover: rgba(255,255,255,0.05);
+  --cv-piano-tag-bg: rgba(28,29,33,0.85);
+  --cv-piano-tag-text: #c8cad2;
+  --cv-piano-tag-border: #4a4d57;
+  --cv-piano-vocal-bg: rgba(60,40,20,0.92);
+  --cv-piano-vocal-text: #ffd2a6;
+  --cv-piano-rec-bg: rgba(16,48,58,0.92);
+  --cv-piano-rec-text: #bfefff;
+  --cv-piano-key-white: #d9d9de;
+  --cv-piano-key-black: #2a2b30;
+  --cv-piano-key-white-text: #333333;
+  --cv-piano-key-black-text: #bbbbbb;
+  --cv-piano-take-bg: #18191c;
+  --cv-piano-take-line: rgba(86,208,238,0.6);
+  --cv-piano-take-fill: rgba(86,208,238,0.16);
+  --cv-piano-note-line: rgba(255,179,107,0.55);
+  --cv-piano-note-weak: rgba(255,179,107,0.22);
+  /* 下拉菜单的底色和投影（菜单是带模糊的半透明层，单独取变量） */
+  --menu-bg: rgb(40 41 46 / 0.97);
+  --menu-shadow: 0 10px 30px rgb(0 0 0 / 0.5);
+
+  /* LCD 显示屏的外框、内阴影、分隔线和辉光。
+     深色主题是「仪器面板」的感觉：黑边 + 内凹 + 绿色发光。 */
+  --lcd-border: #0a0f0d;
+  --lcd-inset: inset 0 1px 4px rgb(0 0 0 / 0.6);
+  --lcd-divider: rgb(142 240 196 / 0.1);
+  --lcd-glow: 0 0 8px rgb(142 240 196 / 0.35);
+  --lcd-label: rgb(142 240 196 / 0.55);
+  --lcd-input-bg: #06100d;
+  --lcd-input-border: rgb(142 240 196 / 0.4);
+
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC', 'Microsoft YaHei', system-ui, sans-serif;
-  font-size: 12px;
-  line-height: 1.35;
+  /* 字号可在「个性化」里调，这里只是默认值；theme.ts 会覆盖 --fs */
+  --fs: 15px;
+  font-size: var(--fs);
+  line-height: 1.4;
   color: var(--text);
   background: var(--bg0);
   -webkit-font-smoothing: antialiased;
+
+  /*
+   * 触控尺寸刻度，全部用 rem。
+   *
+   * 注意**不能**用 em：em 在 height/padding 里是按元素自身的 font-size 解析的，
+   * 而很多控件把 font-size 调小了（走带按钮 0.867rem、M/S 0.667rem…），
+   * 结果同一条控制条里的按钮高度参差不齐（实测 36 / 31 / 41px 三种）。
+   * rem 始终相对根字号，所以只要改 --fs，所有按钮会严格等比缩放。
+   *
+   * 换算（默认 --fs: 15px）：
+   *   --ctl-h   2.3rem ≈ 34.5px
+   *   --ctl-h-lg 2.8rem ≈ 42px
+   *   --ctl-h-sm 1.9rem ≈ 28.5px
+   */
+  --ctl-h: 2.3rem;
+  --ctl-h-lg: 2.8rem;
+  --ctl-h-sm: 1.9rem;
+  --ctl-radius: 0.47rem;
+  --ctl-pad-x: 0.8rem;
+}
+
+/*
+ * 明色主题。
+ *
+ * 只覆盖配色变量，不动任何布局——组件都通过 var(--*) 取色，
+ * 所以切主题就是换这一组值。data-theme 挂在 <html> 上，由 useTheme 维护；
+ * index.html 里有一段同步脚本在首屏前设好，避免闪一下深色。
+ *
+ * 少数元素在 daw.css 里写死了深色（LCD 屏、循环区高亮等），
+ * 那些在 daw.css 末尾用 [data-theme='light'] 单独覆盖。
+ */
+:root[data-theme='light'] {
+  --bg0: #efeef7;
+  --bg1: #f8f7fc;
+  --bg2: #ffffff;
+  --bg3: #e9e6f4;
+  --bg4: #ddd8ec;
+  --line: #d8d3e8;
+  --line-strong: #bfb7d6;
+  --text: #1c1a24;
+  --muted: #5e5773;
+  --dim: #8b85a0;
+  /* 浅色下比 --muted 更淡，快捷键提示退到背景里 */
+  --shortcut: #9c96b0;
+  --accent: #6b4ee6;
+  --accent-soft: rgb(107 78 230 / 0.14);
+  --cycle: #d97706;
+  --cycle-soft: rgb(217 119 6 / 0.14);
+  /* 循环色用作**文字**时单独一档：填充可以亮，文字必须够对比度 */
+  --cycle-ink: #b45309;
+  /* 播放头在深色主题是白的，浅色底上必须反过来，否则看不见 */
+  --playhead: #1c1a24;
+  --flex: #e8590c;
+  --danger: #cc2b3d;
+  --ok: #0f7a52;
+  --lcd-bg: #e4f4ea;
+  --lcd-text: #0b6b47;
+  --mute: #2563eb;
+  --solo: #d97706;
+
+  --cv-lane: #f7f8fa;
+  --cv-lane-alt: #eef0f4;
+  --cv-ruler: #eceef2;
+  --cv-grid: rgba(0, 0, 0, 0.1);
+  --cv-grid-weak: rgba(0, 0, 0, 0.045);
+  --cv-text: #33353c;
+  --cv-text-dim: #8b8f9a;
+  --cv-line: rgba(0, 0, 0, 0.09);
+  --cv-ink: #1b1c20;
+  /* 浅底上要压深，不然紫字/粉字糊成一片 */
+  --cv-chord-text: #43268f;
+  --cv-lyrics-text: #9c2f52;
+  --cv-marker: #0284c7;
+  --cv-cycle: #d97706;
+  --cv-cycle-weak: rgb(217 119 6 / 0.22);
+  --cv-chord: rgb(107 78 230 / 0.9);
+  --cv-chord-weak: rgb(107 78 230 / 0.18);
+  --cv-lyric: rgb(176 58 88 / 0.95);
+  --cv-lyric-weak: rgb(176 58 88 / 0.14);
+  --cv-sel: rgb(107 78 230 / 0.8);
+  --cv-sel-weak: rgb(107 78 230 / 0.14);
+  --cv-tempo: #0f7a52;
+  --cv-tempo-weak: rgb(15 122 82 / 0.12);
+  --cv-tempo-fill: rgb(15 122 82 / 0.1);
+  --cv-tip-bg: rgb(27 28 32 / 0.82);
+  --cv-tip-text: #ffffff;
+  --cv-clip-text: #101114;
+  --cv-flex: #e8590c;
+  --cv-flex-weak: rgb(232 89 12 / 0.55);
+
+  --cv-piano-bg: #f7f8fa;
+  --cv-piano-black-row: #eceef2;
+  --cv-piano-octave: #aab0bb;
+  --cv-piano-beat: #dde1e8;
+  --cv-piano-lyrics-bg: #eceef2;
+  --cv-piano-lyric-tick: rgba(37,99,235,0.85);
+  --cv-piano-lyric-text: #1b3a6b;
+  --cv-piano-hover: rgba(0,0,0,0.05);
+  --cv-piano-tag-bg: rgba(255,255,255,0.92);
+  --cv-piano-tag-text: #3a3d45;
+  --cv-piano-tag-border: #c2c7d0;
+  --cv-piano-vocal-bg: rgba(255,242,228,0.95);
+  --cv-piano-vocal-text: #9a4f08;
+  --cv-piano-rec-bg: rgba(226,246,251,0.95);
+  --cv-piano-rec-text: #0b6277;
+  --cv-piano-key-white: #ffffff;
+  --cv-piano-key-black: #33353c;
+  --cv-piano-key-white-text: #333333;
+  --cv-piano-key-black-text: #dddddd;
+  --cv-piano-take-bg: #eceef2;
+  --cv-piano-take-line: rgba(10,120,150,0.6);
+  --cv-piano-take-fill: rgba(10,120,150,0.14);
+  --cv-piano-note-line: rgba(200,110,25,0.55);
+  --cv-piano-note-weak: rgba(200,110,25,0.20);
+  --menu-bg: rgb(255 255 255 / 0.98);
+  --menu-shadow: 0 10px 30px rgb(0 0 0 / 0.18);
+
+  /* 浅色主题的 LCD：不再用黑框和发光，改成浅绿底 + 深绿字 + 柔和描边。
+     辉光必须关掉——浅底上加发光只会把字糊白。 */
+  --lcd-bg: #e8f5ee;
+  --lcd-text: #0a5c3e;
+  --lcd-border: #b8c9c0;
+  --lcd-inset: inset 0 1px 3px rgb(0 0 0 / 0.06);
+  --lcd-divider: rgb(10 92 62 / 0.18);
+  --lcd-glow: none;
+  --lcd-label: #3d7a5f;
+  --lcd-input-bg: #ffffff;
+  --lcd-input-border: rgb(10 92 62 / 0.32);
+
+  color-scheme: light;
 }
 
 * {
@@ -61,16 +284,21 @@ input {
 button {
   background: var(--bg3);
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  padding: 2px 8px;
-  height: 22px;
+  border-radius: var(--ctl-radius);
+  /* em 而不是 px：字号调大时按钮跟着变宽变高 */
+  padding: 0 var(--ctl-pad-x);
+  height: var(--ctl-h);
   cursor: default;
   white-space: nowrap;
 }
+@media (hover: hover) {
+
 
 button:hover:not(:disabled) {
   background: var(--bg4);
 }
+}
+
 
 button:active:not(:disabled) {
   background: var(--bg2);
@@ -87,11 +315,33 @@ button.on {
 }
 
 select {
-  background: var(--bg3);
+  background-color: var(--bg3);
   border: 1px solid var(--line-strong);
-  border-radius: 4px;
-  height: 22px;
-  padding: 0 4px;
+  border-radius: var(--ctl-radius);
+  height: var(--ctl-h);
+  padding: 0 1.9em 0 8px;
+  /*
+   * 去掉系统自带的箭头，自己画一个小的 V。
+   * 系统箭头 + 系统弹出列表是另一套设计语言，和旁边自绘的按钮放一起很突兀；
+   * 弹出列表本身样式改不了（原生控件），但至少收起时可以统一。
+   */
+  appearance: none;
+  -webkit-appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 0.95em) calc(50% + 1px),
+    calc(100% - 0.62em) calc(50% + 1px);
+  background-size: 0.34em 0.34em, 0.34em 0.34em;
+  background-repeat: no-repeat;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  select:hover {
+    background-color: var(--bg4, var(--bg3));
+  }
 }
 
 input[type='number'],
@@ -147,7 +397,7 @@ input[type='range'] {
   padding: 12px;
   border-radius: 6px;
   background: var(--bg0);
-  font-size: 11px;
+  font-size: 0.733rem;
   white-space: pre-wrap;
   word-break: break-all;
   user-select: text;

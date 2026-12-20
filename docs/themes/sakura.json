@@ -1,0 +1,20 @@
+{
+  "id": "sakura",
+  "label": "樱花",
+  "hint": "示例主题：粉紫浅底，演示「一个文件加一套主题」",
+  "dark": false,
+  "tokens": {
+    "--bg0": "#fdf5f8",
+    "--bg1": "#faedf2",
+    "--bg2": "#f4e1ea",
+    "--bg3": "#eed4e0",
+    "--bg4": "#e5c3d3",
+    "--line": "#e0c0cd",
+    "--line-strong": "#cfa6b7",
+    "--text": "#3a2a31",
+    "--muted": "#7b6270",
+    "--dim": "#a18e98",
+    "--accent": "#d2608f",
+    "--accent-soft": "rgb(210 96 143 / 0.22)"
+  }
+}

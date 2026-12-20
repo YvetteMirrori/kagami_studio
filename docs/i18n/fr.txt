@@ -1,0 +1,576 @@
+A1||0.49 M paramètres, 1.9 Mo. Plus rapide, moins de détails
+A2||1/16 triolet
+A3||1/16 note
+A4||1/2 note
+A5||1/4 note
+A6||1/8 triolet
+A7||1/8 note
+A8||22.2 M paramètres, 85 Mo. Plus de détails, plus lent sur CPU
+A9||Mascottes 3D
+A10||BPM · Suivi
+A11||Flex · Suivre le tempo
+A12||Flex désactivé : cliquez pour activer. Une fois activé, ce morceau suit la piste de tempo — changez le tempo et il accélère ou ralentit sans changer la hauteur
+A13||Ce que fait Flex
+A14||Éditeur Flex
+A15||Marque K
+A16||Kagami Studio — Fichier (nouveau, ouvrir, enregistrer, importer, exporter)
+A17||Projet Kagami
+A18||[objet non sérialisable]
+A19||[Promise non gérée]
+A20||[non capturé]
+A21||—— mode test désactivé ——
+A22||—— mode test activé ——
+A23||« Aligner » place chaque temps du morceau sur une grille fixe avec Flex et suit le tempo du projet : changez le BPM ensuite et tout le morceau suit.
+A24||Plus de contenu à l'écran
+A25||Vous pouvez stocker plusieurs boucles et basculer entre elles pendant la pratique (par exemple « couplet deux fois, refrain cinq fois »).
+A26||Une ligne par parole. Vous pouvez aussi coller du LRC directement ([00:12.34]texte) et le timing est conservé
+A27||Analyse auto
+A28||Analyse auto 1/3 : détection du tempo…
+A29||Analyse auto 3/3 : détection de la hauteur vocale…
+A30||L'analyse auto n'a pas abouti.
+A31||Analyse auto : détecter le tempo et le définir comme tempo du projet (grille et métronome suivent le morceau), diviser en six stems (voix, batterie, basse, guitare, piano, autre), puis détecter la ligne de hauteur vocale depuis le stem vocal
+A32||Triolet
+A33||Faites glisser verticalement pour redimensionner le panneau inférieur
+A34||Faites glisser verticalement (ou molette) pour décaler la plage de hauteur ; double-cliquez pour réinitialiser
+A35||Envoi en cours
+A36||Panneau inférieur
+A37||Télécharger les stems
+A38||Échec du téléchargement de la mise à jour : serveur inaccessible
+A39||Ne pas enregistrer
+A40||Sans aimantation
+A41||Sans subdivision
+A42||Abandonner
+A43||Abandonner ces modifications et démarrer un projet vide
+A44||Master
+A45||Thème
+A46||Vous pouvez aussi double-cliquer sur une mesure de la piste de métrique dans l'arrangement. Changer la métrique ne déplace que les barres de mesure, pas l'audio.
+A47||Voix
+A48||Stem vocal
+A49||Hauteur vocale détectée (voir l'onglet « Hauteur » ci-dessous)
+A50||Enregistrez sur la piste d'accompagnement depuis la tête de lecture (votre hauteur s'affiche en direct)
+A51||À partir de la mesure
+A52||Commencer ici
+A53||Ramp linéaire du tempo du premier temps au dernier temps de la sélection
+A54||Valeur du temps
+A55||Plus tard
+A56||Enregistrer
+A57||Enregistrer les modifications ?
+A58||Arrêter
+A59||Arrêter l'enregistrement
+A60||Sélectionnez d'abord une plage dans l'arrangement, puis enregistrez-la comme boucle
+A61||Tout sélectionner
+A62||Sélectionner toutes les régions
+A63||Croche
+A64||Six stems (avec guitare et piano)
+A65||Désactivé
+A66||Fermer
+A67||Autre
+A68||Ajoutez un autre point de tempo : une rampe linéaire nécessite deux points
+A69||Précis
+A70||Retirer une mesure
+A71||Analyser → Détecter les accords
+A72||Séparation en cours
+A73||La détection est plus précise après séparation (voix et batterie retirées). Double-cliquez sur un accord de la piste d'accords pour le modifier.
+A74||Diviser
+A75||Basculer sur cette boucle et lire depuis son début
+A76||Supprimer
+A77||Supprimer tous les points de tempo
+A78||Supprimer et combler (suppression ripple)
+A79||Supprimer la piste actuelle
+A80||Supprimer le marqueur
+A81||Supprimer la piste
+A82||Supprimer cette ligne
+A83||Supprimer cette boucle
+A84||Supprimer les lignes sélectionnées (Delete)
+A85||Supprimer les points de tempo de la sélection
+A86||Ciseaux
+A87||Outil Ciseaux : cliquez sur une région pour la diviser ici
+A88||Couper
+A89||Ajouter une mesure
+A90||Chargement du modèle
+A91||Double-croche
+A92||Hausser d'un demi-ton
+A93||Transposition
+A94||Demi-temps
+A95||Audio original
+A96||Audio original (sans séparation — l'accompagnement interfère ; séparer d'abord est bien plus précis)
+A97||Palette d'origine, adaptée aux pièces sombres
+A98||Tonalité d'origine
+A99||Tempo d'origine
+A100||Double-cliquez pour modifier le tempo
+A101||Double-cliquez sur une mesure pour changer la métrique à partir de là ; clic droit sur un marqueur de métrique pour le supprimer
+A102||Double-cliquez sur le titre
+A103||Double-cliquez pour renommer
+A104||Annuler
+A105||Annuler la mesure
+A106||Enregistrer sous…
+A107||Enregistrer sous (sans stems, fichier plus petit)…
+A108||Guitare
+A109||Aimantation
+A110||Comme dans Logic : activez Flex et ce morceau (avec ses stems) suit la piste de tempo. Faites glisser sur la piste de tempo ou changez le BPM et il accélère ou ralentit sans changer la hauteur.
+A111||Accords
+A112||Aligner les changements d'accord sur le temps le plus proche
+A113||Revenir à la tonalité d'origine
+A114||Revenir au début
+A115||Revenir au début (Enter)
+A116||Fixe
+A117||Tempo fixe
+A118||Téléchargement en arrière-plan ; il vous sera demandé de redémarrer à la fin
+A119||Insérer une ligne après
+A120||Ajouter un marqueur à la tête de lecture
+A121||Diviser à la tête de lecture
+A122||Afficher les marqueurs Flex sur les régions
+A123||Latence audio
+A124||Tout copier
+A125||Échec de la copie
+A126||Grand
+A127||Taille du texte
+A128||Pour enregistrer une boucle, sélectionnez d'abord une plage : faites glisser la bande au milieu de la règle, ou utilisez la sélection de mesures en bas.
+A129||Modèle complet
+A130||Importer
+A131||Après l'import, cliquez sur « Analyse auto » ci-dessus : elle détecte le tempo, aligne la grille, divise en six stems (voix, batterie, basse, guitare, piano, autre), puis détecte la ligne de hauteur vocale depuis le stem vocal.
+A132||Importer des paroles (LRC / TXT)…
+A133||Importer de l'audio…
+A134||Importez de l'audio avant de sélectionner par mesure
+A135||Exporter le mix de la plage de boucle (WAV)
+A136||Exporter les paroles (LRC)
+A137||Exporter le mix (WAV)
+A138||Exporter cette piste (après Flex, WAV 16 bits)
+A139||Petit
+A140||Petit modèle
+A141||Mesure
+A142||mesure.temps.double-croche
+A143||Décaler toutes les barres de mesure d'un temps plus tôt (le temps 1 arrive plus tôt)
+A144||Décaler toutes les barres de mesure d'un temps plus tard
+A145||Crabe
+A146||Prêt
+A147||Développer
+A148||Nom du projet
+A149||Faites glisser horizontalement pour redimensionner l'inspecteur
+A150||Divisé en six stems (piste principale coupée)
+A151||Analyse auto annulée (les étapes terminées sont conservées et peuvent être annulées)
+A152||Séparation annulée
+A153||Séparation locale annulée (aucun fichier écrit)
+A154||Copié
+A155||Exporté
+A156||Nouveau projet créé
+A157||Tablette · Document
+A158||Icône de l'application
+A159||Appliquer le tempo (trop peu de temps)
+A160||Activé
+A161||Activé (par défaut) : l'audio est lié à la grille par temps et suit les changements de tempo. Désactivé : seuls les marqueurs de transitoires déplacés manuellement restent et la région ne suit pas le tempo (« Flex et suivi » dans l'inspecteur de région de Logic).
+A162||Faible
+A163||Métrique de la mesure actuelle
+A164||La boucle utilisée est surlignée ; pendant la lecture, le transport boucle uniquement dedans.
+A165||Enregistrement
+A166||Boucle
+A167||Bascule boucle (C)
+A168||Les boucles servent à peaufiner une section
+A169||Boucler cette section (jusqu'au marqueur suivant)
+A170||Boucle (C) : faites glisser une plage de boucle sur la règle
+A171||Rapide
+A172||Actions rapides
+A173||Benchmarks
+A174||Benchmarks…
+A175||Pour stabiliser le tempo d'un morceau qui dérive, utilisez « Tempo et métrique → Aligner sur le tempo moyen ».
+A176||Manuel
+A177||Manuel · Polyphonique
+A178||Afficher / masquer l'inspecteur (I)
+A179||Afficher / masquer le mixeur (X)
+A180||Ouvrir la page de téléchargement
+A181||Ouvrir un autre projet
+A182||Dernière ligne de paroles atteinte. Faites glisser les lignes sur la piste de paroles pour affiner.
+A183||Enregistrer la sélection de l'arrangement comme boucle
+A184||Définir le début de cette ligne sur la tête de lecture (et sélectionner la ligne)
+A185||Définir la sélection comme boucle
+A186||Temps
+A187||Métrique
+A188||Trop peu de temps — impossible de construire une piste de tempo
+A189||Déposer dans la fenêtre
+A190||Copier
+A191||Pointeur
+A192||Sélectionner une plage par mesure / temps (toutes pistes), puis couper, copier ou supprimer
+A193||Sélection par mesure
+A194||Sélection par mesure : choisissez ces mesures (toutes pistes), puis couper, copier, supprimer, dupliquer ou définir comme boucle
+A195||Diviser aux bords de la sélection
+A196||En file d'attente
+A197||Barre de contrôle
+A198||Coller avec insertion
+A199||Coller avec insertion (tout ce qui suit est décalé)
+A200||Annuler
+A201||Lire
+A202||Lire / pause (Space)
+A203||Traiter le temps proche de la tête de lecture comme temps 1 de la mesure (temps fort)
+A204||Formats pris en charge : WAV / MP3 / M4A / FLAC / OGG. Vous pouvez aussi déposer directement un fichier projet .kagami.
+A205||Réduire
+A206||Renommer
+A207||Zoom avant
+A208||Zoom avant (+)
+A209||Zoom avant (Ctrl + molette)
+A210||Zoom avant (＋)
+A211||Transposer tout le morceau : la hauteur à la lecture et à l'export change, et les noms d'accords suivent
+A212||Fichier
+A213||Fichier → Importer des paroles, ou collez dans « Paroles » ci-dessous
+A214||Nouveau
+A215||Nouveau projet
+A216||Temps
+A217||GPU
+A218||Afficher / masquer la ligne de hauteur vocale et les blocs de notes
+A219||Afficher / masquer la ligne de hauteur de l'enregistrement
+A220||Afficher l'original (première ligne de chaque horodatage dans un LRC bilingue)
+A221||Écran
+A222||Afficher le furigana (écrivez les kana entre parenthèses après le texte ; ils s'affichent au-dessus des caractères)
+A223||Afficher la traduction (les lignes après le même horodatage dans un LRC bilingue)
+A224||Pause
+A225||Mise à jour
+A226||Remplacer les paroles existantes
+A227||Remplacer les paroles existantes ? (Annuler = ajouter à la suite)
+A228||Premier personnage pixel ; bleu-violet dans le thème clair. Devient aussi l'icône de lancement sur tablette
+A229||Modèle complet si GPU présent, le petit sur CPU (comportement précédent)
+A230||Projet sans titre
+A231||Erreur inconnue
+A232||Aucune sélection
+A233||Séparation locale
+A234||La séparation locale ne fonctionne que dans l'App (nécessite ONNX Runtime natif et des modèles installés)
+A235||Séparation locale : préparation de l'audio…
+A236||Standard
+A237||Standard (rapide)
+A238||Les marqueurs sont la carte du morceau
+A239||Les marqueurs enregistrent des positions : le couplet commence à la mesure 9, le refrain à la mesure 25, etc. Une fois définis, une bande bleue apparaît au-dessus de la règle — cliquez sur un nom pour y aller au lieu de compter les mesures.
+A240||Les marqueurs sont enregistrés avec le projet et restent présents sur un autre appareil.
+A241||Aides de grille
+A242||Sélection rectangulaire
+A243||Inspecteur
+A244||Panoramique de l'inspecteur
+A245||Détecter les transitoires
+A246||Détecter les transitoires (Flex)
+A247||Un K anguleux, noir et blanc ou violet et blanc selon le thème
+A248||Le modèle entend parfois le tempo à moitié ou au double — corrigez avec ×2 / ÷2.
+A249||Gomme
+A250||Outil Gomme : cliquez sur une région pour la supprimer
+A251||Paroles
+A252||Paroles sans timing : placez les points dans l'onglet « Paroles » ci-dessous
+A253||Paroles : afficher l'original
+A254||Paroles : afficher le furigana
+A255||Paroles : afficher la traduction
+A256||Enregistrement du projet…
+A257||Exportation du mix…
+A258||Restauration du dernier projet…
+A259||Ouverture du microphone…
+A260||Détection des transitoires…
+A261||Détection des accords… (plus précis après séparation)
+A262||Détection des accords (via les stems sans voix ni batterie)…
+A263||Détection du tempo (Beat This!)…
+A264||Redémarrage…
+A265||Motif de pas
+A266||Séquenceur de pas
+A267||Sections
+A268||Temps par mesure
+A269||Sans séparation : l'accompagnement interfère — séparer (ou analyse auto) d'abord est bien plus précis
+A270||Rien enregistré (arrêt avant le début de la lecture ?)
+A271||Aucune parole trouvée (vide ?)
+A272||Pas de voix
+A273||Aucune région à joindre : sélectionnez des régions adjacentes sur la même piste issues du même audio
+A274||Aucune erreur.
+A275||Pas d'autorisation micro : autorisez l'accès dans la barre d'adresse et réessayez
+A276||Aperçu furigana : écrivez les kana entre parenthèses après le texte et ils apparaissent au-dessus des caractères
+A277||Clair
+A278||Sombre
+A279||Effacer toutes les paroles ? (annulable)
+A280||Fin source (s)
+A281||Début source (s)
+A282||Molette pour choisir les mesures rapidement
+A283||Sensibilité
+A284||Cliquez pour modifier
+A285||Cliquez pour ajouter un point de tempo, faites glisser un point verticalement pour une rampe linéaire (Option / Alt-clic pour supprimer) ; faites glisser horizontalement pour sélectionner une plage, puis moyenne ou rampe ; faites glisser verticalement sur un espace vide pour changer le tempo d'une section (Option / Alt pour tout le morceau). Les traits verticaux blancs en bas sont les temps : faites glisser pour corriger la grille, double-cliquez pour ajouter un temps
+A286||Cliquez sur une région
+A287||Cliquez sur une ligne pour y aller ; faites glisser horizontalement pour changer son début ; double-cliquez pour modifier le texte
+A288||Cliquez sur « Boucle » d'une entrée de la liste pour définir cette section (jusqu'au marqueur suivant) comme plage de boucle — l'action de pratique la plus courante : marquez le refrain et travaillez-le en boucle.
+A289||Cliquez sur un accord pour y aller ; double-cliquez pour modifier l'accord
+A290||Cliquez sur une cellule pour alterner : muet → faible → temps → accent. Les mesures de métrique différente utilisent le motif par défaut. Le volume est sur le canal « Métronome » du mixeur.
+A291||Cliquez sur une région pour la supprimer
+A292||Cliquez sur une région pour la diviser ici
+A293||Cliquez sur une région pour la joindre à une région adjacente
+A294||Solo (S)
+A295||Redémarrer maintenant
+A296||Fond clair, adapté aux pièces lumineuses ou à la projection
+A297||Plus lisible, boutons plus grands
+A298||Compris
+A299||Coller
+A300||Coller à la tête de lecture
+A301||Coller les paroles
+A302||Subdivision
+A303||Mesure de fin
+A304||Zoom arrière
+A305||Zoom arrière (-)
+A306||Zoom arrière (Ctrl + molette)
+A307||Zoom arrière (－)
+A308||Zoom
+A309||Colle
+A310||Outil Colle : cliquez sur une région pour la joindre à une région adjacente
+A311||Auto
+A312||Métronome
+A313||Bascule métronome (K)
+A314||Métronome (K)
+A315||Les casques Bluetooth ont une latence élevée (0,1–0,3 s). La grille et la tête de lecture se décalent d'autant pour s'aligner sur ce que vous entendez.
+A316||Détecter la hauteur vocale
+A317||Détecter les accords
+A318||Détecté à moitié vitesse : chaque temps divisé en deux (audio inchangé)
+A319||Détecté au double : deux temps fusionnés en un (audio inchangé)
+A320||Détecter le tempo (Beat This!)
+A321||Traduction : partage l'horodatage de la ligne au-dessus
+A322||Tonalité
+A323||Mixeur
+A324||Basse
+A325||Mesure de début
+A326||Tapez en rythme pour mesurer
+A327||Tapez quelques fois en rythme sur le morceau pour mesurer le tempo (définit un tempo fixe)
+A328||Suivre la région
+A329||Suivre le tempo
+A330||Suivre le tempo · Polyphonique
+A331||Suivre le tempo : désactivé
+A332||Suivre le tempo : activé
+A333||Suivre le tempo du projet
+A334||Aller à ce marqueur
+A335||Aller à cette ligne
+A336||Sur le temps : la cellule s'allume avec le clic entendu. Un temps avant : la cellule suivante s'allume en aperçu
+A337||Nom de la piste
+A338||Une fois convertie en piste de tempo, vous pouvez la faire glisser temps par temps sur la piste de tempo
+A339||Pas encore de timing
+A340||Rien pour l'instant
+A341||Aucun journal pour l'instant. Activez le mode test dans « Personnalisation », puis utilisez l'app et le journal apparaîtra ici.
+A342||Notes de cette section
+A343||Un marqueur existe déjà ici
+A344||Impossible de joindre le backend d'analyse. Vérifiez qu'il est lancé (voir README).
+A345||Sélectionnez une région pour voir les détails
+A346||Choisissez où enregistrer le fichier .kagami
+A347||Retarder les lignes sélectionnées de 0,1 s
+A348||Avancer les lignes sélectionnées de 0,1 s
+A349||Sélectionner toutes les régions de cette piste
+A350||Tempo moyen sur la sélection
+A351||Sélection trop courte : au moins un temps
+A352||Sélection trop courte : au moins deux temps
+A353||Rampe linéaire sur la sélection (premier temps → dernier temps)
+A354||Aplatir le tempo de la sélection sur sa moyenne (durée totale inchangée)
+A355||Outil Plage
+A356||Outil Plage : sélectionnez une plage par mesure / temps (toutes pistes), puis couper, copier ou supprimer
+A357||Sélection
+A358||Sélectionner, déplacer et rogner les régions ; faites glisser sur un espace vide pour la sélection rectangulaire ; Ctrl-glisser pour sélectionner une plage
+A359||Outil Sélection : cliquez, faites glisser et rognez les régions ; faites glisser sur un espace vide pour la sélection rectangulaire
+A360||Tempo BPM
+A361||Tempo ×2
+A362||Tempo ÷2
+A363||Tempo et métrique
+A364||Diviser le tempo par deux : fusionner deux temps en un
+A365||Le tempo semble deux fois plus rapide ou plus lent ? Corrigez à droite.
+A366||Doubler le tempo : chaque temps devient deux
+A367||Détection du tempo
+A368||Le tempo suit la région (variable) ; double-cliquez pour passer à un tempo fixe
+A369||Faites glisser verticalement sur la piste de tempo pour changer le tempo du morceau ; double-cliquez sur la piste de tempo pour la convertir en piste de tempo et éditer mesure par mesure.
+A370||Faites glisser verticalement sur la piste de tempo pour changer le tempo (comme Logic) : par défaut la mesure sous le curseur, la sélection s'il y en a une, ou tout le morceau avec Option / Alt. Les traits blancs en bas sont les temps : faites glisser pour corriger la grille, double-cliquez pour ajouter un temps, Option / Alt-clic pour en supprimer un.
+A371||Fonctionnement de la piste de tempo
+A372||Piste de tempo (variable)
+A373||Rétablir
+A374||Renommer
+A375||Renommer le projet…
+A376||Dupliquer
+A377||Détecter à nouveau les transitoires
+A378||Détecter à nouveau
+A379||Détecter à nouveau les accords
+A380||Réessayer
+A381||Accent
+A382||Force de quantification
+A383||Grille de quantification
+A384||Piano
+A385||Baisser d'un demi-ton
+A386||Muet
+A387||Muet (M)
+A388||Hauteur
+A389||Haut : cliquez sur un marqueur pour y aller (glissez pour le déplacer) ; milieu : glissez pour définir la boucle ; bas : cliquez / glissez pour déplacer la tête de lecture
+A390||Haute qualité (~4× plus lent)
+A391||Par défaut, équilibré
+A392||Batterie
+A393||(moyen)
+A394||(tout le morceau)
+A395||(non marqué)
+A396||(aucun enregistrement)
+A397||(ligne vide : la ligne précédente se termine ici)
+B1||{0} élément
+B2||{0}: {1}\n\n{2}\n\nComposant : {3}\n\nNavigateur : {4}
+B3||{0}.lrc
+B4||{0} moins un
+B5||{0} plus un
+B6||{0} élément
+B7||{0} · Bêta
+B8||{0} {1}
+B9||{0}{1}
+B10||Panoramique {0}
+B11||Volume {0}
+B12||Volume {0} (double-cliquez pour revenir à {1} dB)
+B13||{0}{1} - mix.wav
+B14||Volume {0}
+B15||{0} (double-cliquez pour renommer)
+B16||{0} {1} demi-tons
+B17||Flex activé{0} (cliquez pour désactiver ; stems du même morceau ensemble)
+B18||Flex activé ({0} affiche le bouton Flex)
+B19||app-name {0}
+B20||muet {0}
+B21||. Tonalité d'origine {0}, actuellement{1}
+B22||« {0} » contient des modifications non enregistrées. Enregistrer avant {1} ?
+B23||« {0} » Flex désactivé : lecture de l'audio original
+B24||« {0} » Flex activé, suivi du tempo : changez le tempo sur la piste de tempo et ce morceau accélère ou ralentit (hauteur inchangée)
+B25||Analyse auto 2/3 : séparation en stems ({0}){1}
+B26||Analyse auto 2/3 : séparation en stems ({0}) — préparation…
+B27||Analyse auto terminée : {0}.
+B28||Voix {0}
+B29||Hauteur vocale : {0}
+B30||Enregistrer dans « {0} »
+B31||Échec de l'enregistrement : {0}
+B32||Enregistrer le projet ({0})
+B33||Sélectionner toutes les régions ({0})
+B34||Séparation en stems terminée : {0} (piste principale coupée)
+B35||Séparation en stems ({0}) : {1}
+B36||Séparation en stems ({0}) : préparation…
+B37||Séparation en stems : {0}
+B38||Séparation en stems : {0}
+B39||Supprimer les régions sélectionnées ({0})
+B40||Couper les régions sélectionnées ({0})
+B41||Nouvelle version {0} disponible{1}${u.notes ? 
+B42||Nouvelle version {0} disponible, cette fois l'environnement d'exécution Python / PyTorch a changé, le paquet complet doit être retéléchargé{1}
+B43||{0} régions jointes
+B44||Détection des accords terminée : {0} accords, tonalité {1} (en {2} s)
+B45||Diviser à la tête de lecture ({0})
+B46||Panoramique {0} (double-cliquez pour centrer)
+B47||Enregistrer sous « {0} »
+B48||{0} lignes de paroles importées. Dans « Paroles », sélectionnez la première ligne, lancez le morceau et appuyez sur L au début de chaque ligne
+B49||{0} lignes de paroles importées (LRC, avec timing). En cas de décalage avec l'audio, utilisez « Avancer / Retarder tout » dans « Paroles »
+B50||Échec de l'export de « {0} » : {1}
+B51||Fichier projet : {0} (double-cliquez pour renommer)
+B52||« {0} » téléchargé ({1} Mo) : ce navigateur ne peut pas écrire directement dans les fichiers — chaque enregistrement déclenche un téléchargement
+B53||« {0} » enregistré dans {1}
+B54||« {0} » enregistré dans {1} ({2} Mo)
+B55||Enregistré dans « {0} » ({1} Mo)
+B56||« {0} » importé ({1} s)
+B57||« {0} » exporté
+B58||« {0} » restauré
+B59||Dernier projet restauré. Il y a${meta.name ? 
+B60||Ouvert${file.name ? 
+B61||{0} ({1} s) placé sur la piste « {2} »
+B62||« {1} » aligné sur le tempo moyen {0} BPM : chaque temps est placé sur la grille ; ensuite, changer le tempo fait suivre l'audio
+B63||Enregistrement {0}
+B64||Enregistrement {0}
+B65||Enregistrement en cours {0}
+B66||Échec de l'initialisation de l'enregistrement : {0}
+B67||Boucle {0}
+B68||Boucle « {0} »
+B69||Échec de la restauration du dernier projet : {0}
+B70||Impossible d'ouvrir le microphone : {0}
+B71||Ouvrir {0}
+B72||Les pistes avec Flex activé accélèrent et ralentissent avec le tempo ; ×2 / ÷2, le décalage de grille et le réglage du premier temps ne corrigent que la grille, l'audio ne bouge pas. Tout est annulable via {0}.
+B73||Ouvrir un projet ({0})…
+B74||Copier les régions sélectionnées ({0})
+B75||Annuler ({0})
+B76||Réduire {0}
+B77||Placé sur la piste « {0} » de l'arrangement (sous la piste vocale) ; les chevauchements existants seront écrasés
+B78||Nouvelle version {0} téléchargée ; redémarrez l'application pour l'appliquer (le projet est enregistré automatiquement)
+B79||Impossible d'ouvrir « {0} »
+B80||Sur la timeline {0} s, environ {1} mesures${regionGroup?.flexOn ? 
+B81||Afficher Flex ({0}) : un commutateur Flex apparaît sur l'en-tête de piste, les marqueurs de transitoires s'affichent sur les régions
+B82||Échec du téléchargement de la mise à jour : {0}
+B83||Séparation locale terminée : {0} (piste principale coupée)
+B84||Séparation locale : segment {0} / {1} (continue en arrière-plan)
+B85||Marqueur {0}
+B86||{0} transitoires détectés
+B87||Zoom horizontal ({0} + molette, ou pincement)
+B88||Téléchargement de la nouvelle version {0}…
+B89||Importation de « {0} »…
+B90||Ouverture de${file.name ? 
+B91||Détection de la hauteur vocale (avec {0})…
+B92||Échec : {0}
+B93||Solo {0}
+B94||Solo {0}
+B95||Actuellement{0}, cliquez ici pour revenir à la tonalité d'origine
+B96||Détecter avec {0}
+B97||Impossible d'interpréter « {0} » ; écrivez les accords comme C, F#m7, Bb/D, ou N pour aucun accord
+B98||Les marqueurs de transitoires servent au réglage manuel : activez « Afficher les marqueurs sur les régions » ({0}), puis faites glisser les traits verticaux orange dans l'arrangement pour déplacer les transitoires — l'audio de part et d'autre s'étire ou se compresse sans changer la hauteur ; double-cliquez sur une région pour ajouter un marqueur, Option / Alt-clic sur un marqueur pour le supprimer. La piste principale et les stems changent ensemble.
+B99||Transposition {0}{1} demi-tons, cliquez pour réinitialiser
+B100||Temps {0} pas {1}, {2}
+B101||Ligne {0}
+B102||Nombre de temps de la mesure {0}
+B103||À partir de la mesure {0} {1}/{2}{3}
+B104||Coller à la tête de lecture ({0})
+B105||Détection du tempo : {0}
+B106||Impossible de lire « {0} » : {1}
+B107||{0} régions sélectionnées
+B108||Sélection {0} – {1} ({2} mesures, {3} pistes)
+B109||Tempo de la sélection aplati à {0} BPM
+B110||Détection du tempo terminée : {0} temps, en {1} s
+B111||Rétablir ({0})
+B112||Échec du redémarrage : {0}
+B113||Dupliquer les régions sélectionnées ({0})
+B114||Muet {0}
+B115||Muet {0}
+B116||Volume ${track.volume <= MIN_DB ? 'muet' : 
+B117||Détection de la ligne de hauteur terminée (avec {0}, {1}, voix pendant {2} s, en {3} s)
+B118||Le tempo du projet suit « {0} »${built.beatsPerBar ? 
+B119||Tempo du projet changé en fixe {0} BPM (était une piste de tempo, annulable)
+B120||L'enregistrement commence après {0} mesures de décompte (modifiable dans « Métronome »)
+B121||(environ {0} Mo)
+C1||Fichier
+C2||Édition
+C3||Piste
+C4||Analyse
+C5||Affichage
+C6||Paramètres
+C7||Personnalisation…
+C8||À propos de Kagami Studio…
+C9||Paramètres
+C10||Langue
+C11||Raccourcis
+C12||Modèle de hauteur
+C13||Mémoire
+C14||Tests et journal
+C15||Langue de l'interface
+C16||Appliqué immédiatement après le changement. La traduction couvre les menus, les paramètres et les boutons courants ; en l'absence de traduction, le texte original chinois s'affiche.
+C17||Les packs de langue sont enfichables : placez un nouveau fichier de pack dans src/i18n/packs/ et il apparaîtra dans la liste ci-dessus.
+C18||Langue actuelle
+C19||Notation des raccourcis
+C20||Affecte uniquement l'affichage dans les menus et les infos, pas les touches réelles — les deux notations fonctionnent sur toutes les plateformes.
+C21||Auto
+C22||Suivre le système
+C23||Désactivé
+C24||Détermination actuelle : {platform}
+C25||Modèle de hauteur
+C26||Détermine quel modèle CREPE est utilisé pour « Détecter la hauteur vocale ». Le nombre de paramètres rapide et précis diffère de 45 fois ; auparavant choisi automatiquement selon la présence d'un GPU, désormais spécifiable manuellement.
+C27||Auto
+C28||Suivre le GPU
+C29||Rapide
+C30||0.49M paramètres
+C31||Précis
+C32||22.2M paramètres
+C33||Limite mémoire
+C34||Définit une limite mémoire pour ce programme. En cas de dépassement, la tâche de séparation en stems en cours est automatiquement annulée ; après la fin du processus enfant, la mémoire est entièrement rendue au système. N'affecte que les processus lancés par ce programme, sans toucher aux autres logiciels.
+C35||Activer la limite mémoire
+C36||Contrôle de la mémoire libre maximale
+C37||Non défini
+C38||Utiliser la valeur recommandée ({value})
+C39||Mémoire actuelle
+C40||Mémoire totale du système
+C41||Libre sur le système
+C42||Utilisée par le programme
+C43||(processus principal {self} + {count} processus enfants)
+C44||Limite
+C45||Non activée
+C46||Limite dépassée, la tâche de séparation en stems sera annulée en arrière-plan.
+C47||Historique des déclenchements ({count})
+C48||Impossible de lire l'état mémoire du backend (backend non lancé, ou mode tablette connectée à un PC)
+C49||Échec de l'écriture du paramètre : {error}
+C50||512 Mo
+C51||{value} (total sur la machine)
+C52||Tests et journal
+C53||Mode test
+C54||Enregistre le journal et la sortie console en arrière-plan ; les entrées persistent après redémarrage de l'App
+C55||Voir le journal ({count})
+C56||Fermer
+C57||Terminé
+C58||Réinitialiser par défaut

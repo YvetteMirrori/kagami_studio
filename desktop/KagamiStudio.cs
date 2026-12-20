@@ -82,12 +82,42 @@ static class Program
     {
         string python = Path.Combine(dir, "runtime", "pythonw.exe");
         string script = Path.Combine(dir, "app", "launcher.py");
+        string models = Path.Combine(dir, "runtime", "models");
+
+        // 这个文件夹必须整体保留：exe 只是壳，真正干活的是 app\ 和 runtime\。
+        // 用户最容易犯的错是「只把 exe 拷到桌面」，那样 python 都找不到。
         if (!File.Exists(python) || !File.Exists(script))
         {
-            MessageBox.Show("程序文件不完整：找不到 runtime\\pythonw.exe 或 app\\launcher.py。\n请重新解压整个文件夹。",
+            MessageBox.Show(
+                "程序文件不完整：找不到 runtime\\pythonw.exe 或 app\\launcher.py。\n\n" +
+                "这个文件夹要整体保留，不能只把「Kagami Studio.exe」单独拷出来。\n" +
+                "请重新解压整个文件夹，再双击里面的 exe。\n\n" +
+                "当前位置：" + dir,
                 Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
             return null;
         }
+
+        // 模型单独检查：它们现在在 runtime\models\ 下（和依赖一起，不参与增量更新）。
+        // 缺了文件的话程序能启动，但每次分析都失败，报错还藏在日志里 —— 不如这里直接拦住。
+        string[] need = {
+            "htdemucs6s_trunk.onnx", "htdemucs_trunk.onnx",
+            "htdemucs_ft_trunk0.onnx", "htdemucs_ft_trunk1.onnx",
+            "htdemucs_ft_trunk2.onnx", "htdemucs_ft_trunk3.onnx",
+            "beat_final0.onnx", "crepe_full.onnx", "crepe_tiny.onnx", "btc_chords.onnx",
+        };
+        var missing = new System.Collections.Generic.List<string>();
+        foreach (string name in need)
+            if (!File.Exists(Path.Combine(models, name))) missing.Add(name);
+        if (missing.Count > 0)
+        {
+            MessageBox.Show(
+                "模型文件缺失，没法分析和分轨。\n\n" +
+                "缺少（" + missing.Count + " 个）：\n  " + string.Join("\n  ", missing) + "\n\n" +
+                "应该在 runtime\\models\\ 下面。请重新解压完整包（不要用增量更新包装首次安装）。",
+                Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return null;
+        }
+
         var psi = new ProcessStartInfo(python, "\"" + script + "\"");
         psi.UseShellExecute = false;
         psi.WorkingDirectory = dir;

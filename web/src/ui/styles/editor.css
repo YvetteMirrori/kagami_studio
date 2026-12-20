@@ -1,0 +1,192 @@
+/* 编辑器：表单分区、分段按钮、标签与统计。
+   顺序：button.primary 的浅色覆盖在本文件末尾，必须排在基础样式之后。 */
+/* ============================== 编辑器 ============================== */
+.editor-pane {
+  /* 高度由拖动手柄改（--bottom-h），这里不再自己存一份 */
+  height: var(--bottom-h, min(46vh, 380px));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  background: var(--bg1);
+  border-top: 1px solid #0d0d0f;
+}
+
+
+
+
+
+
+.editor-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.editor-empty {
+  padding: var(--s20);
+  color: var(--muted);
+}
+
+.editor-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s8) var(--s12);
+}
+
+.editor-form.columns {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 18px;
+}
+
+.editor-form.columns .ed-section {
+  flex: 1;
+  min-width: 280px;
+}
+
+.ed-section {
+  padding: var(--s6) 0 var(--s8);
+}
+
+.ed-section + .ed-section {
+  border-top: 1px solid var(--line);
+}
+
+.editor-form.columns .ed-section + .ed-section {
+  border-top: none;
+  border-left: 1px solid var(--line);
+  padding-left: 18px;
+}
+
+.ed-section h3 {
+  margin: 0 0 var(--s8);
+  font-size: 0.8rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+}
+
+.ed-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--s6);
+  margin-bottom: var(--s6);
+}
+
+.ed-row label {
+  display: flex;
+  align-items: center;
+  gap: var(--s5);
+}
+
+.ed-row input[type='number'] {
+  width: 64px;
+}
+
+.ed-section p.hint {
+  margin: var(--s4) 0 0;
+  max-width: 760px;
+}
+
+.label {
+  color: var(--muted);
+}
+
+.seg {
+  display: inline-flex;
+}
+
+.seg button {
+  border-radius: 0;
+}
+
+.seg button:first-child {
+  border-radius: var(--r4) 0 0 var(--r4);
+}
+
+.seg button:last-child {
+  border-radius: 0 var(--r4) var(--r4) 0;
+}
+
+.seg button + button {
+  margin-left: -var(--s1);
+}
+
+button.primary {
+  background: #3d3566;
+  border-color: #5e50a8;
+  /*
+   * 这里原来没写 color，靠继承 :root 的 --text。
+   * 深色主题下 --text 是亮色，没问题；浅色主题下 --text 是近黑色，
+   * 配这块暗紫就直接看不见了（「一键扒歌」按钮）。
+   * 所以两个主题各给一个明确的前景色。
+   */
+  color: #e8e2ff;
+}
+@media (hover: hover) {
+  button.primary:hover:not(:disabled) {
+    background: #4a3f80;
+  }
+}
+
+/* 浅色主题：深紫在浅底上是一块黑洞，改成强调色 + 白字 */
+[data-theme='light'] button.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+  [data-theme='light'] button.primary:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.1);
+  }
+}
+
+
+.value-btn {
+  background: var(--bg0);
+}
+
+.tag {
+  font-size: 0.667rem;
+  font-weight: 600;
+  padding: var(--s1) var(--s6);
+  border-radius: var(--r3);
+  background: var(--bg4);
+}
+
+.tag.busy {
+  background: var(--flex);
+  color: #2b1600;
+}
+
+.tag.ok {
+  background: var(--ok);
+  color: #0d2a1b;
+}
+
+.stats {
+  display: flex;
+  gap: 18px;
+  margin: var(--s4) 0 var(--s8);
+}
+
+.stats > div {
+  display: flex;
+  flex-direction: column;
+}
+
+.stat-label {
+  color: var(--muted);
+  font-size: 0.667rem;
+}
+
+.stat-value {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+

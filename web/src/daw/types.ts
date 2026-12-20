@@ -1,10 +1,10 @@
 import type { FlexState } from '../audio/flex'
-import type { StepLevel } from '../audio/metronome'
+import type { ClickSound, StepLevel } from '../audio/metronome'
 import type { StemId } from '../audio/stems'
 import type { BeatAnalysis } from '../audio/tempo'
 import type { TempoModel } from '../audio/tempoModel'
 
-/** 从第几小节开始换拍号（bar 从 0 起算，0 = 第 1 小节）；beatsPerBar 是每小节几拍 */
+/** 起始小节开始换拍号（bar 从 0 起算，0 = 第 1 小节）；beatsPerBar 是每小节几拍 */
 export interface MeterChange {
   bar: number
   beatsPerBar: number
@@ -22,6 +22,13 @@ export interface Region {
   start: number
   srcStart: number
   srcEnd: number
+  /**
+   * 淡入 / 淡出时长（秒）。不设就是硬切。
+   * 硬切在片段边界会有爆音（波形从 0 直接跳到峰值），
+   * 所以哪怕只有几毫秒的淡化都值得加。
+   */
+  fadeIn?: number
+  fadeOut?: number
 }
 
 export interface Track {
@@ -75,7 +82,7 @@ export interface ChordSegment {
   bass: number | null
 }
 
-/** 一句歌词：start 是时间线上的秒（null = 还没对时间）；text 为空表示上一句到这里结束（间奏） */
+/** 一句歌词：start 是时间线上的秒（null = 尚未对时间）；text 为空表示上一句到这里结束（间奏） */
 export interface LyricLine {
   id: string
   start: number | null
@@ -100,12 +107,18 @@ export interface PitchLine {
 
 /** 整个工程（可撤销的部分） */
 export interface Doc {
+  /**
+   * 用户起的工程名。null / 没设时用派生的名字：
+   * 已保存成文件就用文件名，否则用第一个音频组的名字，都没有就是「未命名工程」。
+   * 存在工程里（跟着 .kagami 和自动保存走），改的是标题，不改文件本身。
+   */
+  name: string | null
   tempo: TempoModel
   /** 以几分音符为一拍（全曲统一） */
   beatUnit: number
   /** 拍号变化，按 bar 排序，第一个一定是 bar 0 */
   meters: MeterChange[]
-  /** 节拍器：每拍细分几步，以及第一个拍号下的步进图案 */
+  /** 节拍器：每拍细分几步，以及第一个拍号下的节拍型 */
   subdivision: number
   pattern: StepLevel[]
   sources: Record<string, Source>
@@ -121,10 +134,32 @@ export interface Doc {
   recordings: Record<string, { hop: number; cents: number[] }>
   /** 歌词（按歌里的顺序；手动导入、手动对时间） */
   lyrics: LyricLine[]
-  /** 节拍器轨的推子 */
-  click: { volume: number; mute: boolean }
+  /** 段落标记（主歌 / 副歌 / 桥段…）。渲染时按 beat 排序 */
+  markers: Marker[]
+  /** 存下来的循环区间：可以有好几段，练习时来回切 */
+  loops: LoopRange[]
+  /** 节拍器：推子 + 音色 */
+  click: { volume: number; mute: boolean; sound: ClickSound }
+  /** 功能包（插件）在工程里的参数，按功能 id 存（例如 swing: { amount }）；没装对应功能包时忽略 */
+  features: Record<string, Record<string, number>>
   master: { volume: number }
   nextId: number
+}
+
+/** 段落标记：一个拍位置 + 名字，标尺上可点、可做练习循环 */
+export interface Marker {
+  id: string
+  /** 位置（拍） */
+  beat: number
+  name: string
+}
+
+/** 存下来的循环区间（拍） */
+export interface LoopRange {
+  id: string
+  name: string
+  start: number
+  end: number
 }
 
 /** 选区：按拍的范围 + 哪些轨 */
@@ -134,7 +169,7 @@ export interface RangeSelection {
   trackIds: string[]
 }
 
-export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'off'
+export type Snap = 'bar' | 'beat' | 'half' | 'quarter' | 'eighth' | 'sixteenth' | 'eighthT' | 'sixteenthT' | 'off'
 /** 工具（同 Logic）：指针、选取框（按范围选）、剪刀、胶水（合并）、橡皮擦 */
 export type Tool = 'pointer' | 'marquee' | 'scissors' | 'glue' | 'eraser'
 

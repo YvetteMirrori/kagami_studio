@@ -102,7 +102,7 @@ export async function startRecording(): Promise<void> {
     })
   } catch (e) {
     const denied = e instanceof DOMException && (e.name === 'NotAllowedError' || e.name === 'SecurityError')
-    set({ phase: 'idle', error: denied ? '没有麦克风权限：在浏览器地址栏左边允许使用麦克风后再试' : `打不开麦克风：${String(e)}` })
+    set({ phase: 'idle', error: denied ? '未获得麦克风权限：请在浏览器地址栏左侧允许使用麦克风后重试' : `无法打开麦克风：${String(e)}` })
     return
   }
   const ctx = nativeContext()
@@ -193,7 +193,7 @@ export function stopRecording(): void {
   if (engine.playing) engine.pause()
   const take = state.take
   if (!l.frames || l.start === null || !take) {
-    set({ phase: 'idle', take: null, error: l.frames ? null : '没录到声音（播放还没开始就停了？）' })
+    set({ phase: 'idle', take: null, error: l.frames ? null : '未录到声音（播放尚未开始即已停止）' })
     return
   }
   const ctx = nativeContext()

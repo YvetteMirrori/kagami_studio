@@ -1,0 +1,13 @@
+{
+  "appId": "studio.kagami.tablet",
+  "appName": "Kagami Studio",
+  "webDir": "../web/dist",
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "adjustMarginsForEdgeToEdge": "force"
+  }
+}

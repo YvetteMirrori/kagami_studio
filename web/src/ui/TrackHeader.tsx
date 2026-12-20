@@ -5,9 +5,12 @@ import { isFollowing } from '../daw/follow'
 import { setFlexOn } from '../daw/ops'
 import type { Track } from '../daw/types'
 import ContextMenu, { type MenuItem } from './ContextMenu'
+import { sc, useKeyPlatform } from './keys'
 
 /** 轨道头：颜色、名字（双击改名）、静音 / 独奏、音量；右键删除轨道 */
 export default function TrackHeader({ track, index }: { track: Track; index: number }) {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const { doc, ui, setUi } = s
   const [name, setName] = useState<string | null>(null)
@@ -104,8 +107,8 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
               className={`flex-toggle ${group.flexOn ? 'on flex' : ''}`}
               title={
                 group.flexOn
-                  ? `Flex 开${isFollowing(group) ? '，跟随速度' : ''}（点一下关掉；同一首歌的分轨一起）`
-                  : 'Flex 关：点一下打开。打开后这首歌跟随速度轨：改速度它就跟着变快变慢（音高不变）'
+                  ? `Flex 开${isFollowing(group) ? '，跟随速度' : ''}（点击关闭；同一首歌的分轨同步）`
+                  : 'Flex 关：点击开启。开启后歌曲将跟随速度轨：修改速度时随之变速（音高不变）'
               }
               aria-pressed={group.flexOn}
               aria-label={`Flex ${track.name}`}
@@ -114,7 +117,7 @@ export default function TrackHeader({ track, index }: { track: Track; index: num
               Flex
             </button>
           ) : (
-            flexing && <span className="flex-badge" title="Flex 开（⌘F 显示 Flex 按钮）">F</span>
+            flexing && <span className="flex-badge" title={`Flex 开（${sc('mod+f')} 显示 Flex 按钮）`}>F</span>
           )}
         </div>
       </div>

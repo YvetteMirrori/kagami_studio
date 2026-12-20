@@ -1,0 +1,574 @@
+/* 编辑器下方面板：和弦谱与节拍器。
+   顺序：.chord-cell.continued.playing / .step.current 等状态规则依赖前面的基础样式。 */
+/* —— 和弦谱 —— */
+.chord-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* 工具栏只放高频控件：和弦名/级数、调性状态（点开改原调/移调）、更多操作与帮助 */
+.toolbar-row {
+  padding: var(--s6) var(--s10);
+  margin: 0;
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+.chord-toolbar {
+  position: relative;
+  z-index: 2;
+}
+
+.chord-toolbar .ed-help-btn {
+  margin-left: 0;
+}
+
+.chord-toolbar:not(.has-more) .ed-help-btn {
+  margin-left: auto;
+}
+
+.chord-toolbar.has-more .chord-more-anchor {
+  margin-left: auto;
+}
+
+.chord-pop-anchor {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+/* 调性状态：平时只是一枚浅色状态文字，点击才展开原调 / 移调设置 */
+.chord-status-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s4);
+  height: auto;
+  padding: var(--s4) var(--s8);
+  /* 和工具栏里的分段按钮 / 标签同一字号；层次靠更矮的胶囊和 muted 颜色区分 */
+  font-size: inherit;
+  line-height: 1.2;
+  color: var(--muted);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r6);
+}
+
+.chord-status-btn[aria-expanded='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.chord-status-text {
+  white-space: nowrap;
+}
+
+.chord-caret {
+  font-size: 0.7em;
+  line-height: 1;
+  color: var(--muted);
+  transition: transform 0.15s ease;
+}
+
+.chord-status-btn[aria-expanded='true'] .chord-caret {
+  transform: rotate(180deg);
+}
+
+/* 更多操作（⋯）：低频动作收在这里，不占主视线 */
+.chord-more-btn {
+  width: var(--ctl-h-sm);
+  height: var(--ctl-h-sm);
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.067rem;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: var(--r6);
+}
+
+.chord-more-btn[aria-expanded='true'] {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.chord-pop,
+.chord-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 30;
+  background: var(--bg2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.4);
+}
+
+.chord-pop {
+  left: 0;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  padding: var(--s10) var(--s12);
+}
+
+.chord-pop-title {
+  font-size: 0.733rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.chord-pop .ed-row {
+  margin-bottom: 0;
+  gap: var(--s8);
+  flex-wrap: nowrap;
+}
+
+.chord-pop .label {
+  white-space: nowrap;
+}
+
+.chord-menu {
+  right: 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s2);
+  padding: var(--s4);
+}
+
+.chord-menu button {
+  height: auto;
+  padding: var(--s6) var(--s10);
+  font-size: 0.867rem;
+  text-align: left;
+  white-space: nowrap;
+  color: var(--text);
+  background: transparent;
+  border: none;
+  border-radius: var(--r4);
+}
+
+.chord-menu button:hover:not(:disabled) {
+  background: var(--bg3);
+}
+
+.chord-grid {
+  flex: 1;
+  overflow: auto;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0;
+  padding: var(--s8) var(--s10);
+  align-content: start;
+}
+
+/* 小节格：小节号放大一档、当前小节加强；每拍一条淡竖线，方便对拍位 */
+.chord-bar {
+  position: relative;
+  height: 48px;
+  border-left: 1px solid var(--line-strong);
+  border-bottom: 1px solid var(--line);
+  cursor: pointer;
+}
+
+.chord-bar.current {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.chord-bar.current .chord-bar-num {
+  color: var(--accent);
+}
+
+.chord-bar-num {
+  position: absolute;
+  top: 3px;
+  left: 6px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chord-bar-marker {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  max-width: 62%;
+  overflow: hidden;
+  font-size: 0.667rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.chord-beat-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--line);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.chord-bar-body {
+  position: absolute;
+  inset: 17px 2px 3px;
+  display: flex;
+  gap: var(--s2);
+}
+
+/* 每个和弦按在小节里占的长度分宽度，但至少能放下名字（短和弦不会被截成半个字） */
+.chord-cell {
+  display: flex;
+  align-items: center;
+  min-width: max-content;
+  padding: 0 var(--s5);
+  font-size: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border-radius: var(--r3);
+}
+
+.chord-cell.continued {
+  color: var(--dim);
+  font-weight: 400;
+}
+
+.chord-cell.playing {
+  background: var(--accent);
+  color: #fff;
+}
+
+.chord-cell.continued.playing {
+  background: rgb(143 116 255 / 0.4);
+}
+
+.chord-cell.none {
+  color: var(--dim);
+}
+
+/* —— 节拍器：节拍型 ——
+   一拍一行：左侧拍号（小节首拍用强调色 + 小三角标出来），右侧该拍的细分格。
+   网格在左栏；音色 / 音量 / 模板 / 功能包参数放在右栏的「更多设置」里，
+   右栏底部显示档位图例（收起时用来填补空白，也方便对照颜色）。 */
+/* 节拍器编辑器：宽屏两列（左 节拍型 / 右 输出延迟补偿），窄屏上下堆叠 */
+.metronome-editor.columns {
+  align-items: stretch;
+}
+
+.metronome-editor.columns .ed-section:first-child {
+  flex: 2 1 0;
+  min-width: 0;
+}
+
+.metronome-editor.columns .ed-section + .ed-section {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .metronome-editor.columns {
+    flex-direction: column;
+  }
+
+  .metronome-editor.columns .ed-section,
+  .metronome-editor.columns .ed-section + .ed-section {
+    flex: none;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .metronome-editor.columns .ed-section + .ed-section {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding-left: 0;
+  }
+}
+
+.metronome-editor .label {
+  white-space: nowrap;
+}
+
+/* 折叠区里的行间距交给容器，去掉行自带的下边距（最后一行会多一截空白） */
+.metronome-editor .ctl-collapse-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s6);
+}
+
+.metronome-editor .ctl-collapse-body .ed-row {
+  margin-bottom: 0;
+}
+
+/* 「恢复默认」靠到行尾，和左边的分段选择隔开 */
+.metronome-reset {
+  margin-left: auto;
+}
+
+/* 左网格 + 右辅助栏（更多设置 / 图例）。窄到放不下时整栏折到网格下方 */
+.metronome-body {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--s10) var(--s16);
+  margin-top: var(--s6);
+}
+
+.metronome-side {
+  flex: 1 1 220px;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s10);
+  padding-left: var(--s16);
+  border-left: 1px solid var(--line);
+}
+
+.metronome-side .ctl-collapse {
+  margin-top: 0;
+  border-top: none;
+}
+
+/* 档位图例：贴在右栏底部，收起更多设置时填住空白、方便对照颜色 */
+.steps-legend {
+  display: grid;
+  grid-template-columns: repeat(2, max-content);
+  gap: var(--s4) var(--s12);
+  margin-top: auto;
+  padding-top: var(--s8);
+  border-top: 1px solid var(--line);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s5);
+  white-space: nowrap;
+}
+
+.legend-swatch {
+  display: inline-block;
+  flex: none;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 2px;
+}
+
+.legend-swatch.level-0 {
+  background: var(--bg2);
+}
+
+.legend-swatch.level-1 {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg2));
+}
+
+.legend-swatch.level-2 {
+  background: color-mix(in srgb, var(--accent) 50%, var(--bg2));
+}
+
+.legend-swatch.level-3 {
+  background: var(--accent);
+}
+
+@media (max-width: 520px) {
+  .metronome-side {
+    flex-basis: 100%;
+    padding-left: 0;
+    padding-top: var(--s10);
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+}
+
+/* 网格的底板：一块浅色卡片，和周围表单控件区分开 */
+.steps-stage {
+  display: flex;
+  align-items: center;
+  flex: none;
+  width: fit-content;
+  max-width: 100%;
+  padding: var(--s8) var(--s14);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  overflow-x: auto;
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s4);
+  flex-wrap: nowrap;
+  margin-top: 0;
+}
+
+/* 一拍一行：拍号在左，细分格在右 */
+.beat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: var(--s8);
+}
+
+.beat-num {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--s3);
+  min-width: 1.8em;
+  font-size: 0.867rem;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  user-select: none;
+}
+
+/* 小节首拍：强调色 + 左侧小三角，和普通拍区分开 */
+.beat-num.first {
+  color: var(--accent);
+}
+
+.beat-num.first::before {
+  content: '';
+  display: block;
+  width: 0;
+  height: 0;
+  border-top: 3.5px solid transparent;
+  border-bottom: 3.5px solid transparent;
+  border-left: 4px solid currentColor;
+  opacity: 0.9;
+}
+
+/* 当前走到的那一拍：拍号跟着格子亮 */
+.beat.current .beat-num {
+  color: var(--lcd-text);
+}
+
+.beat-steps {
+  display: flex;
+  gap: var(--s5);
+}
+
+/* 格子用 rem，跟着字号设置一起缩放（原来是固定 40px） */
+.step {
+  width: 2.8rem;
+  height: 2.8rem;
+  padding: 0;
+  border-radius: var(--r6);
+  color: var(--muted);
+}
+
+.steps .step.level-0 {
+  background: var(--bg2);
+}
+
+/* 前面加 .steps：要压过全局 button:hover / :active 的底色，鼠标停在格子上也看得到它是哪一档 */
+@media (hover: hover) {
+  .steps .step.level-0 {
+    background: var(--bg2);
+  }
+}
+
+/* 档位底色从 --accent 派生：深色下接近原来的三档紫，浅色/主题包下也能自动适配 */
+.steps .step.level-1 {
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg2));
+}
+
+.steps .step.level-2 {
+  background: color-mix(in srgb, var(--accent) 50%, var(--bg2));
+}
+
+.steps .step.level-3 {
+  background: var(--accent);
+}
+
+@media (hover: hover) {
+  /* 悬停只稍微提亮，不换颜色 */
+  .steps .step:hover:not(:disabled) {
+    filter: brightness(1.2);
+    border-color: var(--muted);
+  }
+}
+
+.step.current {
+  box-shadow: 0 0 0 2px var(--lcd-text);
+}
+
+/* —— 输出延迟补偿：大数值 + 通栏滑块的卡片 —— */
+.latency-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s8);
+  margin-top: var(--s2);
+  padding: var(--s12) var(--s14);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+}
+
+.latency-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+}
+
+.latency-ms {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s3);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--text);
+}
+
+.latency-ms small {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.latency-head button {
+  margin-left: auto;
+  font-size: 0.867rem;
+}
+
+.latency-range {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.tap-pad {
+  flex: 1 1 auto;
+  height: 2.6rem;
+  padding: 0 var(--s16);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  font-weight: 600;
+  transition: background 0.08s, color 0.08s;
+}
+
+/* 每敲一下闪一下（鼠标和空格 / T 键都走这个状态） */
+.tap-pad.hit {
+  background: var(--accent);
+  color: #fff;
+}
+

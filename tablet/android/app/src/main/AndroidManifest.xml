@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 扫描电脑主机上的协同邀请二维码（应用内扫码连接） -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 跟唱录音 -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- 让 WebView 能申请音频焦点、设置低延迟输出 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
+    <!--
+        保存工程（.kagami）和导出混音（WAV）要写进公共「文档」目录。
+        WebView 不实现 <a download>，必须用 Capacitor Filesystem 真正写盘，
+        而在 Android 11+ 写公共目录需要「所有文件访问权限」。
+        装好后要手动授予：设置 → 应用 → Kagami Studio → 权限 → 所有文件访问权限。
+        也可以用 adb 一次性给：
+            adb shell appops set studio.kagami.tablet MANAGE_EXTERNAL_STORAGE allow
+    -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <!-- Android 10 及以下走老的存储权限 -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+
+    <!-- 端侧分轨要跑几分钟，必须用前台服务才不会被系统回收 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 平板是主要目标：没有麦克风也能看谱、播放、看音高线 -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:largeHeap="true"
+        android:usesCleartextTraffic="true"
+        android:theme="@style/AppTheme">
+
+        <!--
+            启动入口拆成两个 activity-alias，用来在运行时切换桌面图标。
+
+            主 Activity 自己不能再带 LAUNCHER intent-filter：一个应用只能有一个
+            启动入口在桌面上生效，主 Activity 和 alias 同时带 LAUNCHER 会出现两个图标。
+
+            两个 alias 指向同一个 MainActivity，任意时刻只有一个 enabled。
+            切换逻辑在 AppIconPlugin.java，前端调 AppIcon.apply({style})。
+            默认启用小螃蟹（MainIconCrab 的 enabled=true）。
+        -->
+        <activity
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode|navigation"
+            android:name=".MainActivity"
+            android:label="@string/title_activity_main"
+            android:theme="@style/AppTheme.NoActionBarLaunch"
+            android:launchMode="singleTask"
+            android:screenOrientation="sensorLandscape"
+            android:exported="true" />
+
+        <activity-alias
+            android:name=".MainIconCrab"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher_crab"
+            android:roundIcon="@mipmap/ic_launcher_crab_round"
+            android:label="@string/app_name"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <activity-alias
+            android:name=".MainIconK"
+            android:targetActivity=".MainActivity"
+            android:icon="@mipmap/ic_launcher"
+            android:roundIcon="@mipmap/ic_launcher_round"
+            android:label="@string/app_name"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths"></meta-data>
+        </provider>
+
+        <service
+            android:name=".SeparationService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

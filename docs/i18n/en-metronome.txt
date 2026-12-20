@@ -1,0 +1,49 @@
+D250||Cannot access the microphone: permission not granted or no device found
+D251||Test tone not detected; make sure you're using speakers, turn up the volume and try again
+D252||Electronic
+D253||Woodblock
+D254||Tick
+D255||Rim
+D256||Default
+D257||Beats only
+D258||Subdivisions only
+D259||Click a cell to cycle through mute, weak, beat and accent with a preview; drag to paint cells with the same level, use the arrow keys to move focus, and Space or Enter to switch levels.
+D260||Pattern length is 1, 2 or 4 bars; multi-bar patterns repeat in bar order. Templates offer “Beats only” and “Subdivisions only” shortcuts.
+D261||Swing controls how late the second step of each subdivision pair falls; 0% is straight. Sounds: electronic, woodblock, tick and rim.
+D262||Bars with a meter change use the default pattern. Adjust the metronome volume in the “Metronome” channel of the mixer.
+D263||Output latency compensation
+D264||Bluetooth headphones and similar devices can add 0.1–0.3 s of latency. This value delays the playhead, cell highlights and recording alignment by the same amount so the display matches what you hear; it does not change where audio sits on the timeline.
+D265||Tap measurement: plays a 2-bar count-in, then tap 10 times on the beat (click the button or press Space / T). The first 2 warm-up taps and outliers are discarded, and the median is used.
+D266||Microphone loopback measurement: plays a test tone through the speakers and captures it with the microphone to measure round-trip latency. Requires microphone access and speaker output.
+D267||The system value is the hardware latency reported by the browser (baseLatency + outputLatency). Measured values are stored per device (sample rate and buffer configuration); remeasure after switching devices or changing the buffer.
+D268||Measurement failed
+D269||Restore default pattern (keep current bar count)
+D270||More settings
+D271||Pattern length (bars)
+D272||Pattern length
+D273||Metronome sound
+D274||Sound
+D275||Swing: higher values push the second step of each subdivision pair later; 0 is straight
+D276||Keep beats only
+D277||Keep subdivisions only
+D278||Use browser-reported hardware latency
+D279||Use last measured value
+D280||Play a test tone through the speakers and record it with the microphone to measure round-trip latency (speakers required)
+D281||Measuring…
+D282||Microphone loopback measurement
+D283||Bar {0}, beat {1}, step {2}, {3}
+D284||{0} bar(s)
+D285||Tap on the beat ({0}/{1})
+D286||Measured {0} ms ({1} valid taps; removed {2} warm-up and {3} outliers; variation ±{4} ms)
+D287||Results varied too much (±{0} ms); not applied — measure again
+D288||System-reported {0} ms · measured {1}
+D289||Microphone loopback measured {0} ms
+D290||Template
+D291||Starts counting after a 2-bar count-in
+D292||Or press Space or T
+D293||Measure again
+D294||Use system value
+D295||Use measured value
+D296||Step pattern ({0}/{1})
+D297||Metronome volume (synced with the Metronome channel in the mixer)
+D298||Volume

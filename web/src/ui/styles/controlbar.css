@@ -1,0 +1,199 @@
+/* 控制条：走带按钮、LCD 显示屏与横向滚动的按钮组。 */
+/* ============================== 控制条 ============================== */
+.control-bar {
+  display: flex;
+  /* 单排：两端常驻（走带 / 吸附+面板），中间一段横向滑动。
+     按钮尺寸是 em，字号调大时整条按比例变高。 */
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--s8);
+  min-height: calc(var(--ctl-h-lg) + 0.9em);
+  padding: 0.3em 0.8em;
+  background: linear-gradient(#2a2b30, #232428);
+  border-bottom: 1px solid #111;
+  flex: none;
+}
+
+/*
+ * 次要功能区的横向滑动容器。
+ *
+ * 两端的组是固定的，这一条吃掉剩余宽度并横向滚动——
+ * 这样按钮再多也不会把「调音台/编辑器」挤出屏幕。
+ * 右侧用 mask 做淡出，暗示后面还有内容。
+ */
+.cb-scroll {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+  mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 20px), transparent 100%);
+}
+
+.cb-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.cb-scroll > * {
+  flex: none;
+}
+
+.cb-group {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+}
+
+.cb-group.right {
+  /*
+   * 吸附单独一块：和左边的内容彻底隔开。
+   * 控制条底色深色是 #2a2b30→#232428、浅色是 #fbfcfd→#f1f3f6，
+   * 而 --bg3 在深色下更亮、浅色下更暗 —— 用它做底块两个主题都能跳出来。
+   * 再加一圈 --line-strong 的边框和一点投影，它就从那条渐变上浮起来了。
+   */
+  margin-left: auto;
+  padding: 0.18rem 0.55rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--ctl-radius);
+  background: var(--bg3);
+  /* 一点投影：让它从控制条那条渐变上浮起来，而不只是换个底色 */
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
+}
+
+
+.cb-group.right input[type='range'] {
+  width: 90px;
+}
+
+.cb-label {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  color: var(--muted);
+  white-space: nowrap;
+  margin-left: var(--s6);
+}
+
+.transport button {
+  /* 原来写死 32×28，比旁边的按钮矮一截；现在和其他控件同一个高度刻度 */
+  width: 2.6em;
+  height: var(--ctl-h);
+  padding: 0;
+  font-size: 0.867rem;
+  /* 图标是 SVG，居中靠 flex（字符版是靠行高） */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/*
+ * 走带图标用内联 SVG，不用 Unicode 字符：⏮ 在 Ubuntu 上没有字体覆盖
+ * （显示成缺字方块），■ ▶ ♩ 会落到 DejaVu Sans Mono，⟲ 落到 DejaVu Sans，
+ * 和 Windows 的 Segoe UI Symbol 完全不是一回事。
+ * 尺寸用 em，跟着「个性化」里的字号缩放。
+ */
+.transport button svg {
+  display: block;
+  width: 1.1em;
+  height: 1.1em;
+}
+
+.transport button.play.on {
+  background: var(--ok);
+  border-color: var(--ok);
+  color: #0d2a1b;
+}
+
+.transport button.cycle.on,
+button.on.cycle {
+  background: var(--cycle);
+  border-color: var(--cycle);
+  color: #2a2000;
+}
+
+button.on.flex {
+  background: var(--flex);
+  border-color: var(--flex);
+  color: #2b1600;
+}
+
+.lcd {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  /* 高度跟控件刻度走，字号调大时不会把字挤出去 */
+  height: calc(var(--ctl-h-lg) - 0.2em);
+  border-radius: var(--r6);
+  background: var(--lcd-bg);
+  border: 1px solid var(--lcd-border);
+  box-shadow: var(--lcd-inset);
+  overflow: hidden;
+}
+
+.lcd-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  padding: 0 0.8em;
+  min-width: 4.2em;
+  border-right: 1px solid var(--lcd-divider);
+}
+
+/*
+ * 值区定高：不管里面是 1.067rem 的普通读数、1.333rem 的小节数，
+ * 还是带 ♭/♯ 按钮的调性行，下面那行中文标签都从同一条线开始。
+ *
+ * 原来高度是内容撑开的（18 / 22 / 26px 三种），标签就错位了 ——
+ * 换成别的语言、字高不一样时这个问题会更明显。
+ */
+.lcd-cell > .lcd-value,
+.lcd-cell > .lcd-key-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 1.55rem;
+  flex: none;
+}
+
+.lcd-cell:last-child {
+  border-right: none;
+}
+
+.lcd-cell.big {
+  min-width: 7em;
+}
+
+.lcd-value {
+  color: var(--lcd-text);
+  font-size: 1.067rem;
+  line-height: 1.1;
+  text-shadow: var(--lcd-glow);
+  font-weight: 600;
+}
+
+.lcd-cell.big .lcd-value {
+  font-size: 1.333rem;
+}
+
+.lcd-label {
+  /* 原来写死半透明绿，浅色主题下几乎看不见 */
+  color: var(--lcd-label);
+  font-size: 0.6rem;
+  letter-spacing: 0.04em;
+  font-weight: 500;
+}
+
+.lcd-input {
+  width: 70px;
+  background: var(--lcd-input-bg) !important;
+  color: var(--lcd-text) !important;
+  border-color: var(--lcd-input-border) !important;
+  text-align: center;
+}
+

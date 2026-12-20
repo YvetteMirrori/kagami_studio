@@ -1,0 +1,43 @@
+/* 整体骨架：.shell 外壳与 .mono / .muted / .hint / .accent-text 等通用工具类。 */
+/* ============================== 整体 ============================== */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.shell.drag-over::after {
+  content: '松开导入音频 / 打开工程';
+  position: fixed;
+  inset: 8px;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--accent);
+  border-radius: var(--r10);
+  background: rgb(143 116 255 / 0.08);
+  font-size: 1.067rem;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 100;
+}
+
+.mono {
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.hint {
+  color: var(--muted);
+  font-size: 0.733rem;
+}
+
+.accent-text {
+  color: var(--accent);
+}
+

@@ -1,7 +1,8 @@
 import { SEPARATION_MODELS, type SeparationModel, type SeparationPhase } from '../audio/stems'
-import { averageBpm } from '../audio/tempo'
+import { buildTempo, suggestTempoFactor, type TempoMode } from '../audio/tempoModel'
 import { analyzePitch, analyzeTempo, applyDetectedTempo, pitchSource, scaleTempo, separate } from '../daw/ops'
 import type { EditorTab, Session } from '../daw/sessionContext'
+import { isNativeSeparationAvailable, separateNative } from '../platform/nativeStems'
 
 /** 跑一个耗时操作：出错显示在状态栏；分析完打开对应的编辑器 */
 export async function run(s: Session, fn: () => Promise<unknown>, editor?: EditorTab): Promise<void> {
@@ -43,8 +44,48 @@ export async function runSeparation(s: Session, groupId: string, model: Separati
   if (controller.signal.aborted) s.setStatus({ text: '已取消分轨' })
 }
 
-/** 等最新的工程里有这首歌的人声分轨（和它的音频），最多等 3 秒；等不到就用当时的 */
-async function untilVocals(s: Session, groupId: string): Promise<Session> {
+/**
+ * 用设备本机算力分轨（原生 ONNX Runtime，不下网络）。
+ *
+ * 平板实测约 7 分钟一首（PC 后端 19 秒），但不需要 PC 开机或同一网络。
+ * 计算跑在前台服务里，切到别的 App 也不会中断。
+ */
+export async function runNativeSeparation(s: Session, groupId: string): Promise<void> {
+  const group = s.doc.groups[groupId]
+  if (!group) return
+  if (!isNativeSeparationAvailable()) {
+    s.setStatus({
+      text: '本机分轨只能在 App 里用（需要原生 ONNX Runtime 和已安装的模型）',
+      error: true,
+    })
+    return
+  }
+  const controller = new AbortController()
+  const cancel = () => controller.abort()
+  s.setStatus({ text: '本机分轨：准备音频…', busy: true, cancel })
+  try {
+    await separateNative(
+      s,
+      group,
+      (done, total) =>
+        s.setStatus({
+          text: `本机分轨：第 ${done} / ${total} 段（切到后台也会继续跑）`,
+          busy: true,
+          progress: total > 0 ? done / total : undefined,
+          cancel,
+        }),
+      controller.signal,
+    )
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') {
+      s.setStatus({ text: '已取消本机分轨（没有写入任何文件）' })
+    } else {
+      s.setStatus({ text: (e as Error).message, error: true })
+    }
+  }
+}
+
+/** 等最新的工程里有这首歌的人声分轨（和它的音频），最多等 3 秒；等不到就用当时的 */async function untilVocals(s: Session, groupId: string): Promise<Session> {
   for (let waited = 0; ; waited += 50) {
     const cur = s.latest()
     const g = cur.doc.groups[groupId]
@@ -75,6 +116,7 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   // —— 1. 识别速度并应用 ——
   let tempoOk = false
   let bpm: number | null = null
+  let tempoMode: TempoMode | null = null
   try {
     const pending = analyzeTempo(s, group, controller.signal)
     // analyzeTempo 自己会写状态栏，这里换成带步骤和"取消"的
@@ -84,9 +126,14 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
     const cur = s.latest()
     const g = cur.doc.groups[groupId]
     // 刚 dispatch 的识别结果不一定已经进了最新的工程，直接带上
-    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, 1)
-    if (tempoOk) bpm = averageBpm(analysis.beats, 1)
-    else failed.push('应用速度（拍点太少）')
+    // 自动纠正明显的倍频误判（如把八分脉冲当拍点），再应用速度轨道
+    const factor = suggestTempoFactor(analysis)
+    const preview = g ? buildTempo(analysis, factor, g.name, { beatUnit: cur.doc.beatUnit }) : null
+    tempoMode = preview?.mode ?? null
+    tempoOk = !!g && applyDetectedTempo(cur, { ...g, analysis }, factor, true, tempoMode ?? 'auto')
+    if (tempoOk && preview) {
+      bpm = preview.model.kind === 'fixed' ? preview.model.bpm : (preview.model.average * 4) / cur.doc.beatUnit
+    } else if (!tempoOk) failed.push('应用速度（拍点太少）')
   } catch (e) {
     if (isAbort(e)) return cancelled()
     failed.push(`识别速度：${messageOf(e)}`)
@@ -134,6 +181,7 @@ export async function runOneClick(s: Session, groupId: string): Promise<void> {
   const doc = s.latest().doc
   const done = [
     tempoOk && `${bpm !== null ? `速度约 ${bpm.toFixed(0)} BPM、` : ''}拍号 ${doc.meters[0].beatsPerBar}/${doc.beatUnit}`,
+    tempoOk && tempoMode === 'constant' && '恒速',
     stemsOk && '已分成六轨（主轨已静音）',
     pitchOk && '人声音高线已识别（下方「音高线」页）',
   ].filter(Boolean)

@@ -3,6 +3,8 @@ import { activeMarkers, isMoved, resetFlex } from '../../audio/flex'
 import { isFollowing } from '../../daw/follow'
 import { currentGroup, detectFlex, quantizeFlex, setFlexOn, setFollow } from '../../daw/ops'
 import { useSession } from '../../daw/sessionContext'
+import { EditorForm, EditorRow, EmptyState, Panel } from '../controls'
+import { useKeyPlatform } from '../keys'
 import { run } from '../tasks'
 
 const MAX_THRESHOLD = 0.6
@@ -20,24 +22,30 @@ const AMOUNTS = [100, 75, 50, 25]
 
 /** Flex 编辑：瞬变检测、灵敏度、量化、复原、跟随项目速度。标记在编排区的片段上拖 */
 export default function FlexEditor() {
+  // 订阅快捷键平台设置：变更时重渲染，sc() 的文案才会跟着更新
+  useKeyPlatform()
   const s = useSession()
   const g = currentGroup(s)
   const [grid, setGrid] = useState(1)
   const [amount, setAmount] = useState(100)
-  if (!g) return <div className="editor-empty">先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。</div>
+  if (!g) return <EmptyState>请先导入音频。Flex 按音频组生效：主音轨及其分轨共用同一套 Flex 设置。</EmptyState>
   const flex = g.flex
   const active = flex ? activeMarkers(flex) : []
   const moved = active.filter(isMoved).length
   const patch = (p: Partial<typeof g>, coalesce?: string) => s.dispatch({ type: 'group', id: g.id, patch: p, coalesce })
 
   return (
-    <div className="editor-form">
-      <section className="ed-section">
-        <h3>
-          Flex：<span className="accent-text">{g.name}</span>
-          {isFollowing(g) && <span className="tag ok">跟随速度</span>}
-        </h3>
-        <div className="ed-row">
+    <EditorForm>
+      <Panel
+        title={
+          <>
+            Flex：<span className="accent-text">{g.name}</span>
+            {isFollowing(g) && <span className="tag ok">跟随速度</span>}
+          </>
+        }
+        helpId="flex.intro"
+      >
+        <EditorRow>
           <button className={g.flexOn ? 'on flex' : ''} onClick={() => setFlexOn(s, g, !g.flexOn)} aria-pressed={g.flexOn}>
             Flex {g.flexOn ? '开' : '关'}
           </button>
@@ -50,18 +58,13 @@ export default function FlexEditor() {
               {active.length} 个标记 · {moved} 个已移动
             </span>
           )}
-        </div>
-        <p className="hint">
-          和 Logic 一样：打开 Flex，这首歌（连同分轨）就跟随速度轨，在速度轨上拖动或改 BPM，它就变快变慢，音高不变。
-          瞬变标记用来手动微调：打开「在片段上显示标记」（⌘F）后，在编排区拖动橙色竖线移动瞬变，两边的音频会变速不变调地拉伸或压缩；双击片段加标记，按住 Option / Alt 点标记删除。
-          主音轨和分轨一起变。
-        </p>
-      </section>
+        </EditorRow>
+      </Panel>
 
       {flex && (
         <section className="ed-section">
           <h3>灵敏度与量化</h3>
-          <div className="ed-row">
+          <EditorRow>
             <label>
               灵敏度
               <input
@@ -91,24 +94,19 @@ export default function FlexEditor() {
             <button disabled={!moved} onClick={() => patch({ flex: resetFlex(flex) })}>
               复原
             </button>
-          </div>
+          </EditorRow>
         </section>
       )}
 
       {g.flexOn && (
-        <section className="ed-section">
-          <h3>跟随项目速度（变速）</h3>
-          <div className="ed-row">
+        <Panel title="跟随项目速度（变速）" helpId="flex.follow">
+          <EditorRow>
             <button className={isFollowing(g) ? 'on' : ''} aria-pressed={isFollowing(g)} onClick={() => setFollow(s, g, !isFollowing(g))}>
               {isFollowing(g) ? '跟随速度：开' : '跟随速度：关'}
             </button>
-            <span className="hint">
-              开（默认）：音频按拍绑定在网格上，改速度就跟着变。关：只保留手动拖的瞬变标记，不跟随速度（Logic 片段检查器里的「Flex 和跟随」）。
-              想把忽快忽慢的歌拉成稳定的速度，用「速度与拍子 → 用平均速度对齐」。
-            </span>
-          </div>
-        </section>
+          </EditorRow>
+        </Panel>
       )}
-    </div>
+    </EditorForm>
   )
 }

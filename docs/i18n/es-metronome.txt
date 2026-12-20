@@ -1,0 +1,49 @@
+D250||No se puede acceder al micrófono: sin permiso o no se detecta ningún dispositivo
+D251||No se detecta el tono de prueba: comprueba que usas el altavoz, sube el volumen y reinténtalo
+D252||Electrónico
+D253||Caja china
+D254||Tic tac
+D255||Golpe de aro
+D256||Predeterminado
+D257||Solo pulsos
+D258||Solo subdivisiones
+D259||Haz clic en una celda para recorrer los cuatro niveles (silencio, débil, pulso y acento) y escuchar el sonido; mantén pulsado y arrastra para pintar celdas seguidas con el mismo nivel. Las flechas mueven el foco; Space o Enter cambian el nivel.
+D260||La longitud del patrón puede ser de 1, 2 o 4 compases; los patrones de varios compases se repiten en orden. Las plantillas ofrecen dos ajustes rápidos: «Solo pulsos» y «Solo subdivisiones».
+D261||La proporción de Swing ajusta el retraso del segundo paso de cada par de subdivisiones; 0 % es recto. Timbres: electrónico, caja china, tic tac y golpe de aro.
+D262||Los compases con cambio de métrica usan el patrón predeterminado. El volumen del metrónomo se ajusta en el canal «Metrónomo» del mezclador.
+D263||Compensación de latencia de salida
+D264||Los auriculares Bluetooth y otros dispositivos pueden añadir de 0,1 a 0,3 s de latencia. Este valor retrasa en la misma medida el cabezal de reproducción, el resaltado de las celdas y la alineación de la grabación para que lo que ves coincida con lo que oyes; no cambia la posición del audio en la línea de tiempo.
+D265||Medición por toques: primero suenan 2 compases de preparación y luego tocas 10 veces al ritmo (haz clic en el botón o pulsa Space / T); el sistema descarta los 2 primeros toques de calentamiento y los valores atípicos, y toma la mediana.
+D266||Medición de bucle de micrófono: el altavoz reproduce un tono de prueba y el micrófono lo capta para medir la latencia de ida y vuelta; requiere autorizar el micrófono y usar el altavoz.
+D267||El valor que informa el sistema es la latencia de hardware que proporciona el navegador (baseLatency + outputLatency). Los valores medidos se guardan por dispositivo (frecuencia de muestreo y configuración de búfer); se recomienda volver a medir si cambias de dispositivo o modificas el búfer.
+D268||Error de medición
+D269||Restablecer patrón predeterminado (conserva los compases actuales)
+D270||Más ajustes
+D271||Longitud del patrón (compases)
+D272||Longitud del patrón
+D273||Timbre del metrónomo
+D274||Timbre
+D275||Proporción de Swing: cuanto mayor, más se retrasa el segundo paso de cada par de subdivisiones; 0 es recto
+D276||Dejar solo pulsos
+D277||Dejar solo subdivisiones
+D278||Usar la latencia de hardware del navegador
+D279||Usar el último valor medido
+D280||El altavoz reproduce un tono de prueba y el micrófono lo capta para medir la latencia de ida y vuelta (requiere usar el altavoz)
+D281||Midiendo…
+D282||Medir bucle de micrófono
+D283||Compás {0}, pulso {1}, paso {2}, {3}
+D284||{0} compases
+D285||Toca al ritmo ({0}/{1})
+D286||Medido: {0} ms ({1} válidos; descartados: {2} de calentamiento y {3} atípicos; variación ±{4} ms)
+D287||La variación es demasiado grande (±{0} ms); no se aplicó. Vuelve a medir.
+D288||Sistema: {0} ms · Medido: {1}
+D289||Medido por bucle de micrófono: {0} ms
+D290||Plantilla
+D291||El conteo empieza tras 2 compases de preparación
+D292||También puedes pulsar Space o T
+D293||Volver a medir
+D294||Usar valor del sistema
+D295||Usar valor medido
+D296||Patrón de pasos ({0}/{1})
+D297||Volumen del metrónomo (sincronizado con el canal Metrónomo del mezclador)
+D298||Volumen

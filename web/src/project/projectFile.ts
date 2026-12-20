@@ -24,7 +24,7 @@ export const PROJECT_EXT = '.kagami'
 export const PROJECT_FORMAT = 'kagami-project'
 export const PROJECT_VERSION = 2
 
-type SavedUi = Pick<UiState, 'cycle' | 'cycleOn' | 'snap' | 'zoom'>
+type SavedUi = Pick<UiState, 'cycle' | 'cycleOn' | 'cycleId' | 'snap' | 'zoom'>
 
 export interface ProjectManifestV2 {
   format: typeof PROJECT_FORMAT
@@ -61,8 +61,10 @@ const unzipAsync = (data: Uint8Array) =>
 export const isProjectFile = (file: File) => file.name.toLowerCase().endsWith(PROJECT_EXT)
 
 export function projectFileName(s: Session): string {
+  const custom = s.doc.name?.trim()
   const g = Object.values(s.doc.groups)[0]
-  return `${g ? safeName(g.name) : 'Kagami 工程'}${PROJECT_EXT}`
+  const base = custom ? safeName(custom) : g ? safeName(g.name) : 'Kagami 工程'
+  return `${base}${PROJECT_EXT}`
 }
 
 /** 一份音频在工程文件里的路径：原始文件原样保存，分轨存 16 位 WAV */
@@ -87,7 +89,7 @@ export function projectManifest(s: Pick<Session, 'ui'>, doc: Doc, audio: Record<
     savedAt: new Date().toISOString(),
     doc,
     audio,
-    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, snap: s.ui.snap, zoom: s.ui.zoom },
+    ui: { cycle: s.ui.cycle, cycleOn: s.ui.cycleOn, cycleId: s.ui.cycleId, snap: s.ui.snap, zoom: s.ui.zoom },
   }
 }
 
@@ -131,10 +133,10 @@ export async function openProjectFile(s: Session, file: Blob & { name?: string }
   try {
     files = await unzipAsync(new Uint8Array(await file.arrayBuffer()))
   } catch {
-    throw new Error('打不开这个文件：它不是有效的 Kagami 工程文件（.kagami）')
+    throw new Error('无法打开此文件：它不是有效的 Kagami 工程文件（.kagami）')
   }
   const raw = files['project.json']
-  if (!raw) throw new Error('这不是 Kagami 工程文件：里面没有 project.json')
+  if (!raw) throw new Error('这不是 Kagami 工程文件：其中没有 project.json')
   const { doc, converted } = await applyProject(s, strFromU8(raw), files)
   s.setStatus({ text: `已打开${file.name ? `「${file.name}」` : '工程'}${converted ? '（旧版工程，已转换）' : ''}` })
   return doc
@@ -165,6 +167,33 @@ interface Loaded {
   buffers: Map<string, AudioBuffer>
   files: Map<string, File>
   ui: Partial<SavedUi>
+}
+
+/**
+ * 校验存下来的节拍器图案：一小节 = beatsPerBar × subdivision 步，每个值必须是 0..3。
+ * 旧版本存过多小节图案（长度是整小节的整数倍），这里只取第一小节。
+ * 返回 null 表示不合规，调用方用默认图案兜底。
+ */
+function cleanPattern(p: unknown, meter: { beatsPerBar: number; subdivision: number }): StepLevel[] | null {
+  const barLen = Math.max(1, meter.beatsPerBar * meter.subdivision)
+  if (!Array.isArray(p) || p.length < barLen || p.length % barLen !== 0) return null
+  if (p.some((x) => x !== 0 && x !== 1 && x !== 2 && x !== 3)) return null
+  return (p as StepLevel[]).slice(0, barLen)
+}
+
+/** 功能包参数：只收 { 功能id: { 参数名: 有限数字 } }，坏数据丢掉 */
+function cleanFeatures(v: unknown): Record<string, Record<string, number>> {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {}
+  const out: Record<string, Record<string, number>> = {}
+  for (const [id, params] of Object.entries(v as Record<string, unknown>)) {
+    if (!params || typeof params !== 'object' || Array.isArray(params)) continue
+    const clean: Record<string, number> = {}
+    for (const [k, val] of Object.entries(params as Record<string, unknown>)) {
+      if (typeof val === 'number' && Number.isFinite(val)) clean[k] = val
+    }
+    out[id] = clean
+  }
+  return out
 }
 
 const need = (files: Unzipped, path: string) => {
@@ -202,7 +231,27 @@ async function fromV2(m: ProjectManifestV2, files: Unzipped): Promise<Loaded> {
   const groups = Object.fromEntries(
     Object.entries(doc.groups ?? {}).map(([id, g]) => [id, { ...g, follow: g.follow && Array.isArray(g.follow.anchors) ? g.follow : null }]),
   )
-  return { doc: { ...emptyDoc(), ...doc, groups, tempo: cleanTempo(doc.tempo) }, buffers, files: out, ui: m.ui ?? {} }
+  const base = emptyDoc()
+  const firstMeter = doc.meters?.[0] ?? base.meters[0]
+  const pattern =
+    cleanPattern(doc.pattern, { beatsPerBar: firstMeter.beatsPerBar, subdivision: doc.subdivision ?? base.subdivision }) ??
+    defaultPattern({ beatsPerBar: firstMeter.beatsPerBar, beatUnit: doc.beatUnit ?? base.beatUnit, subdivision: doc.subdivision ?? base.subdivision })
+  return {
+    doc: {
+      ...base,
+      ...doc,
+      name: doc.name ?? null,
+      groups,
+      tempo: cleanTempo(doc.tempo),
+      // 早期工程没有 sound，用默认补上
+      click: { ...base.click, ...(doc.click ?? {}) },
+      features: cleanFeatures(doc.features),
+      pattern,
+    },
+    buffers,
+    files: out,
+    ui: m.ui ?? {},
+  }
 }
 
 /** 版本 1：一个片段 + 可选分轨，单一拍号 */
@@ -218,14 +267,13 @@ async function fromV1(m: Record<string, unknown>, files: Unzipped): Promise<Load
     meters: [{ bar: 0, beatsPerBar: meter.beatsPerBar }],
     subdivision: meter.subdivision,
     pattern:
-      Array.isArray(m.pattern) && m.pattern.length === meter.beatsPerBar * meter.subdivision
-        ? (m.pattern as StepLevel[])
-        : defaultPattern(meter),
+      cleanPattern(m.pattern, meter) ??
+      defaultPattern(meter),
   }
   const mixer = (isObj(m.mixer) ? m.mixer : {}) as { trackOn?: Record<string, boolean>; trackDb?: Record<string, number> }
   const on = mixer.trackOn ?? {}
   const db = mixer.trackDb ?? {}
-  doc.click = { volume: db.click ?? -6, mute: on.click === false }
+  doc.click = { ...emptyDoc().click, volume: db.click ?? -6, mute: on.click === false }
   const buffers = new Map<string, AudioBuffer>()
   const out = new Map<string, File>()
   if (clip) {

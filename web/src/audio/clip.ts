@@ -1,5 +1,9 @@
 import * as Tone from 'tone'
 
+import { apiUrl } from '../apiBase'
+import { decoderFor, type DecodeContext } from './decoders'
+import { saveToDevice } from '../platform/saveFile'
+
 /** 导入的音频片段。buffer 是完整采样率的解码结果，后面的速度分析、Flex、分轨都用它 */
 export interface AudioClip {
   name: string
@@ -7,11 +11,63 @@ export interface AudioClip {
   buffer: AudioBuffer
 }
 
-export async function decodeAudioFile(file: File): Promise<AudioClip> {
+/**
+ * 浏览器解不了的格式，交给后端的 ffmpeg 转成 WAV。
+ *
+ * Web Audio 只认 WAV / MP3 / M4A / FLAC / OGG。APE、WMA、AIFF、DSD(.dsf/.dff)、
+ * AMR 这些它一律解不了，但扒歌时偶尔就会遇到（无损播放器导出的、老录音）。
+ * 后端把原始字节转成 44.1 kHz 16 位 WAV 送回来，前端再按普通 WAV 解码。
+ *
+ * 平板/纯浏览器模式没有后端，这时把原错误抛回去。
+ */
+async function transcodeOnBackend(file: File): Promise<ArrayBuffer> {
+  const url = apiUrl(`/api/decode?name=${encodeURIComponent(file.name)}`)
+  let res: Response
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+    })
+  } catch {
+    throw new Error('无法连接分析后端，无法解码此格式')
+  }
+  if (!res.ok) {
+    let detail = `HTTP ${res.status}`
+    try {
+      const body = await res.json()
+      if (typeof body.detail === 'string') detail = body.detail
+    } catch {
+      /* 不是 JSON 就用状态码 */
+    }
+    throw new Error(detail)
+  }
+  return await res.arrayBuffer()
+}
+
+export async function decodeAudioFile(file: File, ctx?: DecodeContext): Promise<AudioClip> {
+  // 加密容器（.ncm 等）先走注册的解码器：它们要先解密出真正的 mp3/flac 再回来
+  const custom = decoderFor(file.name)
+  if (custom) return custom(file, ctx)
+
   const data = await file.arrayBuffer()
   // 用 Tone.js 的同一个 AudioContext 解码，采样率和播放端一致
-  const buffer = await Tone.getContext().rawContext.decodeAudioData(data)
-  return { name: file.name, file, buffer }
+  const raw = Tone.getContext().rawContext
+  try {
+    const buffer = await raw.decodeAudioData(data)
+    return { name: file.name, file, buffer }
+  } catch (cause) {
+    // 常见格式以外的东西：让后端用 ffmpeg 转一道再试。
+    // decodeAudioData 失败时不会消费掉 buffer，但为了保险重新取一份。
+    const wav = await transcodeOnBackend(file)
+    try {
+      const buffer = await raw.decodeAudioData(wav)
+      // 保留原始文件名，界面上仍显示用户拖进来的那个名字
+      return { name: file.name, file, buffer }
+    } catch {
+      throw cause
+    }
+  }
 }
 
 /** 秒 → "分:秒.毫秒" */
@@ -74,12 +130,17 @@ export function bufferToWav(buffer: AudioBuffer): Blob {
   )
 }
 
-/** 让浏览器下载一个文件 */
-export function downloadBlob(blob: Blob, filename: string): void {
+/** 保存一个文件。返回保存位置描述；桌面走浏览器下载时返回 null */
+export async function downloadBlob(blob: Blob, filename: string): Promise<string | null> {
+  // 平板：WebView 没有 <a download>，必须真的写盘
+  const saved = await saveToDevice(blob, filename)
+  if (saved) return saved.where
+
   const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+  return null
 }

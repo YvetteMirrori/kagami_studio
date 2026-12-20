@@ -1,15 +1,16 @@
 /**
  * 会话：工程状态（可撤销）+ 音频数据 + Flex 渲染 + 编辑界面状态，并把它们同步给播放引擎。
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { engine, type PlayTrack } from '../audio/engine'
 import { identityPoints } from '../audio/flex'
 import { faderToDb } from '../audio/mixer'
+import { buildStepTiming, useFeaturePacks } from '../features'
 import { timeOf } from './grid'
 import { placement, type Ctx } from './regions'
 import { SessionContext, type Session, type UiState } from './sessionContext'
-import { groupPoints, initialHistory, reducer } from './store'
-import type { Clipboard } from './types'
+import { groupPoints, initialHistory, reducer, type Action, type History } from './store'
+import type { Clipboard, Doc } from './types'
 
 const initialUi: UiState = {
   range: null,
@@ -20,12 +21,26 @@ const initialUi: UiState = {
   zoom: 40,
   cycle: null,
   cycleOn: false,
-  editor: 'mixer',
-  editorOpen: true,
+    countIn: 1,
+    cycleId: null,
+    currentMarker: null,
+  editor: 'flex',
+  editorOpen: false,
   flexView: false,
   mascots: loadMascots(),
-  inspector: true,
+  furigana: loadFurigana(),
+  lyricOrig: true,
+  lyricTrans: true,
+  inspector: false,
   globalTracks: true,
+}
+
+function loadFurigana(): boolean {
+  try {
+    return localStorage.getItem('kagami.furigana') !== 'off'
+  } catch {
+    return true
+  }
 }
 
 function loadMascots(): boolean {
@@ -37,8 +52,56 @@ function loadMascots(): boolean {
 }
 
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [history, dispatch] = useReducer(reducer, undefined, initialHistory)
+  const [history, setHistory] = useState<History>(initialHistory)
+  const historyRef = useRef<History>(history)
+  const docListenersRef = useRef(new Set<(prev: Doc, next: Doc) => void>())
+  // 用 ref 立即提交历史：dispatch 同步通知文档监听者，协作同步可以按每次操作精确
+  // 取出变化的顶层字段；effect 再补发的话会把同 tick 的多次操作合并掉。
+  const dispatch = useCallback((action: Action) => {
+    const current = historyRef.current
+    const next = reducer(current, action)
+    if (next === current) return
+    historyRef.current = next
+    setHistory(next)
+    const prevDoc = current.present
+    if (next.present !== prevDoc) {
+      for (const listener of Array.from(docListenersRef.current)) {
+        try {
+          listener(prevDoc, next.present)
+        } catch {
+          /* 监听者异常不能破坏工程状态更新 */
+        }
+      }
+    }
+  }, [])
+  const subscribeDocChanges = useCallback((listener: (prev: Doc, next: Doc) => void) => {
+    docListenersRef.current.add(listener)
+    return () => {
+      docListenersRef.current.delete(listener)
+    }
+  }, [])
+  const applyRemoteDoc = useCallback((doc: Doc) => {
+    const current = historyRef.current
+    const next: History = { ...current, present: doc, past: [], future: [], lastKey: null, lastAt: 0, keepBeat: false }
+    historyRef.current = next
+    setHistory(next)
+  }, [])
+  const applyRemoteDocPatch = useCallback((patch: Partial<Doc>) => {
+    const current = historyRef.current
+    const next: History = {
+      ...current,
+      present: { ...current.present, ...patch },
+      past: [],
+      future: [],
+      lastKey: null,
+      lastAt: 0,
+      keepBeat: false,
+    }
+    historyRef.current = next
+    setHistory(next)
+  }, [])
   const doc = history.present
+  const featurePacks = useFeaturePacks()
   const [ui, setUiState] = useState<UiState>(initialUi)
   const setUi = useCallback(
     (patch: Partial<UiState> | ((u: UiState) => Partial<UiState>)) =>
@@ -68,8 +131,13 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, [doc.tempo, doc.beatUnit, doc.meters, doc.subdivision, doc.pattern])
 
   useEffect(() => {
-    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume))
+    engine.setClick(!doc.click.mute, faderToDb(doc.click.volume), doc.click.sound)
   }, [doc.click])
+
+  // 功能包（如 Swing）接管步进时间；没装功能包时引擎用平直的 k / sub
+  useEffect(() => {
+    engine.setStepTiming(buildStepTiming(featurePacks, doc.features))
+  }, [featurePacks, doc.features])
 
   useEffect(() => {
     engine.setMasterVolume(faderToDb(doc.master.volume))
@@ -128,6 +196,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     history,
     doc,
     dispatch,
+    subscribeDocChanges,
+    applyRemoteDoc,
+    applyRemoteDocPatch,
     ui,
     setUi,
     buffers,

@@ -1,0 +1,293 @@
+/* 明色主题局部覆盖，以及检查器补充、编辑器 / 小节帮助浮层、工程名重命名。
+   顺序：本文件的 [data-theme='light'] 覆盖依赖前面各文件里写死的深色值，必须排在它们之后。 */
+/* ====================================================================
+ * 明色主题的局部覆盖
+ *
+ * 下面这些元素在深色主题里写死了颜色（不是 var），换主题时不会自动变，
+ * 所以在这里逐个覆盖。新增写死颜色的元素时，记得也在这里补一条。
+ * ==================================================================== */
+[data-theme='light'] .control-bar {
+  background: linear-gradient(#fbfcfd, #f1f3f6);
+}
+
+/* 编排区的主背景：深色主题是 (#17181b → #1d1b26) */
+[data-theme='light'] .stage {
+  background: linear-gradient(#f3f4f7, #eaecf1);
+}
+
+[data-theme='light'] .stage-head {
+  background: #f0f2f5;
+}
+
+[data-theme='light'] .sig-lane {
+  background: #f5f6f9;
+}
+
+[data-theme='light'] .global-head {
+  background: #eceef2;
+}
+
+/* 当前轨道头的选中高亮 */
+[data-theme='light'] .track-row.current .arr-head {
+  background: #dfe3ec;
+}
+
+/* 主输出通道条比普通条略深一点 */
+[data-theme='light'] .strip.master {
+  background: #e7eaef;
+}
+
+/* 播放头那一列在浅底上要更明显 */
+[data-theme='light'] .pitch-rec-cell {
+  background: #eceef2;
+}
+
+/* 这些是「仪器读数」性质的小屏，浅色主题下给个淡绿底，保持自带背光的感觉 */
+[data-theme='light'] .lcd-input {
+  background: #e8f6ee !important;
+}
+
+[data-theme='light'] .tempo-readout {
+  background: #e8f6ee;
+}
+
+/* 电平表保持深底——LED 表在深色背景上才看得清，浅底反而糊成一片 */
+[data-theme='light'] .meter {
+  background: #23252a;
+}
+
+/* ===== 检查器（精简后）===== */
+
+/* 源内起止的两个数值输入。等宽字体，数字不会跳来跳去 */
+.insp-src {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  min-width: 0;
+}
+
+.insp-num {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 0;
+  padding: var(--s2) var(--s4);
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  text-align: right;
+  /* 触控最小高度：平板上 24px 点不准 */
+  min-height: 30px;
+}
+
+.insp-num:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+/* 去掉 number 输入框的上下箭头，触控时容易误触 */
+.insp-num::-webkit-inner-spin-button,
+.insp-num::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.insp-src .unit {
+  flex: none;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+/* Flex 当前状态：只读小字 */
+.insp-flex-badge {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* 声像一行 */
+.insp-pan {
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  margin-top: var(--s8);
+  font-size: 0.8rem;
+  color: var(--muted);
+  /* 标签不能被滑块挤成竖排 */
+  white-space: nowrap;
+}
+
+.insp-pan > :first-child {
+  flex: none;
+}
+
+.insp-pan input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.insp-pan .mono {
+  flex: none;
+  width: 36px;
+  text-align: right;
+  color: var(--text);
+}
+/* ===== 编辑器右上角的「?」=====
+   说明文字原来是常驻的 .hint，平板上折行很占地方（「速度与拍子」近一半高度在讲道理）。
+   现在收进这个按钮，默认收起。 */
+.editor-help {
+  position: relative;
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+
+.editor-help-btn {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.867rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+}
+
+.editor-help-btn:hover,
+.editor-help-btn.on {
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+/* 弹层**向上**开：编辑器贴在屏幕底部，往下开会超出可视区。
+   绝对定位所以不挤压编辑器内容，高度限制在 46vh 并自带滚动。 */
+.editor-help-pop {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  z-index: 30;
+  width: min(520px, calc(100vw - 32px));
+  max-height: 46vh;
+  overflow-y: auto;
+  padding: var(--s10) var(--s12);
+  background: var(--bg2);
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+  text-align: left;
+}
+
+.editor-help-item + .editor-help-item {
+  margin-top: var(--s10);
+  padding-top: var(--s10);
+  border-top: 1px solid var(--line);
+}
+
+.editor-help-item h5 {
+  margin: 0 0 var(--s4);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.editor-help-item p {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+
+/* 标签栏在没有「?」时（例如调音台）保持原样 */
+/* ===== 小节标题旁的「?」=====
+   每个 <h3> 右边挂一个自己的说明按钮，点开在标题下就地展开。
+   就地展开而不是浮层：编辑器的滚动容器是 overflow:auto，浮层会被裁掉；
+   平板上也不用处理「点别处关闭」。 */
+.ed-head {
+  /* .ed-section h3 已经是 flex + align-items:center */
+  justify-content: flex-start;
+}
+
+.ed-head-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ed-help-btn {
+  flex: none;
+  margin-left: auto;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  opacity: 0.75;
+}
+
+.ed-help-btn:hover,
+.ed-help-btn.on {
+  color: var(--text);
+  border-color: var(--accent);
+  opacity: 1;
+}
+
+/* 展开的说明：左侧一条强调色，读起来像「附注」而不是正文 */
+.ed-help {
+  margin: 0 0 var(--s8);
+  padding: var(--s6) var(--s10);
+  background: var(--bg2);
+  border-left: 3px solid var(--accent);
+  border-radius: var(--r4);
+  font-size: 0.8rem;
+  line-height: 1.55;
+  color: var(--muted);
+  max-width: 760px;
+}
+
+.ed-help strong {
+  display: block;
+  margin-bottom: var(--s3);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.ed-help p {
+  margin: 0;
+}
+
+.ed-help p + p {
+  margin-top: var(--s5);
+}
+/* ===== 工程名重命名（双击标题 / 文件菜单）===== */
+.menubar-title-input {
+  /* 和 .menubar-title 同一个位置和字号，切换时不跳动 */
+  min-width: 240px;
+  max-width: 60vw;
+  padding: var(--s4) var(--s10);
+  font-size: inherit;
+  font-weight: 500;
+  color: var(--text);
+  background: var(--bg2);
+  border: 1px solid var(--accent);
+  border-radius: var(--r6);
+  text-align: center;
+  outline: none;
+}
+
+/* 标题可点：给一点可交互的暗示 */
+.menubar-title {
+  cursor: text;
+}
+

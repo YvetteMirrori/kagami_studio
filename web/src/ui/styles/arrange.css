@@ -1,0 +1,354 @@
+/* 编排区：标尺、全局头、轨道头、泳道、空状态与播放头。
+   顺序：.track-row.current .arr-head 等状态规则覆盖前面的基础规则，必须排在其后。 */
+/* ============================== 编排区 ============================== */
+.arrange {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  background: var(--bg0);
+}
+
+.arr-row {
+  display: flex;
+  flex: none;
+  border-bottom: 1px solid #141518;
+}
+
+.arr-head {
+  width: 210px;
+  flex: none;
+  background: var(--bg1);
+  border-right: 1px solid #111;
+  display: flex;
+  align-items: center;
+  gap: var(--s6);
+  padding: 0 var(--s8);
+}
+
+.lane {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.lane canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
+.ruler-row {
+  /* 顶部 14px 给段落标记，下面才是循环带和小节数字 */
+  height: 40px;
+}
+
+.corner {
+  /* 左上角「N 条轨」——和 global-head 同一档 */
+  font-size: 0.867rem;
+}
+
+.global {
+  /* 24px 装不下 0.867rem 的字了，跟着字号刻度走 */
+  height: 1.7rem;
+}
+
+.global.tempo-row {
+  height: 84px;
+}
+
+.global-head {
+  justify-content: space-between;
+  color: var(--muted);
+  /* 和轨道头、检查器统一到正文档 */
+  font-size: 0.867rem;
+  background: var(--bg2); /* 原来写死深色，浅色主题下是块黑 */
+}
+
+.ruler {
+  cursor: default;
+}
+
+.chord-lane,
+.sig-lane {
+  cursor: pointer;
+}
+
+.tempo-lane {
+  cursor: crosshair;
+}
+
+.tempo-sel-tools {
+  position: absolute;
+  top: 3px;
+  display: flex;
+  gap: var(--s3);
+  z-index: 3;
+}
+
+.tempo-sel-tools button {
+  padding: var(--s1) 7px;
+  font-size: 0.733rem;
+  border-radius: var(--r3);
+  /* 颜色交给全局 button 规则（走主题变量），这里只管尺寸 */
+}
+@media (hover: hover) {
+
+
+.tempo-sel-tools button:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+}
+
+
+.sig-lane {
+  background: #1d1e22;
+}
+
+.sig-mark {
+  position: absolute;
+  top: 3px;
+  height: 17px;
+  padding: 0 var(--s5);
+  border-left: 2px solid var(--cycle);
+  background: rgb(226 185 59 / 0.12);
+  color: #f1dc9a;
+  font-size: 0.733rem;
+  line-height: 17px;
+  white-space: nowrap;
+}
+
+.lane-input {
+  position: absolute;
+  top: 1px;
+  width: 110px;
+  height: 22px !important;
+  z-index: 5;
+}
+
+.lane-input.small {
+  position: static;
+  width: 44px;
+}
+
+.lane-input-wrap {
+  position: absolute;
+  top: 1px;
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  z-index: 5;
+  background: var(--bg2);
+  padding-right: var(--s6);
+  border-radius: var(--r3);
+  font-size: 0.733rem;
+}
+
+.tracks {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.track-row.current .arr-head {
+  background: #2a2a33;
+}
+
+.track-head {
+  gap: var(--s6);
+  padding: 0 var(--s6) 0 0;
+  align-items: stretch;
+}
+
+.track-color {
+  width: 4px;
+  flex: none;
+}
+
+.track-num {
+  width: 16px;
+  color: var(--dim);
+  font-size: 0.667rem;
+  align-self: center;
+  text-align: right;
+}
+
+.track-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--s5);
+}
+
+.track-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.track-main input[type='text'],
+.track-main input:not([type]) {
+  height: 20px;
+}
+
+.track-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+
+button.ms {
+  /* 用 rem：这个按钮的 font-size 是 0.667rem，em 会按 12px 算，只有 19px 高 */
+  width: 1.7rem;
+  height: 1.7rem;
+  min-width: 1.7rem;
+  min-height: 1.7rem;
+  padding: 0;
+  font-size: 0.667rem;
+  font-weight: 700;
+}
+
+button.ms.mute-on {
+  background: var(--mute);
+  border-color: var(--mute);
+  color: #fff;
+}
+
+button.ms.solo-on {
+  background: var(--solo);
+  border-color: var(--solo);
+  color: #2a2000;
+}
+
+.mini-fader {
+  width: 84px;
+  height: 14px;
+}
+
+.flex-badge {
+  font-size: 0.667rem;
+  font-weight: 700;
+  color: #2b1600;
+  background: var(--flex);
+  border-radius: var(--r3);
+  padding: 0 var(--s4);
+}
+
+.flex-badge.busy {
+  animation: blink 0.8s infinite alternate;
+}
+
+@keyframes blink {
+  to {
+    opacity: 0.35;
+  }
+}
+
+.empty-hint {
+  /*
+   * 只在音轨区（轨道头右边）展开，并且把那条竖分隔线接上。
+   *
+   * 竖线是每个 .arr-head 自己画的 border-right（1px）；空状态这一行没有轨道头，
+   * 线会在这里断开，所以自己补一条一模一样的。
+   *
+   * 209 而不是 210：轨道头的 1px 边框画在它内部（209..210），
+   * 这里用 margin 209 + border-left 1px 才能和它严丝合缝对上。
+   */
+  margin-left: 209px;
+  padding: 26px var(--s20);
+  border-left: 1px solid #111;
+  /* 空状态就一句话，居中放在音轨区中间更好看 */
+  text-align: center;
+  color: var(--muted);
+  font-size: 0.867rem;
+}
+
+/* 展开的说明是多段文字，块居中但每段仍然左对齐，否则很难读 */
+.empty-hint .ed-help {
+  text-align: left;
+  margin-inline: auto;
+}
+
+.stage {
+  display: flex;
+  /* 只用音轨下面剩下的空间；轨多了就缩没了（角色自动隐藏），不会把音轨区撑出滚动条 */
+  flex: 1 1 0;
+  min-height: 0;
+  background: linear-gradient(#17181b, #1d1b26);
+}
+
+.stage-head {
+  background: #18191c;
+}
+
+.mascot-stage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.mascot-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.6s ease;
+}
+
+.mascot-canvas.is-ready {
+  opacity: 1;
+}
+
+.hscroll-row {
+  height: 14px;
+  border-top: none;
+  border-bottom: 1px solid #111;
+}
+
+.hscroll {
+  flex: 1;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 14px;
+}
+
+.hscroll::-webkit-scrollbar {
+  height: 10px;
+}
+
+.hscroll::-webkit-scrollbar-thumb {
+  background: var(--bg4);
+  border-radius: var(--r5);
+}
+
+.playhead {
+  position: absolute;
+  top: 14px;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--playhead);
+  box-shadow: 0 0 4px rgb(255 255 255 / 0.5);
+  pointer-events: none;
+  z-index: 4;
+}
+
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--playhead);
+}
+

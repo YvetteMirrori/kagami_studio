@@ -1,0 +1,1109 @@
+# Kagami Studio 界面文案 —— 翻译清单
+#
+# 每行 4 列，用 TAB 分隔：编号  中文原文  出处  英文参考
+# 回给我的格式只要两列：  编号||译文
+#
+# 规则：
+#   1. 只用编号，不要回中文原文（避免抄错字）
+#   2. {0} {1} 是占位符：位置可调、可重复，但不能删改；个数要和原文一致
+#   3. 不译：Logic / Flex / Beat This! / CREPE / WAV / LRC / .kagami，
+#      以及快捷键写法 Ctrl+S、Enter、Space、Option / Alt
+#   4. 语气：简洁的界面用语，祈使句，不加「请」「您」
+#   5. 长度尽量不超过原文 1.5 倍（菜单和工具栏会截断）
+
+## A 段：固定文案（A1–A397）
+
+A1	0.49 M 参数，1.9 MB。速度优先，细节少一些	ui/analysisPrefs.ts:22	0.49 M params, 1.9 MB. Faster, less detail
+A2	1/16 三连	ui/ControlBar.tsx:22	1/16 triplet
+A3	1/16 拍	ui/ControlBar.tsx:20	1/16 note
+A4	1/2 拍	ui/ControlBar.tsx:17	1/2 note
+A5	1/4 拍	ui/ControlBar.tsx:18	1/4 note
+A6	1/8 三连	ui/ControlBar.tsx:21	1/8 triplet
+A7	1/8 拍	ui/ControlBar.tsx:19	1/8 note
+A8	22.2 M 参数，85 MB。识别更细，CPU 上会慢一些	ui/analysisPrefs.ts:23	22.2 M params, 85 MB. More detail, slower on CPU
+A9	3D 小角色	ui/MenuBar.tsx:175	3D mascots
+A10	BPM · 跟随	ui/ControlBar.tsx:178	BPM · Follow
+A11	Flex · 跟随速度	ui/Arrange.tsx:1156	Flex · Follow tempo
+A12	Flex 关：点一下打开。打开后这首歌跟随速度轨：改速度它就跟着变快变慢（音高不变）	ui/TrackHeader.tsx:111	Flex off: click to enable. Once on, this song follows the tempo track — change the tempo and it speeds up or slows down without changing pitch
+A13	Flex 是做什么的	ui/editors/editorHelp.ts:28	What Flex does
+A14	Flex 编辑	ui/editorTabs.ts:16	Flex editor
+A15	K 标	ui/theme.ts:168	K mark
+A16	Kagami Studio — 文件（新建、打开、保存、导入、导出）	ui/MenuBar.tsx:183	Kagami Studio — File (new, open, save, import, export)
+A17	Kagami 工程	project/document.ts:33	Kagami project
+A18	[无法序列化的对象]	ui/testMode.ts:66	[unserializable object]
+A19	[未处理的 Promise]	ui/testMode.ts:127	[unhandled Promise]
+A20	[未捕获]	ui/testMode.ts:123	[uncaught]
+A21	—— 已关闭测试模式 ——	ui/testMode.ts:177	—— test mode disabled ——
+A22	—— 已开启测试模式 ——	ui/testMode.ts:175	—— test mode enabled ——
+A23	「对齐」会把歌的每一拍用 Flex 拉到固定网格上，并跟随项目速度：之后改 BPM，整首歌跟着变速。	ui/editors/editorHelp.ts:48	“Align” pulls every beat of the song onto a fixed grid with Flex and follows the project tempo: change the BPM afterwards and the whole song follows.
+A24	一屏放得下更多内容	ui/theme.ts:98	Fits more on one screen
+A25	一次可以存好几条循环，练习时在它们之间来回切（比如「主歌两遍、副歌五遍」）。	ui/editors/editorHelp.ts:110	You can store several loops and switch between them while practising (for example “verse twice, chorus five times”).
+A26	一行一句。也可以直接粘贴 LRC（[00:12.34]歌词），会带上时间	ui/editors/LyricsEditor.tsx:179	One line per lyric. You can also paste LRC directly ([00:12.34]text) and the timing is kept
+A27	一键扒歌	ui/MenuBar.tsx:136	Auto-analyze
+A28	一键扒歌 1/3：识别速度…	ui/tasks.ts:122	Auto-analyze 1/3: detecting tempo…
+A29	一键扒歌 3/3：识别人声音高线…	ui/tasks.ts:165	Auto-analyze 3/3: detecting vocal pitch…
+A30	一键扒歌没有成功。	ui/tasks.ts:182	Auto-analyze did not complete.
+A31	一键扒歌：识别速度并设为项目速度（网格和节拍器跟着歌走），再分成六轨（人声、鼓、贝斯、吉他、钢琴、其他），最后用人声分轨识别人声音高线	ui/ControlBar.tsx:228	Auto-analyze: detect the tempo and set it as the project tempo (grid and metronome follow the song), split into six stems (vocals, drums, bass, guitar, piano, other), then detect the vocal pitch line from the vocal stem
+A32	三连音	ui/editors/FlexEditor.tsx:18	Triplet
+A33	上下拖动调节下方面板高度	App.tsx:297	Drag vertically to resize the bottom panel
+A34	上下拖（或滚轮）挪音高范围，双击回到原位	ui/editors/PitchEditor.tsx:473	Drag vertically (or scroll) to shift the pitch range; double-click to reset
+A35	上传中	ui/tasks.ts:19	Uploading
+A36	下方面板	App.tsx:271	Bottom panel
+A37	下载分轨	ui/tasks.ts:23	Download stems
+A38	下载更新失败：连不上后台	app/update.ts:98	Update download failed: cannot reach the server
+A39	不保存	project/document.ts:198	
+A40	不吸附	ui/ControlBar.tsx:23	No snap
+A41	不细分	ui/editors/MetronomeEditor.tsx:8	No subdivision
+A42	不要了	project/autosave.ts:108	Discard
+A43	丢掉这些更改，新建一个空工程	project/autosave.ts:108	Discard these changes and start an empty project
+A44	主输出	ui/editors/Mixer.tsx:77	Master
+A45	主题	ui/quickActions.tsx:405	Theme
+A46	也可以在编排区的拍号轨上双击某个小节来改。拍号只改变小节线，不移动音频。	ui/editors/editorHelp.ts:64	You can also double-click a bar on the meter track in the arrangement. Changing the meter only moves bar lines, not the audio.
+A47	人声	audio/stems.ts:10	Vocals
+A48	人声分轨	daw/ops.ts:518	Vocal stem
+A49	人声音高线已识别（下方「音高线」页）	ui/tasks.ts:179	Vocal pitch detected (see the “Pitch” tab below)
+A50	从播放头开始跟着伴奏录音（实时显示你唱的音高）	ui/editors/PitchEditor.tsx:522	Record along with the backing track from the playhead (your pitch is shown live)
+A51	从第几小节	ui/editors/TempoEditor.tsx:226	From bar
+A52	从这里开始	ui/editors/editorHelp.ts:91	Start here
+A53	从选区第一拍的速度直线渐变到最后一拍的速度	ui/Arrange.tsx:1018	Ramp in a straight line from the tempo of the first beat to the last in the selection
+A54	以几分音符为一拍	ui/editors/TempoEditor.tsx:185	Beat value
+A55	以后再说	app/update.ts:65	Later
+A56	保存	project/autosave.ts:106	Save
+A57	保存更改？	project/document.ts:196	Save changes?
+A58	停止	ui/ControlBar.tsx:123	Stop
+A59	停止录音	ui/editors/PitchEditor.tsx:519	Stop recording
+A60	先在编排区选一段，再存成循环	daw/markers.ts:105	Select a range in the arrangement first, then save it as a loop
+A61	全选	ui/quickActions.tsx:116	Select all
+A62	全选片段	ui/MenuBar.tsx:119	Select all regions
+A63	八分	ui/editors/MetronomeEditor.tsx:9	Eighth
+A64	六轨（多吉他、钢琴）	audio/stems.ts:26	Six stems (with guitar and piano)
+A65	关	ui/editors/FlexEditor.tsx:44	Off
+A66	关闭	ui/About.tsx:46	Close
+A67	其他	audio/stems.ts:15	Other
+A68	再加一个速度点：两个点之间才能做直线渐变	ui/Arrange.tsx:981	Add another tempo point: a straight ramp needs two points
+A69	准	ui/analysisPrefs.ts:23	Accurate
+A70	减一小节	ui/StatusBar.tsx:182	Remove a bar
+A71	分析 → 识别和弦	ui/Arrange.tsx:558	Analyze → Detect chords
+A72	分轨中	ui/tasks.ts:22	Separating
+A73	分过轨再识别更准（会去掉人声和鼓）。双击编排区和弦轨上的和弦可以手动改。	ui/editors/editorHelp.ts:81	Detection is more accurate after separation (vocals and drums are removed). Double-click a chord on the chord track to edit it.
+A74	切开	ui/quickActions.tsx:177	Split
+A75	切换并从这个循环开头开始播	ui/editors/SectionsEditor.tsx:106	Switch to this loop and play from its start
+A76	删除	ui/Arrange.tsx:163	Delete
+A77	删除全部速度点	ui/Arrange.tsx:916	Delete all tempo points
+A78	删除并前移（波纹删除）	ui/Arrange.tsx:164	Delete and close gap
+A79	删除当前轨	ui/MenuBar.tsx:129	Delete current track
+A80	删除标记	ui/editors/SectionsEditor.tsx:79	Delete marker
+A81	删除轨道	ui/TrackHeader.tsx:43	Delete track
+A82	删除这句	ui/editors/LyricsEditor.tsx:311	Delete this line
+A83	删除这条循环	ui/editors/SectionsEditor.tsx:129	Delete this loop
+A84	删除选中的句子（Delete）	ui/editors/LyricsEditor.tsx:132	Delete selected lines (Delete)
+A85	删除选区里的速度点	ui/Arrange.tsx:914	Delete tempo points in the selection
+A86	剪刀	ui/quickActions.tsx:92	Scissors
+A87	剪刀工具：点片段在那里切开	ui/quickActions.tsx:94	Scissors tool: click a region to split it there
+A88	剪切	ui/Arrange.tsx:159	Cut
+A89	加一小节	ui/StatusBar.tsx:196	Add a bar
+A90	加载模型	ui/tasks.ts:21	Loading model
+A91	十六分	ui/editors/MetronomeEditor.tsx:11	Sixteenth
+A92	升半音	ui/ControlBar.tsx:197	Up a semitone
+A93	升降调	ui/TransposeControl.tsx:9	Transpose
+A94	半拍	ui/editors/FlexEditor.tsx:17	Half beat
+A95	原始音频	ui/editors/PitchEditor.tsx:387	Original audio
+A96	原始音频（没分轨，伴奏会干扰，先分轨会准很多）	daw/ops.ts:518	Original audio (no separation — the backing track interferes; separating first is much more accurate)
+A98	原调	ui/music.ts:25	Original key
+A99	原速	ui/editors/TempoEditor.tsx:30	Original tempo
+A100	双击修改速度	ui/ControlBar.tsx:158	Double-click to edit the tempo
+A101	双击某个小节，从这里开始换拍号；右键拍号标记删除	ui/Arrange.tsx:1045	Double-click a bar to change the meter from there; right-click a meter marker to delete it
+A102	双击标题	ui/MenuBar.tsx:86	Double-click the title
+A103	双击重命名	ui/MenuBar.tsx:247	Double-click to rename
+A104	取消	project/document.ts:199	Cancel
+A105	取消测量	ui/editors/MetronomeEditor.tsx:132	Cancel measurement
+A106	另存为…	project/autosave.ts:107	Save as…
+A107	另存为（不含分轨，文件小）…	ui/MenuBar.tsx:90	Save as (without stems, smaller file)…
+A108	吉他	audio/stems.ts:13	Guitar
+A109	吸附	ui/ControlBar.tsx:304	Snap
+A110	和 Logic 一样：打开 Flex，这首歌（连同分轨）就跟随速度轨，在速度轨上拖动或改 BPM，它就变快变慢，音高不变。	ui/editors/editorHelp.ts:30	Like Logic: turn Flex on and this song (including its stems) follows the tempo track. Drag on the tempo track or change the BPM and it speeds up or slows down without changing pitch.
+A111	和弦	ui/Arrange.tsx:600	Chords
+A112	和弦变化对齐到最近的拍	ui/editors/ChordEditor.tsx:78	Align chord changes to the nearest beat
+A113	回到原调	ui/TransposeControl.tsx:13	Back to original key
+A114	回到开头	ui/ControlBar.tsx:120	Back to start
+A115	回到开头（Enter）	ui/ControlBar.tsx:120	Back to start (Enter)
+A116	固定	ui/Arrange.tsx:308	Fixed
+A117	固定速度	ui/editors/TempoEditor.tsx:118	Fixed tempo
+A118	在后台下载，下载好再问你要不要重启	app/update.ts:67	Downloading in the background; you will be asked whether to restart when it finishes
+A119	在后面插一句	ui/editors/LyricsEditor.tsx:308	Insert a line after
+A120	在播放头位置加一个标记	ui/editors/SectionsEditor.tsx:42	Add a marker at the playhead
+A121	在播放头处切开	ui/Arrange.tsx:167	Split at playhead
+A122	在片段上显示 Flex 标记	ui/MenuBar.tsx:171	Show Flex markers on regions
+A123	声音延迟	ui/editors/editorHelp.ts:74	Audio latency
+A124	复制全部	ui/LogViewer.tsx:97	Copy all
+A125	复制失败	ui/LogViewer.tsx:46	Copy failed
+A126	大	ui/theme.ts:100	Large
+A127	字号	ui/quickActions.tsx:385	Text size
+A128	存循环要先在编排区选一段：拖标尺中间那条带，或者用底部的小节选择。	ui/editors/editorHelp.ts:111	To save a loop, first select a range: drag the band in the middle of the ruler, or use the bar selection at the bottom.
+A129	完整模型	daw/ops.ts:532	Full model
+A130	导入	ui/editors/LyricsEditor.tsx:184	Import
+A131	导入后点上面的「一键扒歌」：自动识别速度、把网格对上，分成六轨（人声、鼓、贝斯、吉他、钢琴、其他），再用分出来的人声识别人声音高线。	ui/editors/editorHelp.ts:94	After importing, click “Auto-analyze” above: it detects the tempo, aligns the grid, splits into six stems (vocals, drums, bass, guitar, piano, other), then detects the vocal pitch line from the vocal stem.
+A132	导入歌词（LRC / TXT）…	ui/MenuBar.tsx:93	Import lyrics (LRC / TXT)…
+A133	导入音频…	ui/MenuBar.tsx:92	Import audio…
+A134	导入音频后才能按小节选区	ui/StatusBar.tsx:115	Import audio before selecting by bar
+A135	导出循环范围的混音（WAV）	ui/MenuBar.tsx:97	Export loop range mix (WAV)
+A136	导出歌词（LRC）	ui/MenuBar.tsx:94	Export lyrics (LRC)
+A137	导出混音（WAV）	ui/MenuBar.tsx:96	Export mix (WAV)
+A138	导出这一轨（Flex 之后的，16 位 WAV）	ui/editors/Mixer.tsx:163	Export this track (after Flex, 16-bit WAV)
+A139	小	ui/theme.ts:98	Small
+A140	小模型	daw/ops.ts:532	Small model
+A141	小节	ui/ControlBar.tsx:15	Bar
+A142	小节.拍.十六分	ui/ControlBar.tsx:150	bar.beat.sixteenth
+A143	小节线整体往前挪一拍（第 1 拍提前）	ui/editors/TempoEditor.tsx:146	Shift all bar lines one beat earlier (beat 1 arrives sooner)
+A144	小节线整体往后挪一拍	ui/editors/TempoEditor.tsx:149	Shift all bar lines one beat later
+A145	小螃蟹	ui/theme.ts:167	Crab
+A146	就绪	ui/StatusBar.tsx:81	Ready
+A147	展开	ui/About.tsx:91	Expand
+A148	工程名	ui/MenuBar.tsx:234	Project name
+A149	左右拖动调节检查器宽度	App.tsx:257	Drag horizontally to resize the inspector
+A150	已分成六轨（主轨已静音）	ui/tasks.ts:178	Split into six stems (main track muted)
+A151	已取消一键扒歌（已经完成的步骤保留，可以撤销）	ui/tasks.ts:114	Auto-analyze cancelled (completed steps are kept and can be undone)
+A152	已取消分轨	ui/tasks.ts:44	Separation cancelled
+A153	已取消本机分轨（没有写入任何文件）	ui/tasks.ts:81	On-device separation cancelled (no files were written)
+A154	已复制	ui/LogViewer.tsx:32	Copied
+A155	已导出	ui/LogViewer.tsx:63	Exported
+A156	已新建工程	project/document.ts:212	New project created
+A157	平板 · 文档	platform/saveFile.ts:48	Tablet · Document
+A158	应用图标	ui/quickActions.tsx:422	App icon
+A159	应用速度（拍点太少）	ui/tasks.ts:130	Apply tempo (too few beats)
+A160	开	ui/editors/FlexEditor.tsx:44	On
+A161	开（默认）：音频按拍绑定在网格上，改速度就跟着变。关：只保留手动拖的瞬变标记，不跟随速度（Logic 片段检查器里的「Flex 和跟随」）。	ui/editors/editorHelp.ts:38	On (default): audio is bound to the grid by beat and follows tempo changes. Off: only manually dragged transient markers remain and the region does not follow tempo (Logic’s “Flex & Follow”).
+A162	弱	ui/editors/MetronomeEditor.tsx:15	Weak
+A163	当前小节的拍号	ui/ControlBar.tsx:180	Meter of the current bar
+A164	当前正在用的那一条会亮起来；播放时走带只在这一段里循环。	ui/editors/editorHelp.ts:112	The loop in use is highlighted; during playback the transport cycles within it only.
+A165	录音	daw/ops.ts:541	Recording
+A166	循环	ui/ControlBar.tsx:132	Loop
+A167	循环开关（C）	ui/quickActions.tsx:194	Loop toggle (C)
+A168	循环是磨一段的工具	ui/editors/editorHelp.ts:108	Loops are for polishing one section
+A169	循环这一段（到下一个标记）	ui/editors/SectionsEditor.tsx:76	Loop this section (up to the next marker)
+A170	循环（C）：在标尺上拖出循环范围	ui/ControlBar.tsx:131	Loop (C): drag a loop range on the ruler
+A171	快	ui/analysisPrefs.ts:22	Fast
+A172	快速功能区	ui/quickActions.tsx:367	Quick actions
+A173	性能基准	ui/MenuBar.tsx:323	Benchmarks
+A174	性能基准…	ui/MenuBar.tsx:151	Benchmarks…
+A175	想把忽快忽慢的歌拉成稳定的速度，用「速度与拍子 → 用平均速度对齐」。	ui/editors/editorHelp.ts:39	To turn a drifting song into a steady tempo, use “Tempo & meter → Align to average tempo”.
+A176	手动	daw/ops.ts:273	Manual
+A177	手动 · 复音	ui/Inspector.tsx:128	Manual · Polyphonic
+A178	打开 / 收起检查器（I）	ui/quickActions.tsx:221	Show / hide inspector (I)
+A179	打开 / 收起调音台（X）	ui/quickActions.tsx:209	Show / hide mixer (X)
+A180	打开下载页	app/update.ts:85	Open the download page
+A181	打开别的工程	App.tsx:212	Open another project
+A182	打点打到最后一句了。拖编排区歌词轨上的句子可以微调	ui/editors/LyricsEditor.tsx:89	Reached the last lyric line. Drag lines on the lyrics track to fine-tune.
+A183	把编排区里的选区存成一条循环	ui/editors/SectionsEditor.tsx:94	Save the arrangement selection as a loop
+A184	把这句的开始设成播放头的位置（并选中这句）	ui/editors/LyricsEditor.tsx:300	Set this line’s start to the playhead (and select the line)
+A185	把选区设为循环	ui/Arrange.tsx:169	Set selection as loop
+A186	拍	ui/ControlBar.tsx:16	Beat
+A187	拍号	ui/editors/editorHelp.ts:63	Meter
+A188	拍点太少，没法生成速度轨道	daw/ops.ts:150	Too few beats — cannot build a tempo track
+A189	拖入窗口	ui/MenuBar.tsx:92	Drop into the window
+A190	拷贝	ui/Arrange.tsx:160	Copy
+A191	指针	ui/tools.ts:5	Pointer
+A192	按小节 / 拍选一段范围（跨轨），然后剪切、拷贝、删除	ui/tools.ts:6	Select a range by bar / beat (across tracks), then cut, copy or delete
+A193	按小节选区	ui/StatusBar.tsx:153	Select by bar
+A194	按小节选区：选中这几个小节（所有轨），然后可以剪切、拷贝、删除、重复、设为循环	ui/StatusBar.tsx:114	Select by bar: choose these bars (all tracks), then cut, copy, delete, duplicate or set as loop
+A195	按选区两端切开	ui/Arrange.tsx:168	Split at selection edges
+A196	排队中	ui/tasks.ts:20	Queued
+A197	控制条	ui/ControlBar.tsx:115	Control bar
+A198	插入粘贴	ui/MenuBar.tsx:112	Paste insert
+A199	插入粘贴（后面的内容后移）	ui/Arrange.tsx:162	Paste insert (everything after shifts later)
+A200	撤销	ui/MenuBar.tsx:106	Undo
+A201	播放	ui/ControlBar.tsx:126	Play
+A202	播放 / 暂停（空格）	ui/ControlBar.tsx:126	Play / pause (Space)
+A203	播放头附近的那一拍当成小节的第 1 拍（重拍）	ui/editors/TempoEditor.tsx:154	Treat the beat near the playhead as beat 1 of the bar (downbeat)
+A204	支持的格式：WAV / MP3 / M4A / FLAC / OGG，也可以直接把 .kagami 工程文件拖进来。	ui/editors/editorHelp.ts:93	Supported formats: WAV / MP3 / M4A / FLAC / OGG. You can also drop a .kagami project file directly.
+A205	收起	ui/About.tsx:91	Collapse
+A206	改名	ui/editors/SectionsEditor.tsx:72	Rename
+A207	放大	ui/quickActions.tsx:226	Zoom in
+A208	放大（+）	ui/ControlBar.tsx:261	Zoom in (+)
+A209	放大（Ctrl + 滚轮）	ui/editors/PitchEditor.tsx:449	Zoom in (Ctrl + wheel)
+A210	放大（＋）	ui/quickActions.tsx:228	Zoom in (＋)
+A211	整首歌升降调：播放和导出的音高都会变，和弦名跟着变	ui/editors/ChordEditor.tsx:71	Transpose the whole song: playback and exports change pitch, and chord names follow
+A212	文件	ui/MenuBar.tsx:187	File
+A213	文件 → 导入歌词，或在下方「歌词」里粘贴	ui/Arrange.tsx:668	File → Import lyrics, or paste into “Lyrics” below
+A214	新建	project/document.ts:207	New
+A215	新建工程	ui/MenuBar.tsx:84	New project
+A216	时间	ui/ControlBar.tsx:154	Time
+A217	显卡	ui/editors/TempoEditor.tsx:71	GPU
+A218	显示 / 隐藏人声的音高线和音符块	ui/editors/PitchEditor.tsx:453	Show / hide the vocal pitch line and note blocks
+A219	显示 / 隐藏录音的音高线	ui/editors/PitchEditor.tsx:458	Show / hide the recorded pitch line
+A220	显示原文（双语 LRC 里每个时间戳的第一行）	ui/editors/LyricsEditor.tsx:139	Show original (the first line at each timestamp in a bilingual LRC)
+A221	显示屏	ui/ControlBar.tsx:149	Display
+A222	显示注音（正文后面括号里写假名，会画到汉字上方）	ui/editors/LyricsEditor.tsx:153	Show furigana (write kana in parentheses after the text; it is drawn above the characters)
+A223	显示译文（双语 LRC 里同一时间戳后面的行）	ui/editors/LyricsEditor.tsx:146	Show translation (the lines after the same timestamp in a bilingual LRC)
+A224	暂停	ui/ControlBar.tsx:126	Pause
+A225	更新	app/update.ts:67	Update
+A226	替换现有歌词	ui/editors/LyricsEditor.tsx:184	Replace existing lyrics
+A227	替换现有的歌词？（取消 = 接在后面）	ui/lyricsImport.ts:40	Replace the existing lyrics? (Cancel = append)
+A228	最早的像素角色；浅色主题下是蓝紫色。平板上会同步成桌面图标	ui/theme.ts:167	The original pixel character; blue-violet in the light theme. Also becomes the launcher icon on tablet
+A229	有显卡用完整模型，只有 CPU 用小的（原来的行为）	ui/analysisPrefs.ts:21	Full model when a GPU is present, the small one on CPU (previous behaviour)
+A230	未命名工程	project/document.ts:78	Untitled project
+A231	未知错误	ui/tasks.ts:102	Unknown error
+A232	未选择	ui/StatusBar.tsx:107	No selection
+A233	本机分轨	ui/MenuBar.tsx:147	On-device separation
+A234	本机分轨只能在 App 里用（需要原生 ONNX Runtime 和已安装的模型）	ui/tasks.ts:58	On-device separation only works in the App (needs the native ONNX Runtime and installed models)
+A235	本机分轨：准备音频…	ui/tasks.ts:65	On-device separation: preparing audio…
+A236	标准	ui/theme.ts:99	Standard
+A237	标准（快）	audio/stems.ts:24	Standard (fast)
+A238	标记是这首歌的地图	ui/editors/editorHelp.ts:100	Markers are the song’s map
+A239	标记记的是「位置」：主歌从第 9 小节开始、副歌从第 25 小节开始，等等。标好以后标尺顶上会出现一条蓝色带子，点名字就能跳过去，不用再用小节数字去数。	ui/editors/editorHelp.ts:102	Markers record positions: the verse starts at bar 9, the chorus at bar 25, and so on. Once set, a blue band appears above the ruler — click a name to jump there instead of counting bars.
+A240	标记跟着工程一起保存，换设备打开还在。	ui/editors/editorHelp.ts:104	Markers are saved with the project and are still there on another device.
+A241	格子提示	ui/editors/MetronomeEditor.tsx:88	Grid hints
+A242	框选	ui/quickActions.tsx:84	Marquee
+A243	检查器	App.tsx:250	Inspector
+A244	检查器声像	ui/Inspector.tsx:138	Inspector pan
+A245	检测瞬变	ui/editors/FlexEditor.tsx:46	Detect transients
+A246	检测瞬变（Flex）	ui/MenuBar.tsx:144	Detect transients (Flex)
+A247	棱角分明的 K，跟主题配黑白或紫白	ui/theme.ts:168	A sharp K, black and white or violet and white to match the theme
+A248	模型偶尔把速度听成一半或两倍，用 ×2 / ÷2 修正。	ui/editors/editorHelp.ts:47	The model sometimes hears half or double the tempo — fix it with ×2 / ÷2.
+A249	橡皮擦	ui/quickActions.tsx:108	Eraser
+A250	橡皮擦工具：点片段删除	ui/quickActions.tsx:110	Eraser tool: click a region to delete it
+A251	歌词	ui/Arrange.tsx:719	Lyrics
+A252	歌词还没对时间：在下方「歌词」里打点	ui/Arrange.tsx:668	Lyrics have no timing yet: tap in the “Lyrics” tab below
+A253	歌词：显示原文	ui/MenuBar.tsx:172	Lyrics: show original
+A254	歌词：显示注音（振假名）	ui/MenuBar.tsx:174	Lyrics: show furigana
+A255	歌词：显示译文	ui/MenuBar.tsx:173	Lyrics: show translation
+A256	正在保存工程…	project/document.ts:165	Saving project…
+A257	正在导出混音…	ui/MenuBar.tsx:341	Exporting mix…
+A258	正在恢复上次的工程…	project/autosave.ts:89	Restoring the last project…
+A259	正在打开麦克风…	ui/editors/PitchEditor.tsx:538	Opening the microphone…
+A260	正在检测瞬变…	daw/ops.ts:445	Detecting transients…
+A261	正在识别和弦…（先分轨再识别会更准）	daw/ops.ts:496	Detecting chords… (more accurate after separation)
+A262	正在识别和弦（用去掉人声和鼓的分轨）…	daw/ops.ts:496	Detecting chords (using the stems without vocals and drums)…
+A263	正在识别速度（Beat This!）…	daw/ops.ts:136	Detecting tempo (Beat This!)…
+A264	正在重启…	app/update.ts:105	Restarting…
+A265	步进图案	ui/editors/editorHelp.ts:69	Step pattern
+A266	步进音序器	ui/editors/MetronomeEditor.tsx:97	Step sequencer
+A267	段落	ui/editorTabs.ts:22	Sections
+A268	每小节几拍	ui/Arrange.tsx:1077	Beats per bar
+A269	没分轨：伴奏会干扰，先分轨（或一键扒歌）会准很多	ui/editors/PitchEditor.tsx:432	Not separated: the backing track interferes — separating first (or auto-analysis) is much more accurate
+A270	没录到声音（播放还没开始就停了？）	audio/recorder.ts:196	Nothing recorded (did it stop before playback started?)
+A271	没找到歌词（空的？）	ui/lyricsImport.ts:22	No lyrics found (empty?)
+A272	没有人声	ui/editors/PitchEditor.tsx:378	No vocals
+A273	没有可以合并的片段：要选中同一条轨上首尾相接、来自同一段音频的片段	daw/ops.ts:682	No regions to join: select adjacent regions on the same track that come from the same audio
+A274	没有错误。	ui/LogViewer.tsx:112	No errors.
+A275	没有麦克风权限：在浏览器地址栏左边允许使用麦克风后再试	audio/recorder.ts:105	No microphone permission: allow microphone access in the address bar and try again
+A276	注音预览：在正文后面的括号里写假名，就会显示在汉字上方	ui/editors/LyricsEditor.tsx:285	Furigana preview: write kana in parentheses after the text and it appears above the characters
+A277	浅色	ui/theme.ts:41	Light
+A278	深色	ui/theme.ts:40	Dark
+A279	清空所有歌词？（可以撤销）	ui/editors/LyricsEditor.tsx:161	Clear all lyrics? (can be undone)
+A280	源内终点（秒）	ui/Inspector.tsx:92	Source end (s)
+A281	源内起点（秒）	ui/Inspector.tsx:76	Source start (s)
+A282	滚轮快速选小节	ui/StatusBar.tsx:134	Scroll wheel to pick bars quickly
+A283	灵敏度	ui/editors/FlexEditor.tsx:70	Sensitivity
+A284	点一下修改	ui/editors/TempoEditor.tsx:134	Click to edit
+A285	点一下加速度点，上下拖点做直线渐变（Option / Alt 点删掉）；横着拖选一段，再取平均或渐变；竖着拖空白处改一段的速度（Option / Alt 改整首）。最下面的白色竖线是拍点：拖动修正网格，双击加一拍	ui/Arrange.tsx:921	Click to add a tempo point, drag a point vertically for a straight ramp (Option / Alt-click to delete); drag horizontally to select a range, then average or ramp it; drag vertically on empty space to change a section’s tempo (Option / Alt for the whole song). The white vertical ticks at the bottom are beats: drag to correct the grid, double-click to add a beat
+A286	点一个片段	ui/Inspector.tsx:116	Click a region
+A287	点一句跳到那里；左右拖动改开始时间；双击改字	ui/Arrange.tsx:686	Click a line to jump there; drag horizontally to change its start; double-click to edit the text
+A288	点列表里某一条的「循环」，会把这一段（到下一条标记为止）设成循环区间 —— 这是练唱最常用的动作：标好副歌，反复磨它。	ui/editors/editorHelp.ts:103	Click “Loop” on a list entry to set that section (up to the next marker) as the loop range — the most common practice move: mark the chorus and grind it.
+A289	点和弦跳到那里；双击改和弦	ui/Arrange.tsx:582	Click a chord to jump there; double-click to edit it
+A290	点格子切换：静音 → 弱 → 拍 → 重音。换了拍号的小节用默认图案。音量在调音台的「节拍器」通道。	ui/editors/editorHelp.ts:70	Click a cell to cycle: mute → weak → beat → accent. Bars with a different meter use the default pattern. Volume is on the “Metronome” channel in the mixer.
+A291	点片段删除	ui/tools.ts:10	Click a region to delete it
+A292	点片段在那里切开	ui/tools.ts:7	Click a region to split it there
+A293	点片段，和首尾相接的片段合并	ui/tools.ts:8	Click a region to join it with an adjacent one
+A294	独奏（S）	ui/TrackHeader.tsx:86	Solo (S)
+A295	现在重启	app/update.ts:76	Restart now
+A296	白底，适合亮环境或投影	ui/theme.ts:41	Light background, suited to bright rooms or projection
+A297	看得清，按钮也更大	ui/theme.ts:100	Easier to read, larger buttons
+A298	知道了	ui/StatusBar.tsx:93	Got it
+A299	粘贴	ui/quickActions.tsx:138	Paste
+A300	粘贴到播放头	ui/Arrange.tsx:161	Paste at playhead
+A301	粘贴歌词	ui/editors/LyricsEditor.tsx:180	Paste lyrics
+A302	细分	ui/editors/MetronomeEditor.tsx:78	Subdivision
+A303	结束小节	ui/StatusBar.tsx:128	End bar
+A304	缩小	ui/quickActions.tsx:233	Zoom out
+A305	缩小（-）	ui/ControlBar.tsx:249	Zoom out (-)
+A306	缩小（Ctrl + 滚轮）	ui/editors/PitchEditor.tsx:446	Zoom out (Ctrl + wheel)
+A307	缩小（－）	ui/quickActions.tsx:235	Zoom out (－)
+A308	缩放	ui/ControlBar.tsx:248	Zoom
+A309	胶水	ui/quickActions.tsx:100	Glue
+A310	胶水工具：点片段，和首尾相接的片段合并	ui/quickActions.tsx:102	Glue tool: click a region to join it with an adjacent one
+A311	自动	ui/analysisPrefs.ts:21	Auto
+A312	节拍器	ui/ControlBar.tsx:141	Metronome
+A313	节拍器开关（K）	ui/quickActions.tsx:202	Metronome toggle (K)
+A314	节拍器（K）	ui/ControlBar.tsx:140	Metronome (K)
+A315	蓝牙耳机延迟大（0.1–0.3 秒）。格子和播放线会晚这么多再动，才能和听到的声音对上。	ui/editors/editorHelp.ts:75	Bluetooth headphones have high latency (0.1–0.3 s). The grid and playhead move that much later so they line up with what you hear.
+A316	识别人声音高线	ui/editors/PitchEditor.tsx:434	Detect vocal pitch
+A317	识别和弦	ui/editors/ChordEditor.tsx:61	Detect chords
+A318	识别成了一半速度：每拍拆成两拍（音频不动）	ui/tasks.ts:192	Detected at half speed: split each beat into two (audio unchanged)
+A319	识别成了两倍速：两拍并成一拍（音频不动）	ui/tasks.ts:191	Detected at double speed: merge two beats into one (audio unchanged)
+A320	识别速度（Beat This!）	ui/editors/TempoEditor.tsx:67	Detect tempo (Beat This!)
+A321	译文：和上一句共用同一个时间戳	ui/editors/LyricsEditor.tsx:257	Translation: shares the timestamp of the line above
+A322	调	ui/editors/ChordEditor.tsx:130	Key
+A323	调音台	ui/editorTabs.ts:15	Mixer
+A324	贝斯	audio/stems.ts:12	Bass
+A325	起始小节	ui/StatusBar.tsx:125	Start bar
+A326	跟着敲测量	ui/editors/MetronomeEditor.tsx:132	Tap along to measure
+A327	跟着歌敲几下，测出速度（改成固定速度）	ui/ControlBar.tsx:232	Tap a few times to the song to measure the tempo (sets a fixed tempo)
+A328	跟随片段	ui/Arrange.tsx:308	Follow region
+A329	跟随速度	ui/Inspector.tsx:61	Follow tempo
+A330	跟随速度 · 复音	ui/Inspector.tsx:128	Follow tempo · Polyphonic
+A331	跟随速度：关	ui/editors/FlexEditor.tsx:100	Follow tempo: off
+A332	跟随速度：开	ui/editors/FlexEditor.tsx:100	Follow tempo: on
+A333	跟随项目速度	ui/editors/editorHelp.ts:36	Follow project tempo
+A334	跳到这个标记	ui/editors/SectionsEditor.tsx:54	Jump to this marker
+A335	跳到这句	ui/editors/LyricsEditor.tsx:265	Jump to this line
+A336	踩在拍上：听到哪一下，那一格亮着。提前一拍：听到这一下时下一格就亮着预告	ui/editors/MetronomeEditor.tsx:86	On the beat: the cell lights up with the click you hear. One beat early: the next cell lights up as a preview
+A337	轨道名	ui/TrackHeader.tsx:59	Track name
+A338	转成速度轨道后，可以在编排区的速度轨上一拍一拍地拖	ui/editors/TempoEditor.tsx:160	Once converted to a tempo track, you can drag it beat by beat on the tempo track
+A339	还没对时间	ui/editors/LyricsEditor.tsx:265	No timing yet
+A340	还没有	ui/editors/SectionsEditor.tsx:40	None yet
+A341	还没有记录。在「个性化」里打开测试模式后再操作，日志会记在这里。	ui/LogViewer.tsx:111	Nothing logged yet. Enable test mode in “Personalize”, then use the app and the log appears here.
+A342	这一节的说明	ui/editors/SectionHeading.tsx:26	Notes for this section
+A343	这个位置已经有标记了	daw/markers.ts:41	There is already a marker here
+A344	连不上分析后端，请确认后端已经启动（见 README）	audio/api.ts:5	Cannot reach the analysis backend. Make sure it is running (see README).
+A345	选一个片段查看详情	ui/Inspector.tsx:116	Select a region to see details
+A346	选个位置保存成 .kagami 文件	project/autosave.ts:106	Choose where to save the .kagami file
+A347	选中的句子推后 0.1 秒	ui/editors/LyricsEditor.tsx:129	Delay selected lines by 0.1 s
+A348	选中的句子提前 0.1 秒	ui/editors/LyricsEditor.tsx:126	Advance selected lines by 0.1 s
+A349	选中这条轨的全部片段	ui/TrackHeader.tsx:40	Select every region on this track
+A350	选区取平均速度	ui/Arrange.tsx:912	Average tempo over selection
+A351	选区太短：至少要一拍	daw/ops.ts:347	Selection too short: at least one beat
+A352	选区太短：至少要两拍	daw/ops.ts:357	Selection too short: at least two beats
+A353	选区线性渐变（第一拍 → 最后一拍）	ui/Arrange.tsx:913	Linear ramp over selection (first beat → last beat)
+A354	选区里的速度拉平成平均速度（总时长不变）	ui/Arrange.tsx:1015	Flatten the tempo in the selection to its average (total length unchanged)
+A355	选取框	ui/tools.ts:6	Range tool
+A356	选取框：按小节 / 拍选一段范围（跨轨），然后剪切、拷贝、删除	ui/quickActions.tsx:86	Range tool: select a range by bar / beat (across tracks), then cut, copy or delete
+A357	选择	ui/quickActions.tsx:76	Select
+A358	选择、拖动、修剪片段；空白处拖动框选；按住 Ctrl 拖动选范围	ui/tools.ts:5	Select, drag and trim regions; drag on empty space to marquee; Ctrl-drag to select a range
+A359	选择工具：点选、拖动、修剪片段；空白处拖动框选	ui/quickActions.tsx:78	Select tool: click, drag and trim regions; drag on empty space to marquee
+A360	速度 BPM	ui/ControlBar.tsx:163	Tempo (BPM)
+A361	速度 ×2	ui/tasks.ts:192	Tempo ×2
+A362	速度 ÷2	ui/tasks.ts:191	Tempo ÷2
+A363	速度与拍子	ui/editorTabs.ts:17	Tempo & meter
+A364	速度减半：两拍并成一拍	ui/editors/TempoEditor.tsx:143	Halve the tempo: merge two beats into one
+A365	速度听着快一倍或慢一倍？点右边改。	ui/tasks.ts:183	Tempo sounds twice or half as fast as it should? Fix it on the right.
+A366	速度翻倍：每拍变成两拍	ui/editors/TempoEditor.tsx:140	Double the tempo: each beat becomes two
+A367	速度识别	ui/editors/editorHelp.ts:45	Tempo detection
+A368	速度跟随片段（可变）；双击改成固定速度	ui/ControlBar.tsx:158	Tempo follows the region (variable); double-click to switch to a fixed tempo
+A369	速度轨上上下拖动改整首的速度；双击速度轨转成速度轨道，就能一小节一小节地改。	ui/editors/editorHelp.ts:57	Drag vertically on the tempo track to change the whole song’s tempo; double-click the tempo track to convert it into a tempo track and edit bar by bar.
+A370	速度轨上上下拖动改速度（和 Logic 一样）：默认改鼠标所在的小节，有选区时改选区，按住 Option / Alt 改整首。最下面的白色竖线是拍点：拖动修正网格，双击加一拍，Option / Alt 点删掉。	ui/editors/editorHelp.ts:56	Drag vertically on the tempo track to change tempo (like Logic): by default the bar under the cursor, the selection when there is one, or the whole song with Option / Alt. The white ticks at the bottom are beats: drag to correct the grid, double-click to add a beat, Option / Alt-click to delete one.
+A371	速度轨怎么操作	ui/editors/editorHelp.ts:53	How the tempo track works
+A372	速度轨道（可变）	ui/editors/TempoEditor.tsx:118	Tempo track (variable)
+A373	重做	ui/MenuBar.tsx:107	Redo
+A374	重命名	ui/TrackHeader.tsx:39	Rename
+A375	重命名工程…	ui/MenuBar.tsx:86	Rename project…
+A376	重复	ui/Arrange.tsx:165	Duplicate
+A377	重新检测瞬变	ui/editors/FlexEditor.tsx:46	Detect transients again
+A378	重新识别	ui/editors/PitchEditor.tsx:434	Detect again
+A379	重新识别和弦	ui/editors/ChordEditor.tsx:61	Detect chords again
+A380	重试	app/update.ts:67	Retry
+A381	重音	ui/editors/MetronomeEditor.tsx:15	Accent
+A382	量化强度	ui/editors/FlexEditor.tsx:80	Quantize strength
+A383	量化网格	ui/editors/FlexEditor.tsx:73	Quantize grid
+A384	钢琴	audio/stems.ts:14	Piano
+A385	降半音	ui/ControlBar.tsx:193	Down a semitone
+A386	静音	ui/editors/MetronomeEditor.tsx:15	Mute
+A387	静音（M）	ui/TrackHeader.tsx:77	Mute (M)
+A388	音高线	ui/editorTabs.ts:20	Pitch
+A389	顶部：点标记跳到那一段（拖可以移动它）；中间：拖动设循环；下面：点击 / 拖动移动播放头	ui/Arrange.tsx:477	Top: click a marker to jump there (drag to move it); middle: drag to set the loop; bottom: click or drag to move the playhead
+A390	高质量（慢约 4 倍）	audio/stems.ts:25	High quality (~4× slower)
+A391	默认，平衡	ui/theme.ts:99	Default, balanced
+A392	鼓	audio/stems.ts:11	Drums
+A393	（平均）	ui/editors/TempoEditor.tsx:135	(average)
+A394	（整首）	ui/Arrange.tsx:1010	(whole song)
+A395	（未标记）	ui/editors/SectionsEditor.tsx:145	(unmarked)
+A396	（没有记录）	ui/testMode.ts:199	(no recordings)
+A397	（空行：上一句到这里结束）	ui/editors/LyricsEditor.tsx:280	(blank line: the previous line ends here)
+
+## B 段：含占位符的模板（B1–B121）—— ${...} 已改写为 {0} {1}
+
+B1	{0} 条	ui/editors/SectionsEditor.tsx:92	
+B2	{0}: {1}\n\n{2}\n\n组件：{3}\n\n浏览器：{4}	components/ErrorBoundary.tsx:30	
+B3	{0}.lrc	ui/lyricsImport.ts:49	
+B4	{0}减一	ui/StatusBar.tsx:182	
+B5	{0}加一	ui/StatusBar.tsx:196	
+B6	{0} 个	ui/editors/SectionsEditor.tsx:40	
+B7	{0} · 内测	ui/About.tsx:30	
+B8	{0} {1}	ui/music.ts:21	
+B9	{0}{1}	ui/SideTab.tsx:25	
+B10	{0} 声像	ui/editors/Mixer.tsx:119	
+B11	{0}音量	ui/editors/Mixer.tsx:137	
+B12	{0}音量（双击回到 {1} dB）	ui/editors/Mixer.tsx:138	
+B13	{0}{1} - 混音.wav	ui/MenuBar.tsx:343	
+B14	{0} 音量	ui/TrackHeader.tsx:101	
+B15	{0}（双击改名）	ui/TrackHeader.tsx:70	
+B16	{0} {1} 个半音	ui/music.ts:25	
+B17	Flex 开{0}（点一下关掉；同一首歌的分轨一起）	ui/TrackHeader.tsx:110	
+B18	Flex 开（{0} 显示 Flex 按钮）	ui/TrackHeader.tsx:120	
+B19	app-name {0}	ui/MenuBar.tsx:182	
+B20	muted {0}	ui/editors/PitchEditor.tsx:436	
+B22	「{0}」有没保存到文件的更改。{1}之前要保存吗？	project/document.ts:196	
+B23	「{0}」Flex 关：播放原始音频	daw/ops.ts:421	
+B24	「{0}」Flex 开，跟随速度：改速度轨里的速度，这首歌会跟着变快变慢（音高不变）	daw/ops.ts:427	
+B25	一键扒歌 2/3：分轨（{0}）{1}	ui/tasks.ts:143	
+B26	一键扒歌 2/3：分轨（{0}）准备中…	ui/tasks.ts:140	
+B27	一键扒歌完成：{0}。	ui/tasks.ts:182	
+B28	人声 {0}	ui/editors/PitchEditor.tsx:378	
+B29	人声音高线：{0}	ui/tasks.ts:170	
+B30	保存到「{0}」	project/autosave.ts:106	
+B31	保存失败：{0}	project/document.ts:188	
+B32	保存工程（{0}）	ui/quickActions.tsx:164	
+B33	全选片段（{0}）	ui/quickActions.tsx:118	
+B34	分轨完成：{0}（主轨已静音）	daw/ops.ts:128	
+B35	分轨（{0}）：{1}	ui/tasks.ts:37	
+B36	分轨（{0}）：准备中…	ui/tasks.ts:33	
+B37	分轨：{0}	ui/MenuBar.tsx:123	
+B38	分轨：{0}	ui/tasks.ts:152	
+B39	删除选中的片段（{0}）	ui/quickActions.tsx:172	
+B40	剪切选中的片段（{0}）	ui/quickActions.tsx:126	
+B42	发现新版本 {0}，这次改动了 Python / PyTorch 等运行环境，需要重新下载完整包{1}	app/update.ts:82	
+B43	合并了 {0} 个片段	daw/ops.ts:686	
+B44	和弦识别完成：{0} 个和弦，调性 {1}（用时 {2} 秒）	daw/ops.ts:502	
+B45	在播放头处切开（{0}）	ui/quickActions.tsx:179	
+B46	声像 {0}（双击居中）	ui/editors/Mixer.tsx:120	
+B47	存为「{0}」	daw/markers.ts:114	
+B48	导入了 {0} 句歌词。在「歌词」里选中第一句，放歌，每句开始唱时按 L 打点	ui/lyricsImport.ts:30	
+B49	导入了 {0} 句歌词（LRC，带时间）。和音频差一点的话，在「歌词」里用「整体提前 / 推后」调	ui/lyricsImport.ts:29	
+B50	导出「{0}」失败：{1}	ui/lyricsImport.ts:54	
+B51	工程文件：{0}（双击重命名）	ui/MenuBar.tsx:247	
+B52	已下载「{0}」（{1} MB）：这个浏览器不能直接写文件，保存一次就下载一次	project/document.ts:184	
+B53	已保存「{0}」到{1}	ui/lyricsImport.ts:52	
+B54	已保存「{0}」到{1}（{2} MB）	project/document.ts:183	
+B55	已保存到「{0}」（{1} MB）	project/document.ts:181	
+B56	已导入「{0}」（{1} 秒）	daw/ops.ts:68	
+B57	已导出「{0}」	ui/MenuBar.tsx:346	
+B58	已恢复「{0}」	project/autosave.ts:111	
+B61	已把{0}（{1} 秒）放进「{2}」轨	daw/ops.ts:621	
+B62	已用平均速度 {0} BPM 对齐「{1}」：每一拍都拉到网格上，之后改速度音频会跟着变	daw/ops.ts:409	
+B63	录音 {0}	daw/ops.ts:569	
+B64	录音 {0}	ui/editors/PitchEditor.tsx:380	
+B65	录音中 {0}	ui/editors/PitchEditor.tsx:538	
+B66	录音初始化失败：{0}	audio/recorder.ts:114	
+B67	循环 {0}	daw/markers.ts:110	
+B68	循环「{0}」	daw/markers.ts:94	
+B69	恢复上次的工程失败：{0}	project/autosave.ts:114	
+B70	打不开麦克风：{0}	audio/recorder.ts:105	
+B71	打开{0}	App.tsx:280	
+B72	打开了 Flex 的轨会跟着速度变快变慢；×2 / ÷2、挪网格、设小节首拍只是修正网格，音频不动。都能 {0} 撤销。	ui/editors/editorHelp.ts:58	
+B73	打开工程（{0}）…	ui/MenuBar.tsx:85	
+B74	拷贝选中的片段（{0}）	ui/quickActions.tsx:133	
+B75	撤销（{0}）	ui/quickActions.tsx:148	
+B76	收起{0}	App.tsx:280	
+B77	放进编排区的「{0}」轨（在人声轨下面），和那里已有的重叠部分会被盖掉	ui/editors/PitchEditor.tsx:548	
+B78	新版本 {0} 已经下载好，重启软件就换上（工程会自动保存）	app/update.ts:73	
+B79	无法打开「{0}」	App.tsx:217	
+B81	显示 Flex（{0}）：轨道头上出现 Flex 开关，片段上显示瞬变标记	ui/ControlBar.tsx:241	
+B82	更新没下载成功：{0}	app/update.ts:62	
+B83	本机分轨完成：{0}（主轨已静音）	platform/nativeStems.ts:235	
+B84	本机分轨：第 {0} / {1} 段（切到后台也会继续跑）	ui/tasks.ts:72	
+B85	标记 {0}	daw/markers.ts:44	
+B86	检测到 {0} 个瞬变	daw/ops.ts:457	
+B87	横向缩放（{0} + 滚轮，或双指捏合）	ui/ControlBar.tsx:259	
+B88	正在下载新版本 {0}…	app/update.ts:94	
+B89	正在导入「{0}」…	daw/ops.ts:34	
+B91	正在识别人声音高（用{0}）…	daw/ops.ts:520	
+B92	没成功：{0}	ui/tasks.ts:183	
+B93	独奏 {0}	ui/editors/Mixer.tsx:157	
+B94	独奏 {0}	ui/TrackHeader.tsx:87	
+B95	现在{0}，点这里回到原调	ui/ControlBar.tsx:205	
+B96	用{0}识别	ui/editors/PitchEditor.tsx:432	
+B97	看不懂「{0}」，和弦写成 C、F#m7、Bb/D，或 N 表示无和弦	ui/Arrange.tsx:572	
+B98	瞬变标记用来手动微调：打开「在片段上显示标记」（{0}）后，在编排区拖动橙色竖线移动瞬变，两边的音频会变速不变调地拉伸或压缩；双击片段加标记，按住 Option / Alt 点标记删除。主音轨和分轨一起变。	ui/editors/editorHelp.ts:31	
+B99	移调 {0}{1} 个半音，点击还原	ui/ControlBar.tsx:206	
+B100	第 {0} 拍第 {1} 步，{2}	ui/editors/MetronomeEditor.tsx:102	
+B101	第 {0} 句	ui/editors/LyricsEditor.tsx:281	
+B102	第 {0} 小节的拍数	ui/editors/TempoEditor.tsx:199	
+B103	第 {0} 小节起 {1}/{2}{3}	ui/Arrange.tsx:1061	
+B104	粘贴到播放头（{0}）	ui/quickActions.tsx:140	
+B105	识别速度：{0}	ui/tasks.ts:133	
+B106	读不了「{0}」：{1}	ui/lyricsImport.ts:42	
+B107	选中 {0} 个片段	ui/StatusBar.tsx:106	
+B108	选区 {0} – {1}（{2} 小节，{3} 轨）	ui/StatusBar.tsx:104	
+B109	选区的速度已拉平到 {0} BPM	daw/ops.ts:350	
+B110	速度识别完成：{0} 拍，用时 {1} 秒	daw/ops.ts:139	
+B111	重做（{0}）	ui/quickActions.tsx:156	
+B112	重启失败：{0}	app/update.ts:111	
+B113	重复选中的片段（{0}）	ui/quickActions.tsx:186	
+B114	静音 {0}	ui/editors/Mixer.tsx:152	
+B115	静音 {0}	ui/TrackHeader.tsx:78	
+B117	音高线识别完成（用{0}，{1}，{2} 秒有人声，用时 {3} 秒）	daw/ops.ts:535	
+B119	项目速度改成固定 {0} BPM（原来是速度轨道，可以撤销）	ui/ControlBar.tsx:98	
+B120	预备 {0} 小节后开始录音（在「节拍器」里改）	ui/editors/PitchEditor.tsx:521	
+B121	（约 {0} MB）	app/update.ts:21	
+
+
+
+## C 段：界面骨架键（C1–C58，只在新增语言时需要）
+
+# 这里的编号对应的是「键」，译文填中文那侧的翻译。
+
+C1	menu.file	文件	
+C2	menu.edit	编辑	
+C3	menu.track	轨道	
+C4	menu.analyze	分析	
+C5	menu.view	视图	
+C6	menu.settings	设置	
+C7	menu.personalize	个性化…	
+C8	menu.about	关于 Kagami Studio…	
+C9	settings.title	设置	
+C10	settings.cat.language	语言	
+C11	settings.cat.keys	快捷键	
+C12	settings.cat.pitch	音高模型	
+C13	settings.cat.memory	内存	
+C14	settings.cat.test	测试与日志	
+C15	lang.title	界面语言	
+C16	lang.hint	切换后立即生效。翻译覆盖菜单、设置和通用按钮；正文与提示缺失时显示中文原文。	
+C17	lang.packHint	语言包是可插拔的：把一个新的语言包文件放进 src/i18n/packs/ 就会出现在上面这份列表里。	
+C18	lang.current	当前语言	
+C19	keys.title	快捷键写法	
+C20	keys.hint	只影响菜单和提示里显示的写法，不影响实际按键 —— 两种写法在哪个平台都能用。	
+C21	keys.auto	自动	
+C22	keys.autoFollow	跟随系统	
+C23	keys.autoOff	关	
+C24	keys.current	当前判断为：{platform}	
+C25	pitch.title	音高模型	
+C26	pitch.hint	影响「识别人声音高线」用哪个 CREPE 模型。快和准的参数量差 45 倍；以前按有没有显卡自动选，现在可以手动指定。	
+C27	pitch.auto	自动	
+C28	pitch.autoHint	跟随显卡	
+C29	pitch.tiny	快速	
+C30	pitch.tinyHint	0.49M 参数	
+C31	pitch.full	精确	
+C32	pitch.fullHint	22.2M 参数	
+C33	mem.title	内存墙	
+C34	mem.hint	给本程序设一个内存上限。超过时自动取消正在跑的分轨任务，子进程退出后内存会整块还给系统。只影响本程序自己启动的进程，不会碰别的软件。	
+C35	mem.enable	启用内存墙	
+C36	mem.limit	最大空余内存控制	
+C37	mem.unset	未设置	
+C38	mem.recommend	用推荐值（{value}）	
+C39	mem.current	当前内存	
+C40	mem.total	系统总内存	
+C41	mem.available	系统空余	
+C42	mem.self	本程序占用	
+C43	mem.children	（主进程 {self} + {count} 个子进程）	
+C44	mem.limitRow	上限	
+C45	mem.disabled	未启用	
+C46	mem.over	已超过上限，后台会取消分轨任务。	
+C47	mem.history	触发记录（{count} 次）	
+C48	mem.readError	读不到后端的内存状态（后端没跑，或是平板连接 PC 的模式）	
+C49	mem.writeError	写入设置失败：{error}	
+C50	mem.scaleMin	512 MB	
+C51	mem.scaleMax	{value}（本机总量）	
+C52	test.title	测试与日志	
+C53	test.mode	测试模式	
+C54	test.modeHint	后台记录日志与控制台输出，重启 App 后记录仍在	
+C55	test.openLog	查看日志（{count} 条）	
+C56	common.close	关闭	
+C57	common.done	完成	
+C58	common.reset	恢复默认	
+
+
+## D 段追加：新增文案（D1 起）
+
+
+## D 段追加：新增文案（D1 起）
+
+## D 段追加：新增文案（D1 起）
+
+## D 段追加：新增文案（D1 起）
+
+## D 段追加：新增文案（D1 起）
+
+D1	连不上分析后端，无法解码这个格式	audio/clip.ts:32	
+D4	实时变速出错	audio/engine.ts:375	
+D5	找不到通道的原生输入	audio/engine.ts:684	
+D7	分轨失败	audio/stems.ts:114	
+D8	下载「{0}」失败（HTTP {1}）	audio/stems.ts:125	
+D10	页面出错	components/ErrorBoundary.tsx:19	
+D11	页面出错了	components/ErrorBoundary.tsx:34	
+D12	播放已经停止。把下面的出错信息复制给开发者，可以帮忙找到原因；点「重新加载」回到页面（载入的音频需要重新拖进来）。	components/ErrorBoundary.tsx:35	
+D13	重新加载	components/ErrorBoundary.tsx:39	
+D14	复制出错信息	components/ErrorBoundary.tsx:42	
+D16	找不到这一组的原始音频	daw/ops.ts:91	
+D17	找不到这一组的音频	daw/ops.ts:517	
+D19	会话还没准备好	daw/Session.tsx:136	
+D20	useSession 必须在 SessionProvider 里用	daw/sessionContext.ts:85	
+D21	小角色加载失败	mascots/MascotStage.tsx:24	
+D22	读取分轨失败（HTTP {0}）	platform/nativeStems.ts:91	
+D23	已取消	platform/nativeStems.ts:172	
+D24	本机分轨没有产出任何轨道	platform/nativeStems.ts:182	
+D25	读取自动保存失败	project/autosave.ts:80	
+D26	自动保存失败	project/autosave.ts:154	
+D27	打不开这个文件：它不是有效的 Kagami 工程文件（.kagami）	project/projectFile.ts:136	
+D28	这不是 Kagami 工程文件：里面没有 project.json	project/projectFile.ts:139	
+D29	工程文件损坏：project.json 不是有效的 JSON	project/projectFile.ts:151	
+D30	这不是 Kagami 工程文件	project/projectFile.ts:153	
+D31	这个工程文件是更新版本的 Kagami Studio 保存的（格式版本 {0}），请先更新	project/projectFile.ts:155	
+D32	工程文件不完整：缺少 {0}	project/projectFile.ts:174	
+D33	工程文件损坏：工程描述不完整	project/projectFile.ts:184	
+D34	工程里的音频「{0}」解码失败	project/projectFile.ts:198	
+D35	工程文件损坏：缺少速度或拍号	project/projectFile.ts:215	
+D36	关于	ui/About.tsx:45	
+D38	这是内部测试版本，功能和数据格式仍可能变动。请勿用于正式交付。	ui/About.tsx:63	
+D39	给主唱 / 唱见的扒歌工作台。分轨、变速、变调、和弦、人声音高线都在本机完成。	ui/About.tsx:66	
+D40	同时提供 Windows 桌面版和安卓平板版，两边共用同一份界面。	ui/About.tsx:68	
+D41	源码（GitHub）	ui/About.tsx:73	
+D42	AGPL-3.0 / 商业许可	ui/About.tsx:77	
+D43	更新日志	ui/About.tsx:82	
+D45	速度	ui/Arrange.tsx:306	
+D46	把音频拖进窗口，或用「文件 → 导入音频」	ui/Arrange.tsx:326	
+D47	取平均	ui/Arrange.tsx:1015	
+D48	渐变	ui/Arrange.tsx:1018	
+D50	敲击测速	ui/ControlBar.tsx:232	
+D51	和弦名	ui/editors/ChordEditor.tsx:64	
+D52	级数	ui/editors/ChordEditor.tsx:67	
+D53	移调	ui/editors/ChordEditor.tsx:71	
+D55	对齐到拍	ui/editors/ChordEditor.tsx:78	
+D56	还没有和弦。点「识别和弦」，结果会按小节排在这里，也会显示在编排区上方的和弦轨。	ui/editors/ChordEditor.tsx:84	
+D57	未知	ui/editors/ChordEditor.tsx:136	
+D58	先导入音频。Flex 按音频组工作：主音轨和它的分轨用同一套 Flex。	ui/editors/FlexEditor.tsx:31	
+D59	在片段上显示标记	ui/editors/FlexEditor.tsx:47	
+D61	灵敏度与量化	ui/editors/FlexEditor.tsx:60	
+D63	量化到网格	ui/editors/FlexEditor.tsx:87	
+D64	复原	ui/editors/FlexEditor.tsx:88	
+D65	跟随项目速度（变速）	ui/editors/FlexEditor.tsx:97	
+D67	提前 0.1 秒	ui/editors/LyricsEditor.tsx:126	
+D68	推后 0.1 秒	ui/editors/LyricsEditor.tsx:129	
+D69	原文	ui/editors/LyricsEditor.tsx:141	
+D70	译文	ui/editors/LyricsEditor.tsx:148	
+D71	注音	ui/editors/LyricsEditor.tsx:155	
+D72	清空	ui/editors/LyricsEditor.tsx:162	
+D74	打点：把播放头的时间给选中的那句，然后选到下一句，一路按下去 · Ctrl / Shift 单击多选	ui/editors/LyricsEditor.tsx:167	
+D75	接在后面	ui/editors/LyricsEditor.tsx:187	
+D77	译	ui/editors/LyricsEditor.tsx:257	
+D78	设到播放头	ui/editors/LyricsEditor.tsx:305	
+D80	踩在拍上	ui/editors/MetronomeEditor.tsx:89	
+D81	提前一拍	ui/editors/MetronomeEditor.tsx:90	
+D82	恢复默认	ui/editors/MetronomeEditor.tsx:93	
+D84	导入音频后，每条轨会在这里有一条通道	ui/editors/Mixer.tsx:74	
+D85	导出	ui/editors/Mixer.tsx:163	
+D87	音符块	ui/editors/PitchEditor.tsx:439	
+D88	跟随播放	ui/editors/PitchEditor.tsx:443	
+D89	还没有音高线。点「识别人声音高线」：先分轨（或者一键扒歌）再识别会准很多。橙色的线是歌里人声的音高，方块是按半音归好的音。	ui/editors/PitchEditor.tsx:500	
+D90	也可以按左下角的 ● 跟着伴奏唱一段，青色的线是你自己唱的音高，和原唱对比着练。	ui/editors/PitchEditor.tsx:502	
+D93	● 从播放头开始跟着伴奏录，再按一下停	ui/editors/PitchEditor.tsx:555	
+D94	段落标记	ui/editors/SectionsEditor.tsx:39	
+D95	+ 在播放头加	ui/editors/SectionsEditor.tsx:42	
+D96	把播放头放到主歌、副歌开始的地方，点「+ 在播放头加」。标好后在标尺上点名字就能跳过去。	ui/editors/SectionsEditor.tsx:47	
+D97	+ 存选区	ui/editors/SectionsEditor.tsx:94	
+D98	在编排区里选一段（或用底部的小节选择），点「+ 存选区」，之后就能在这几条循环之间来回切。	ui/editors/SectionsEditor.tsx:99	
+D100	现在	ui/editors/SectionsEditor.tsx:141	
+D101	当前段落：	ui/editors/SectionsEditor.tsx:144	
+D102	循环：	ui/editors/SectionsEditor.tsx:147	
+D104	平均速度	ui/editors/TempoEditor.tsx:79	
+D105	估计拍号	ui/editors/TempoEditor.tsx:83	
+D106	速度倍数	ui/editors/TempoEditor.tsx:88	
+D107	应用为速度轨道（跟随这首歌）	ui/editors/TempoEditor.tsx:98	
+D109	取整	ui/editors/TempoEditor.tsx:107	
+D110	项目速度（手动）	ui/editors/TempoEditor.tsx:116	
+D111	← 网格挪 1 拍	ui/editors/TempoEditor.tsx:146	
+D112	网格挪 1 拍 →	ui/editors/TempoEditor.tsx:149	
+D113	把播放头处设为小节首拍	ui/editors/TempoEditor.tsx:154	
+D114	转为固定速度（平均，取整）	ui/editors/TempoEditor.tsx:158	
+D115	转为速度轨道（逐拍调整）	ui/editors/TempoEditor.tsx:160	
+D116	基本拍号	ui/editors/TempoEditor.tsx:170	
+D118	从第	ui/editors/TempoEditor.tsx:220	
+D119	小节起换成	ui/editors/TempoEditor.tsx:229	
+D120	添加拍号变化	ui/editors/TempoEditor.tsx:232	
+D121	片段	ui/Inspector.tsx:66	
+D122	源内起点	ui/Inspector.tsx:69	
+D123	秒	ui/Inspector.tsx:82	
+D124	源内终点	ui/Inspector.tsx:85	
+D125	时长	ui/Inspector.tsx:101	
+D126	时间线	ui/Inspector.tsx:109	
+D128	声像	ui/Inspector.tsx:130	
+D129	点一条轨	ui/Inspector.tsx:146	
+D130	许可证	ui/LicenseView.tsx:20	
+D131	本项目的许可证	ui/LicenseView.tsx:27	
+D132	第三方组件声明	ui/LicenseView.tsx:34	
+D133	模型 / 依赖	ui/LicenseView.tsx:36	
+D135	项目仓库	ui/LicenseView.tsx:48	
+D136	日志	ui/LogViewer.tsx:73	
+D138	全部	ui/LogViewer.tsx:86	
+D139	只看错误	ui/LogViewer.tsx:92	
+D140	导出文件	ui/LogViewer.tsx:99	
+D141	● 未保存	ui/MenuBar.tsx:251	
+D143	个性化	ui/quickActions.tsx:360	
+D144	勾选的按钮会出现在菜单栏右侧，竖线	ui/quickActions.tsx:368	
+D145	之后。	ui/quickActions.tsx:369	
+D146	小节 1.1.1	ui/quickActions.tsx:394	
+D147	菜单栏左上角、「文件」菜单顶部和「关于」里都用这个图标；在平板上还会同步成桌面图标。 小螃蟹在浅色主题下会换成蓝紫色版本。切换桌面图标时系统会短暂回到桌面， 点一下图标重新打开即可。	ui/quickActions.tsx:436	
+D148	完成	ui/quickActions.tsx:450	
+D149	找不到这首歌	ui/tasks.ts:162	
+
+## D 段追加：新增文案（D150 起）
+
+D150	版本	ui/About.tsx:55	
+D151	条轨	ui/Arrange.tsx:291	
+D152	起于第	ui/Arrange.tsx:1087	
+D153	· 还原	ui/ControlBar.tsx:208	
+D154	现在是	ui/editors/ChordEditor.tsx:77	
+D155	个标记 ·	ui/editors/FlexEditor.tsx:51	
+D156	个已移动	ui/editors/FlexEditor.tsx:51	
+D157	强度	ui/editors/FlexEditor.tsx:82	
+D158	选中	ui/editors/LyricsEditor.tsx:125	
+D159	句	ui/editors/LyricsEditor.tsx:125	
+D160	已隐藏	ui/editors/LyricsEditor.tsx:166	
+D161	句 ·	ui/editors/LyricsEditor.tsx:166	
+D162	还没有歌词。点「粘贴歌词」，或者用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后选中第一句，放歌，每句开始唱的时候按一下	ui/editors/LyricsEditor.tsx:198	
+D163	，就对好时间了。	ui/editors/LyricsEditor.tsx:198	
+D164	步进图案（	ui/editors/MetronomeEditor.tsx:74	
+D165	跟着节拍器敲这里（	ui/editors/MetronomeEditor.tsx:135	
+D166	用	ui/editors/PitchEditor.tsx:436	
+D167	预备录音	ui/editors/PitchEditor.tsx:541	
+D168	并入「	ui/editors/PitchEditor.tsx:549	
+D169	」轨	ui/editors/PitchEditor.tsx:549	
+D170	拍 ·	ui/editors/TempoEditor.tsx:70	
+D171	用平均速度对齐（	ui/editors/TempoEditor.tsx:103	
+D172	第	ui/editors/TempoEditor.tsx:198	
+D173	小节起	ui/editors/TempoEditor.tsx:198	
+D174	轨道：	ui/Inspector.tsx:121	
+D175	许可证文本没有随构建一起打包。完整内容见安装目录下的	ui/LicenseView.tsx:44	
+D176	文件，或	ui/LicenseView.tsx:44	
+D177	条	ui/LogViewer.tsx:74	
+D178	个错误	ui/LogViewer.tsx:75	
+
+## D 段追加：新增文案（D179 起）
+
+D179	发现新版本 {0}{1}{2}	app/update.ts:63	
+D180	项目速度已跟随「{0}」{1}。打开这条轨的 Flex 后，改速度音频会跟着变	daw/ops.ts:157	
+D181	还没保存成文件的	project/autosave.ts:104	
+D182	上次的工程	project/autosave.ts:111	
+D183	已恢复上次的工程。有{0}更改	project/autosave.ts:104	
+D184	工程	project/projectFile.ts:131	
+D185	（旧版工程，已转换）	project/projectFile.ts:141	
+D186	正在打开{0}…	project/projectFile.ts:131	
+D187	已打开{0}{1}	project/projectFile.ts:141	
+D188	（右键删除）	ui/Arrange.tsx:1061	
+D189	调性（和弦识别得出）。♭ / ♯ 升降调：整首歌的音高变、速度不变，节拍器不变，导出也会移调{0}	ui/ControlBar.tsx:188	
+D190	时间线上 {0} 秒，约 {1} 小节{2}	ui/Inspector.tsx:102	
+D191	 - 循环	ui/MenuBar.tsx:344	
+D192	大调	ui/music.ts:21	
+D193	小调	ui/music.ts:21	
+D194	升	ui/music.ts:25	
+D195	降	ui/music.ts:25	
+D196	打开	ui/SideTab.tsx:25	
+D197	{0}拍号 {1}/{2}	ui/tasks.ts:177	
+D198	，跟随速度	ui/TrackHeader.tsx:110	
+D199	音量 {0}（双击回到 0）	ui/TrackHeader.tsx:100	
+
+## D 段追加：新增文案（D200 起）
+
+D200	紧凑	ui/density.ts:47	
+D201	字号不变，间距收窄，一屏放更多内容	ui/density.ts:47	
+D202	常规	ui/density.ts:48	
+D203	默认间距	ui/density.ts:48	
+D204	宽松	ui/density.ts:49	
+D205	间距加大，点起来更从容	ui/density.ts:49	
+D206	默认配色，适合暗环境	ui/themes/packs/dark.ts:7	
+D207	樱花	ui/themes/packs/sakura.ts:14	
+D208	示例主题：粉紫浅底，演示「一个文件加一套主题」	ui/themes/packs/sakura.ts:15	
+
+## D 段追加：新增文案（D209 起）
+
+D209	保存失败	ui/theme.ts:169	
+D210	文件内容必须是一个 JSON 对象	ui/themes/customThemes.ts:54	
+D211	id 必须是字母开头的字母 / 数字 / 下划线 / 连字符，不超过 41 个字符	ui/themes/customThemes.ts:60	
+D212	label 不能为空，且不超过 40 字	ui/themes/customThemes.ts:68	
+D213	hint 不超过 200 字	ui/themes/customThemes.ts:72	
+D214	dark 必须是 true 或 false（深色 / 浅色）	ui/themes/customThemes.ts:76	
+D215	tokens 不能为空（至少给 --bg1 和 --accent）	ui/themes/customThemes.ts:81	
+D216	「{0}」是内置主题，换一个 id 再试	ui/themes/customThemes.ts:63	
+D217	变量名「{0}」不合法：必须以 -- 开头，只含字母、数字和连字符	ui/themes/customThemes.ts:85	
+D218	变量「{0}」的值不合法（不能含分号 / 花括号 / 换行，长度 ≤ 80）	ui/themes/customThemes.ts:88	
+D219	主题包太大（{0} KB），上限 {1} KB	ui/themes/customThemes.ts:95	
+D221	存不进本地存储：{0}	ui/themes/customThemes.ts:136	
+
+## D 段追加：新增文案（D222 起）
+
+D222	主题包	plugins/kinds.ts:52	
+D223	语言包	plugins/kinds.ts:53	
+D224	format 必须是正整数	plugins/manifest.ts:35	
+D225	type 必须是字符串	plugins/manifest.ts:48	
+D226	version 必须是字符串	plugins/manifest.ts:60	
+D227	这个包的格式版本是 {0}，需要更新版本的 Kagami Studio（当前支持 {1}）	plugins/manifest.ts:40	
+D228	这是「{0}」，不是「{1}」，请到对应的导入入口	plugins/manifest.ts:53	
+D229	压缩包里没有 manifest.json（它要放在包的根目录）	plugins/package.ts:144	
+D230	这个 .zip 文件不是有效的 ZIP 压缩包（可能损坏了）	plugins/package.ts:183	
+D231	压缩包里文件太多（超过 {0} 个）	plugins/package.ts:73	
+D232	压缩包解压后太大（超过 {0} MB）	plugins/package.ts:78	
+D233	不是有效的压缩包：{0}	plugins/package.ts:87	
+D234	{0} 不是 UTF-8 文本：{1}	plugins/package.ts:100	
+D235	{0} 不是有效的 JSON：{1}	plugins/package.ts:107	
+D236	{0} 的内容必须是一个 JSON 对象	plugins/package.ts:110	
+D237	插件包太大（{0} KB），上限 {1} MB	plugins/package.ts:169	
+D238	读不了这个文件：{0}	plugins/package.ts:177	
+D239	manifest.json 缺 format 和 type（主题包的 zip 里必须写这两个字段）	ui/themes/customThemes.ts:129	
+
+## D 段追加：新增文案（D240 起）
+
+D240	code 必须是 de、pt-BR 这样的语言标签	i18n/customPacks.ts:61	
+D241	nativeName 不能为空，且不超过 40 字	i18n/customPacks.ts:69	
+D242	messages 不能为空（菜单栏、设置面板的文案）	i18n/customPacks.ts:76	
+D243	ui 里的每个值都必须是字符串	i18n/customPacks.ts:82	
+D244	dir 只能是 'ltr' 或 'rtl'	i18n/customPacks.ts:89	
+D245	manifest.json 缺 format 和 type（语言包的 zip 里必须写这两个字段）	i18n/customPacks.ts:116	
+D246	「{0}」是内置语言，换一个 code 再试	i18n/customPacks.ts:64	
+D247	语言包太大（{0} KB），上限 {1} KB	i18n/customPacks.ts:97	
+D248	useT 必须在 I18nProvider 里用	i18n/index.tsx:171	
+D249	useLang 必须在 I18nProvider 里用	i18n/index.tsx:180	
+
+## D 段追加：新增文案（D250 起）
+
+D250	无法访问麦克风：未授权或未检测到设备	audio/loopback.ts:26	
+D251	未检测到测试音，请确认使用扬声器并提高音量后重试	audio/loopback.ts:27	
+D252	电子音	audio/metronome.ts:36	
+D253	木鱼	audio/metronome.ts:37	
+D254	滴答	audio/metronome.ts:38	
+D255	鼓边	audio/metronome.ts:39	
+D256	默认	audio/metronome.ts:113	
+D257	只响拍子	audio/metronome.ts:114	
+D258	只响细分	audio/metronome.ts:115	
+D259	点击格子可在静音、弱、拍、重音四档间循环切换并试听；按住拖动可连续涂成同一档，方向键移动焦点，空格或回车切换档位。	ui/editors/editorHelp.ts:71	
+D260	图案长度可选 1、2、4 小节，多小节图案按小节顺序循环。模板提供「只响拍子」与「只响细分」两种快捷设置。	ui/editors/editorHelp.ts:72	
+D261	Swing 比例用于调节每对细分第二步的延后程度，0% 为平直；音色可选电子音、木鱼、滴答、鼓边。	ui/editors/editorHelp.ts:73	
+D262	拍号发生变化的小节使用默认图案。节拍器音量在调音台的「节拍器」通道中调整。	ui/editors/editorHelp.ts:74	
+D263	输出延迟补偿	ui/editors/editorHelp.ts:79	
+D264	蓝牙耳机等设备可能产生 0.1–0.3 秒的延迟。该值用于将播放线、格子高亮与录音对齐延后相同时间，使显示与听到的声音一致；不改变音频在时间轴上的位置。	ui/editors/editorHelp.ts:81	
+D265	敲击测量：先播放 2 小节预备拍，再按节拍敲击 10 次（点击按钮，或按空格键 / T 键）；系统剔除前 2 次预热与离群值后取中位数。	ui/editors/editorHelp.ts:82	
+D266	麦克风回环测量：由扬声器播放测试音并从麦克风采集，用于测量往返延迟，需要授权麦克风并使用扬声器外放。	ui/editors/editorHelp.ts:83	
+D267	系统报告值为浏览器提供的硬件延迟（baseLatency + outputLatency）。实测值按当前设备（采样率与缓冲配置）分别保存，更换设备或修改缓冲后建议重新测量。	ui/editors/editorHelp.ts:84	
+D268	测量失败	ui/editors/MetronomeEditor.tsx:282	
+D269	恢复默认图案（保留当前小节数）	ui/editors/MetronomeEditor.tsx:314	
+D270	更多设置	ui/editors/MetronomeEditor.tsx:354	
+D271	图案长度（小节）	ui/editors/MetronomeEditor.tsx:356	
+D272	图案长度	ui/editors/MetronomeEditor.tsx:358	
+D273	节拍器音色	ui/editors/MetronomeEditor.tsx:368	
+D274	音色	ui/editors/MetronomeEditor.tsx:373	
+D275	Swing 比例：越大，每对细分的第二步越靠后；0 为平直	ui/editors/MetronomeEditor.tsx:384	
+D276	只保留拍子	ui/editors/MetronomeEditor.tsx:409	
+D277	只保留细分	ui/editors/MetronomeEditor.tsx:409	
+D278	使用浏览器报告的硬件延迟	ui/editors/MetronomeEditor.tsx:460	
+D279	使用上一次的实测值	ui/editors/MetronomeEditor.tsx:464	
+D280	由扬声器播放测试音并由麦克风采集，测量往返延迟（需使用扬声器）	ui/editors/MetronomeEditor.tsx:473	
+D281	正在测量…	ui/editors/MetronomeEditor.tsx:475	
+D282	麦克风回环测量	ui/editors/MetronomeEditor.tsx:475	
+D283	第 {0} 小节第 {1} 拍第 {2} 步，{3}	ui/editors/MetronomeEditor.tsx:332	
+D284	{0} 小节	ui/editors/MetronomeEditor.tsx:363	
+D285	按节拍敲击（{0}/{1}）	ui/editors/MetronomeEditor.tsx:442	
+D286	已测得 {0} ms（有效 {1} 次，去除预热 {2} 次、离群 {3} 次，波动 ±{4} ms）	ui/editors/MetronomeEditor.tsx:451	
+D287	结果波动较大（±{0} ms），未应用，请重新测量	ui/editors/MetronomeEditor.tsx:452	
+D288	系统报告 {0} ms · 实测 {1}	ui/editors/MetronomeEditor.tsx:459	
+D289	麦克风回环测得 {0} ms	ui/editors/MetronomeEditor.tsx:477	
+D290	模板	ui/editors/MetronomeEditor.tsx:404	
+D291	预备 2 小节后开始计数	ui/editors/MetronomeEditor.tsx:432	
+D292	也可按空格键或 T 键	ui/editors/MetronomeEditor.tsx:444	
+D293	重新测量	ui/editors/MetronomeEditor.tsx:454	
+D294	使用系统值	ui/editors/MetronomeEditor.tsx:460	
+D295	使用实测值	ui/editors/MetronomeEditor.tsx:464	
+
+## D 段追加：新增文案（D296 起）
+
+D296	步进图案（{0}/{1}）	ui/editors/MetronomeEditor.tsx:295	
+
+## D 段追加：新增文案（D297 起）
+
+D297	节拍器音量（调音台的节拍器通道同步）	ui/editors/MetronomeEditor.tsx:385	
+D298	音量	ui/editors/MetronomeEditor.tsx:400	
+
+## D 段追加：新增文案（D299 起）
+
+D299	功能包缺少 id	features/featurePack.ts:24	
+D300	manifest.json 缺 format 和 type（功能包的 zip 里必须写这两个字段）	features/featurePack.ts:38	
+D301	当前版本没有「{0}」这个功能包，可能需要更新 Kagami Studio	features/featurePack.ts:26	
+D302	存不进本地存储	features/store.ts:73	
+D303	功能包	plugins/kinds.ts:55	
+D304	模板提供「只响拍子」与「只响细分」两种快捷设置；音色可选电子音、木鱼、滴答、鼓边。	ui/editors/editorHelp.ts:72	
+D305	在「设置 → 功能包」安装功能包后，节拍器会出现对应的附加参数。	ui/editors/editorHelp.ts:73	
+D306	系统报告值为浏览器提供的硬件延迟（baseLatency + outputLatency）。	ui/editors/editorHelp.ts:83	
+
+## D 段追加：新增文案（D307 起）
+
+D307	选中 {0} 句	ui/editors/LyricsEditor.tsx:126	
+D308	已隐藏 {0} 句	ui/editors/LyricsEditor.tsx:176	
+
+## D 段追加：新增文案（D309 起）
+
+D309	稍后	app/update.ts:65	Later
+D310	后台下载，完成后询问是否重启	app/update.ts:67	Downloading in the background; you will be asked whether to restart when it finishes
+D311	立即重启	app/update.ts:76	Restart now
+D312	下载更新失败：无法连接后台	app/update.ts:98	Update download failed: cannot reach the server
+D313	更新下载失败：{0}	app/update.ts:62	Update download failed: {0}
+D314	新版本 {0} 已下载完成，重启后生效（工程会自动保存）	app/update.ts:73	New version {0} is downloaded — restart the app to switch to it (the project is saved automatically)
+D315	发现新版本 {0}：本次更新涉及 Python / PyTorch 等运行环境，需要重新下载完整包{1}	app/update.ts:82	New version {0} available — this update changes the runtime environment such as Python / PyTorch, so the full package has to be downloaded again{1}
+D316	无法连接分析后端，请确认后端已启动（见 README）	audio/api.ts:5	Cannot reach the analysis backend. Make sure it is running (see README).
+D317	无法连接分析后端，无法解码此格式	audio/clip.ts:33	Cannot reach the analysis backend to decode this format
+D318	未获得麦克风权限：请在浏览器地址栏左侧允许使用麦克风后重试	audio/recorder.ts:105	No microphone permission: allow microphone access in the address bar and try again
+D319	未录到声音（播放尚未开始即已停止）	audio/recorder.ts:196	Nothing recorded (did it stop before playback started?)
+D320	无法打开麦克风：{0}	audio/recorder.ts:105	Cannot open the microphone: {0}
+D321	页面出现错误	components/ErrorBoundary.tsx:34	The page hit an error
+D322	播放已停止。请将下方错误信息复制给开发者以便定位原因；点击「重新加载」返回页面（已载入的音频需重新拖入）。	components/ErrorBoundary.tsx:35	Playback stopped. Copy the error below to the developer to help find the cause; click “Reload” to return to the page (imported audio must be dropped in again).
+D323	此位置已有标记	daw/markers.ts:41	There is already a marker here
+D324	请先在编排区选择一段，再保存为循环	daw/markers.ts:105	Select a range in the arrangement first, then save it as a loop
+D325	未找到该音频组的原始音频	daw/ops.ts:94	Cannot find the original audio for this group
+D326	拍点太少，无法生成速度轨道	daw/ops.ts:153	Too few beats — cannot build a tempo track
+D327	选区过短：至少需要一拍	daw/ops.ts:350	Selection too short: at least one beat
+D328	选区过短：至少需要两拍	daw/ops.ts:360	Selection too short: at least two beats
+D329	正在识别和弦…（先分轨可提高准确度）	daw/ops.ts:499	Detecting chords… (more accurate after separation)
+D330	未找到该音频组的音频	daw/ops.ts:520	Cannot find the audio for this group
+D331	原始音频（未分轨，伴奏会干扰，建议先分轨）	daw/ops.ts:521	Original audio (no separation — the backing track interferes; separating first is much more accurate)
+D332	没有可合并的片段：需要选中同一轨上首尾相接、来自同一段音频的片段	daw/ops.ts:685	No regions to join: select adjacent regions on the same track that come from the same audio
+D333	项目速度已设为跟随「{0}」{1}。开启该轨的 Flex 后，修改速度时音频将跟随变速	daw/ops.ts:157	Project tempo now follows “{0}”{1}. Turn on Flex for this track and the audio follows tempo changes
+D334	选区速度已统一为 {0} BPM	daw/ops.ts:353	Tempo in the selection flattened to {0} BPM
+D335	已按平均速度 {0} BPM 对齐「{1}」：每一拍已对齐到网格，之后修改速度时音频将跟随变速	daw/ops.ts:412	Aligned “{1}” to the average tempo {0} BPM: every beat is pulled onto the grid, and the audio follows later tempo changes
+D336	「{0}」Flex 已开，跟随速度：修改速度轨后，这首歌将随之变速（音高不变）	daw/ops.ts:430	“{0}” Flex on, follows tempo: change the tempo on the tempo track and this song speeds up or slows down (pitch unchanged)
+D337	已将{0}（{1} 秒）放入「{2}」轨	daw/ops.ts:624	Placed {0} ({1} s) on the “{2}” track
+D338	manifest.json 缺少 format 和 type（功能包 zip 中必须包含这两个字段）	features/featurePack.ts:38	manifest.json is missing format and type (both are required in a feature pack zip)
+D339	当前版本不包含「{0}」功能包，可能需要更新 Kagami Studio	features/featurePack.ts:26	This version doesn\'t include the "{0}" feature pack; updating Kagami Studio may help
+D340	无法写入本地存储	features/store.ts:73	Couldn\'t save to local storage
+D341	manifest.json 缺少 format 和 type（语言包 zip 中必须包含这两个字段）	i18n/customPacks.ts:116	manifest.json is missing format and type (both fields are required in a language pack zip)
+D342	「{0}」是内置语言，请更换 code 后重试	i18n/customPacks.ts:64	“{0}” is a built-in language; try another code
+D343	无法写入本地存储：{0}	i18n/customPacks.ts:144	Could not save to local storage: {0}
+D344	本机分轨未产出任何轨道	platform/nativeStems.ts:182	On-device separation produced no tracks
+D345	这是「{0}」，不是「{1}」，请使用对应的导入入口	plugins/manifest.ts:53	This is a “{0}”, not a “{1}”; use the matching import entry
+D346	压缩包中没有 manifest.json（需置于包的根目录）	plugins/package.ts:144	The archive has no manifest.json (it must be at the package root)
+D347	该 .zip 文件不是有效的 ZIP 压缩包（可能已损坏）	plugins/package.ts:183	This .zip file is not a valid ZIP archive (it may be corrupted)
+D348	无法读取该文件：{0}	plugins/package.ts:177	Cannot read this file: {0}
+D349	正在恢复上一次的工程…	project/autosave.ts:89	Restoring the last project…
+D350	尚未保存到文件的	project/autosave.ts:104	unsaved
+D351	选择位置并保存为 .kagami 文件	project/autosave.ts:106	Choose where to save the .kagami file
+D352	放弃更改	project/autosave.ts:108	Discard
+D353	放弃这些更改并新建空工程	project/autosave.ts:108	Discard these changes and start an empty project
+D354	上一次的工程	project/autosave.ts:111	the last project
+D355	已恢复上一次的工程。有{0}更改	project/autosave.ts:104	Restored the last project. There are {0} changes
+D356	恢复上一次的工程失败：{0}	project/autosave.ts:114	Failed to restore the last project: {0}
+D357	已下载「{0}」（{1} MB）：此浏览器不支持直接写入文件，每次保存将下载一次	project/document.ts:184	Downloaded “{0}” ({1} MB): this browser cannot write files directly, so every save downloads it again
+D358	「{0}」有尚未保存到文件的更改。是否在{1}前保存？	project/document.ts:196	“{0}” has changes not saved to a file. Save before {1}?
+D359	无法打开此文件：它不是有效的 Kagami 工程文件（.kagami）	project/projectFile.ts:136	Cannot open this file: it is not a valid Kagami project (.kagami)
+D360	这不是 Kagami 工程文件：其中没有 project.json	project/projectFile.ts:139	Not a Kagami project: no project.json inside
+D361	有显卡时使用完整模型，仅 CPU 时使用小模型（原有行为）	ui/analysisPrefs.ts:21	Full model when a GPU is present, the small one on CPU (previous behaviour)
+D362	0.49 M 参数，1.9 MB。速度优先，细节较少	ui/analysisPrefs.ts:22	0.49 M params, 1.9 MB. Faster, less detail
+D363	22.2 M 参数，85 MB。识别更精细，CPU 上速度较慢	ui/analysisPrefs.ts:23	22.2 M params, 85 MB. More detail, slower on CPU
+D364	点击和弦跳转；双击修改和弦	ui/arrange/Lanes.tsx:78	Click a chord to jump there; double-click to edit it
+D365	歌词尚未对时间：请在下方「歌词」中打点	ui/arrange/Lanes.tsx:164	Lyrics have no timing yet: tap in the “Lyrics” tab below
+D366	点击句子跳转；左右拖动修改开始时间；双击修改文字	ui/arrange/Lanes.tsx:182	Click a line to jump there; drag horizontally to change its start; double-click to edit the text
+D367	双击某小节，从该处开始更换拍号；右键点击拍号标记可删除	ui/arrange/Lanes.tsx:245	Double-click a bar to change the meter from there; right-click a meter marker to delete it
+D368	无法识别「{0}」；和弦请写为 C、F#m7、Bb/D，或 N 表示无和弦	ui/arrange/Lanes.tsx:68	Cannot read “{0}” — write chords as C, F#m7, Bb/D, or N for no chord
+D369	顶部：点击标记跳转到对应段落（可拖动移动）；中间：拖动设置循环；下方：点击或拖动移动播放头	ui/arrange/Ruler.tsx:80	Top: click a marker to jump there (drag to move it); middle: drag to set the loop; bottom: click or drag to move the playhead
+D370	点击添加速度点，上下拖动速度点可做直线渐变（Option / Alt 点击删除）；横向拖动选择一段，再取平均或渐变；纵向拖动空白处修改一段的速度（Option / Alt 修改整首）。底部的白色竖线为拍点：拖动可修正网格，双击添加一拍	ui/arrange/TempoLane.tsx:165	Click to add a tempo point, drag a point vertically for a straight ramp (Option / Alt-click to delete); drag horizontally to select a range, then average or ramp it; drag vertically on empty space to change a section’s tempo (Option / Alt for the whole song). The white vertical ticks at the bottom are beats: drag to correct the grid, double-click to add a beat
+D371	请再添加一个速度点：两个点之间才能做直线渐变	ui/arrange/TempoLane.tsx:226	Add another tempo point: a straight ramp needs two points
+D372	将选区内的速度统一为平均速度（总时长不变）	ui/arrange/TempoLane.tsx:260	Flatten the tempo in the selection to its average (total length unchanged)
+D373	将选区设为循环	ui/Arrange.tsx:93	Set selection as loop
+D374	将音频拖入窗口，或使用「文件 → 导入音频」	ui/Arrange.tsx:159	Drop audio into the window, or use “File → Import audio”
+D375	一键扒歌：识别速度并设为项目速度（网格与节拍器随之同步），再分离为六轨（人声、鼓、贝斯、吉他、钢琴、其他），最后基于人声分轨识别人声音高线	ui/ControlBar.tsx:228	Auto-analyze: detect the tempo and set it as the project tempo (grid and metronome follow the song), split into six stems (vocals, drums, bass, guitar, piano, other), then detect the vocal pitch line from the vocal stem
+D376	跟随歌曲敲击，测出速度（设为固定速度）	ui/ControlBar.tsx:232	Tap a few times to the song to measure the tempo (sets a fixed tempo)
+D377	项目速度已改为固定 {0} BPM（原为速度轨道，可撤销）	ui/ControlBar.tsx:98	Project tempo set to a fixed {0} BPM (it was a tempo track; can be undone)
+D378	调性（由和弦识别得出）。♭ / ♯ 升降调：整首歌的音高改变，速度与节拍器不变，导出同样应用移调{0}	ui/ControlBar.tsx:188	Key (from chord detection). ♭ / ♯ transpose: the whole song changes pitch, tempo and metronome stay the same, and exports are transposed too{0}
+D379	当前{0}，点击此处还原为原调	ui/ControlBar.tsx:205	Now {0} — click here to return to the original key
+D380	字号不变，间距收窄，同屏显示更多内容	ui/density.ts:47	Font size unchanged, tighter spacing, more on screen
+D381	间距加大，操作更从容	ui/density.ts:49	More spacing, easier to tap
+D382	整首歌升降调：播放与导出的音高都会改变，和弦名同步更新	ui/editors/ChordEditor.tsx:72	Transpose the whole song: playback and exports change pitch, and chord names follow
+D383	还没有和弦。点击「识别和弦」，结果会按小节排列在此处，并显示在编排区上方的和弦轨。	ui/editors/ChordEditor.tsx:85	No chords yet. Click “Detect chords”: results are listed here by bar and shown on the chord track above the arrangement.
+D384	Flex 的作用	ui/editors/editorHelp.ts:28	What Flex does
+D385	与 Logic 类似：开启 Flex 后，歌曲及其分轨将跟随速度轨；在速度轨上拖动或修改 BPM 时，速度随之变化而音高保持不变。	ui/editors/editorHelp.ts:30	Like Logic: turn Flex on and this song (including its stems) follows the tempo track. Drag on the tempo track or change the BPM and it speeds up or slows down without changing pitch.
+D386	开（默认）：音频按拍绑定到网格，修改速度时随之变速。关：仅保留手动调整的瞬变标记，不跟随速度（对应 Logic 片段检查器中的「Flex 和跟随」）。	ui/editors/editorHelp.ts:38	On (default): audio is bound to the grid by beat and follows tempo changes. Off: only manually dragged transient markers remain and the region does not follow tempo (Logic’s “Flex & Follow”).
+D387	如需将速度不稳定的歌曲统一为固定速度，请使用「速度与拍子 → 用平均速度对齐」。	ui/editors/editorHelp.ts:39	To turn a drifting song into a steady tempo, use “Tempo & meter → Align to average tempo”.
+D388	模型可能将速度识别为一半或两倍，可用 ×2 / ÷2 修正。	ui/editors/editorHelp.ts:47	The model sometimes hears half or double the tempo — fix it with ×2 / ÷2.
+D389	「对齐」会通过 Flex 将每一拍对齐到固定网格并跟随项目速度：之后修改 BPM，整首歌随之变速。	ui/editors/editorHelp.ts:48	“Align” pulls every beat of the song onto a fixed grid with Flex and follows the project tempo: change the BPM afterwards and the whole song follows.
+D390	在速度轨上上下拖动可修改速度（与 Logic 类似）：默认修改鼠标所在小节，有选区时修改选区，按住 Option / Alt 修改整首。底部的白色竖线为拍点：拖动可修正网格，双击添加一拍，Option / Alt 点击删除。	ui/editors/editorHelp.ts:56	Drag vertically on the tempo track to change tempo (like Logic): by default the bar under the cursor, the selection when there is one, or the whole song with Option / Alt. The white ticks at the bottom are beats: drag to correct the grid, double-click to add a beat, Option / Alt-click to delete one.
+D391	在速度轨上上下拖动可修改整首速度；双击速度轨可转为速度轨道，逐小节修改。	ui/editors/editorHelp.ts:57	Drag vertically on the tempo track to change the whole song’s tempo; double-click the tempo track to convert it into a tempo track and edit bar by bar.
+D392	分轨后识别更准确（会去除人声和鼓）。双击编排区和弦轨上的和弦可手动修改。	ui/editors/editorHelp.ts:90	Detection is more accurate after separation (vocals and drums are removed). Double-click a chord on the chord track to edit it.
+D393	支持的格式：WAV / MP3 / M4A / FLAC / OGG，也可直接拖入 .kagami 工程文件。	ui/editors/editorHelp.ts:102	Supported formats: WAV / MP3 / M4A / FLAC / OGG. You can also drop a .kagami project file directly.
+D394	导入后点击上方「一键扒歌」：自动识别速度并对齐网格，分离为六轨（人声、鼓、贝斯、吉他、钢琴、其他），再基于人声分轨识别人声音高线。	ui/editors/editorHelp.ts:103	After importing, click “Auto-analyze” above: it detects the tempo, aligns the grid, splits into six stems (vocals, drums, bass, guitar, piano, other), then detects the vocal pitch line from the vocal stem.
+D395	段落标记的作用	ui/editors/editorHelp.ts:109	Markers are the song’s map
+D396	标记记录的是「位置」，例如主歌从第 9 小节开始、副歌从第 25 小节开始。标记后标尺上方会出现一条蓝色带，点击名称即可跳转，无需按小节号查找。	ui/editors/editorHelp.ts:111	Markers record positions: the verse starts at bar 9, the chorus at bar 25, and so on. Once set, a blue band appears above the ruler — click a name to jump there instead of counting bars.
+D397	点击列表中某一条的「循环」，会将这一段（至下一条标记为止）设为循环区间，适合标注副歌后反复练习。	ui/editors/editorHelp.ts:112	Click “Loop” on a list entry to set that section (up to the next marker) as the loop range — the most common practice move: mark the chorus and grind it.
+D398	标记随工程保存，在其它设备打开工程后仍然保留。	ui/editors/editorHelp.ts:113	Markers are saved with the project and are still there on another device.
+D399	循环区间的作用	ui/editors/editorHelp.ts:117	Loops are for polishing one section
+D400	可保存多条循环区间，练习时在这些区间之间切换（例如「主歌两遍、副歌五遍」）。	ui/editors/editorHelp.ts:119	You can store several loops and switch between them while practising (for example “verse twice, chorus five times”).
+D401	保存循环前需先在编排区选择一段：拖动标尺中间的带，或使用底部的小节选择。	ui/editors/editorHelp.ts:120	To save a loop, first select a range: drag the band in the middle of the ruler, or use the bar selection at the bottom.
+D402	当前使用的区间会高亮；播放时仅在该区间内循环。	ui/editors/editorHelp.ts:121	The loop in use is highlighted; during playback the transport cycles within it only.
+D403	瞬变标记用于手动微调：打开「在片段上显示标记」（{0}）后，在编排区拖动橙色竖线可移动瞬变，两侧音频将变速不变调地拉伸或压缩；双击片段添加标记，按住 Option / Alt 点击标记可删除。主音轨与分轨同步变化。	ui/editors/editorHelp.ts:31	Transient markers are for fine-tuning by hand: with “Show markers on regions” ({0}) on, drag the orange lines in the arrangement to move transients — the audio on both sides stretches or compresses without changing pitch; double-click a region to add a marker, Option / Alt-click a marker to delete it. The main track and its stems change together.
+D404	开启 Flex 的轨道会跟随速度变化；×2 / ÷2、移动网格、设置小节首拍仅修正网格，不移动音频。均可通过 {0} 撤销。	ui/editors/editorHelp.ts:58	Tracks with Flex on speed up or slow down with the tempo; ×2 / ÷2, moving the grid and setting the downbeat only correct the grid — the audio does not move. All of them can be undone with {0}.
+D405	请先导入音频。Flex 按音频组生效：主音轨及其分轨共用同一套 Flex 设置。	ui/editors/FlexEditor.tsx:31	Import audio first. Flex works per audio group: the main track and its stems share it.
+D406	显示原文（双语 LRC 中每个时间戳的第一行）	ui/editors/LyricsEditor.tsx:144	Show original (the first line at each timestamp in a bilingual LRC)
+D407	显示译文（双语 LRC 中同一时间戳后续的行）	ui/editors/LyricsEditor.tsx:152	Show translation (the lines after the same timestamp in a bilingual LRC)
+D408	显示注音（在正文后括号内写假名，将绘制到汉字上方）	ui/editors/LyricsEditor.tsx:160	Show furigana (write kana in parentheses after the text; it is drawn above the characters)
+D409	清空所有歌词？（可撤销）	ui/editors/LyricsEditor.tsx:169	Clear all lyrics? (can be undone)
+D410	一行一句。也可直接粘贴 LRC（[00:12.34]歌词），将保留时间信息	ui/editors/LyricsEditor.tsx:191	One line per lyric. You can also paste LRC directly ([00:12.34]text) and the timing is kept
+D411	尚未对时间	ui/editors/LyricsEditor.tsx:279	No timing yet
+D412	跳转到此句	ui/editors/LyricsEditor.tsx:279	Jump to this line
+D413	注音预览：在正文后的括号内写假名，将显示在汉字上方	ui/editors/LyricsEditor.tsx:299	Furigana preview: write kana in parentheses after the text and it appears above the characters
+D414	将此句起始时间设为播放头位置（并选中此句）	ui/editors/LyricsEditor.tsx:315	Set this line’s start to the playhead (and select the line)
+D415	在下方插入一句	ui/editors/LyricsEditor.tsx:323	Insert a line after
+D416	删除此句	ui/editors/LyricsEditor.tsx:326	Delete this line
+D417	已对最后一句打点。可在编排区歌词轨上拖动句子微调时间	ui/editors/LyricsEditor.tsx:90	Reached the last lyric line. Drag lines on the lyrics track to fine-tune.
+D418	打点：将播放头时间赋给选中句并自动选中下一句，可连续操作 · Ctrl / Shift 单击多选	ui/editors/LyricsEditor.tsx:179	Tap: give the playhead time to the selected line, then move on to the next line and keep tapping · Ctrl / Shift-click to multi-select
+D419	还没有歌词。点击「粘贴歌词」，或使用「文件 → 导入歌词」导入 LRC / TXT。纯文本歌词导入后会选中第一句，播放歌曲，每句开始演唱时按一下	ui/editors/LyricsEditor.tsx:210	No lyrics yet. Click “Paste lyrics”, or import LRC / TXT with “File → Import lyrics”. After importing plain text, select the first line, start the song and press
+D420	，即可完成时间对齐。	ui/editors/LyricsEditor.tsx:210	as each line begins — the timing is set.
+D421	踩在拍上：高亮当前听到的拍。提前一拍：在当前拍时提前高亮下一格	ui/editors/MetronomeEditor.tsx:291	On the beat: the cell lights up with the click you hear. One beat early: the next cell lights up as a preview
+D422	节拍器音量（与调音台节拍器通道同步）	ui/editors/MetronomeEditor.tsx:371	Metronome volume (synced with the Metronome channel in the mixer)
+D423	敲击测量	ui/editors/MetronomeEditor.tsx:449	Tap along to measure
+D424	导入音频后，每条轨会在此处显示一条通道	ui/editors/Mixer.tsx:75	After importing audio, each track gets a channel here
+D425	未分轨：伴奏会干扰，建议先分轨（或使用「一键扒歌」）	ui/editors/PitchEditor.tsx:433	Not separated: the backing track interferes — separating first (or auto-analysis) is much more accurate
+D426	上下拖动（或滚轮）调整音高范围，双击复位	ui/editors/PitchEditor.tsx:474	Drag vertically (or scroll) to shift the pitch range; double-click to reset
+D427	从播放头开始跟随伴奏录音（实时显示演唱音高）	ui/editors/PitchEditor.tsx:523	Record along with the backing track from the playhead (your pitch is shown live)
+D428	预备 {0} 小节后开始录音（可在「节拍器」中修改）	ui/editors/PitchEditor.tsx:522	Count-in {0} bars before recording (change it in “Metronome”)
+D429	放入编排区的「{0}」轨（位于人声轨下方），与已有录音重叠的部分将被覆盖	ui/editors/PitchEditor.tsx:549	Put it on the “{0}” track in the arrangement (below the vocal track); any overlap there is overwritten
+D430	还没有音高线。点击「识别人声音高线」：先分轨（或使用「一键扒歌」）可提高识别准确度。橙色线为歌曲人声音高，方块为按半音归类的音符。	ui/editors/PitchEditor.tsx:501	No pitch line yet. Click “Detect vocal pitch”: separating first (or Auto-analyze) is much more accurate. The orange line is the vocal pitch; the blocks are notes snapped to semitones.
+D431	也可点击左下角的 ● 跟随伴奏演唱一段，青色线为你自己演唱的音高，可与原唱对比练习。	ui/editors/PitchEditor.tsx:503	You can also press ● at the bottom left and sing along with the backing track — the cyan line is your own pitch, to practise against the original.
+D432	● 从播放头开始跟随伴奏录音，再按一次停止	ui/editors/PitchEditor.tsx:556	● Record along with the backing track from the playhead; press again to stop
+D433	在播放头位置添加标记	ui/editors/SectionsEditor.tsx:42	Add a marker at the playhead
+D434	将编排区中的选区保存为循环	ui/editors/SectionsEditor.tsx:95	Save the arrangement selection as a loop
+D435	切换并从此循环开头播放	ui/editors/SectionsEditor.tsx:108	Switch to this loop and play from its start
+D436	+ 在播放头添加	ui/editors/SectionsEditor.tsx:42	+ Add at playhead
+D437	将播放头移到主歌、副歌开始处，点击「+ 在播放头添加」。标记后在标尺上点击名称即可跳转。	ui/editors/SectionsEditor.tsx:48	Put the playhead where the verse or chorus starts and click “+ Add at playhead”. Once marked, click a name on the ruler to jump there.
+D438	+ 保存选区	ui/editors/SectionsEditor.tsx:95	+ Save selection
+D439	在编排区选择一段（或使用底部的小节选择），点击「+ 保存选区」，之后可在这些循环之间切换。	ui/editors/SectionsEditor.tsx:101	Select a range in the arrangement (or use the bar selection at the bottom) and click “+ Save selection”; then switch between these loops.
+D440	点击修改	ui/editors/TempoEditor.tsx:126	Click to edit
+D441	速度翻倍：每拍拆分为两拍	ui/editors/TempoEditor.tsx:132	Double the tempo: each beat becomes two
+D442	速度减半：两拍合并为一拍	ui/editors/TempoEditor.tsx:135	Halve the tempo: merge two beats into one
+D443	小节线整体前移一拍（第 1 拍提前）	ui/editors/TempoEditor.tsx:138	Shift all bar lines one beat earlier (beat 1 arrives sooner)
+D444	小节线整体后移一拍	ui/editors/TempoEditor.tsx:141	Shift all bar lines one beat later
+D445	将播放头附近的拍设为小节第 1 拍（重拍）	ui/editors/TempoEditor.tsx:146	Treat the beat near the playhead as beat 1 of the bar (downbeat)
+D446	转为速度轨道后，可在编排区速度轨上逐拍拖动	ui/editors/TempoEditor.tsx:152	Once converted to a tempo track, you can drag it beat by beat on the tempo track
+D447	选择一个片段查看详情	ui/Inspector.tsx:116	Select a region to see details
+D448	点击一个片段	ui/Inspector.tsx:116	Click a region
+D449	点击一条轨	ui/Inspector.tsx:146	Click a track
+D450	暂无记录。在「个性化」中开启测试模式后再操作，日志会显示在此处。	ui/LogViewer.tsx:111	Nothing logged yet. Enable test mode in “Personalize”, then use the app and the log appears here.
+D451	无错误。	ui/LogViewer.tsx:112	No errors.
+D452	未找到歌词（内容为空）	ui/lyricsImport.ts:22	No lyrics found (empty?)
+D453	替换现有歌词？（取消则接在后面）	ui/lyricsImport.ts:40	Replace the existing lyrics? (Cancel = append)
+D454	已导入 {0} 句歌词（LRC，带时间）。如与音频存在偏差，可在「歌词」中使用「提前 0.1 秒 / 推后 0.1 秒」微调	ui/lyricsImport.ts:29	Imported {0} lyric lines (LRC, with timing). If they are slightly off the audio, adjust with “Advance / Delay all” in “Lyrics”
+D455	已导入 {0} 句歌词。在「歌词」中选中第一句并播放，每句开始演唱时按 L 打点	ui/lyricsImport.ts:30	Imported {0} lyric lines. Select the first line in “Lyrics”, play the song, and press L as each line starts
+D456	无法读取「{0}」：{1}	ui/lyricsImport.ts:42	Cannot read “{0}”: {1}
+D457	另存为（不含分轨，文件较小）…	ui/MenuBar.tsx:91	Save as (without stems, smaller file)…
+D458	选取框：按小节 / 拍选择跨轨范围，可剪切、拷贝或删除	ui/quickActions.tsx:87	Range tool: select a range by bar / beat (across tracks), then cut, copy or delete
+D459	剪刀工具：点击片段在该处切开	ui/quickActions.tsx:95	Scissors tool: click a region to split it there
+D460	胶水工具：点击片段，与首尾相接的片段合并	ui/quickActions.tsx:103	Glue tool: click a region to join it with an adjacent one
+D461	橡皮擦工具：点击片段删除	ui/quickActions.tsx:111	Eraser tool: click a region to delete it
+D462	勾选的按钮会显示在菜单栏右侧、竖线	ui/quickActions.tsx:370	Checked buttons appear on the right of the menu bar, after the divider bar
+D463	此图标用于菜单栏左上角、「文件」菜单顶部和「关于」窗口；平板设备上还会同步为桌面图标。 小螃蟹图标在浅色主题下会切换为蓝紫色版本。切换桌面图标时，系统会短暂返回桌面， 重新点击图标即可。	ui/quickActions.tsx:445	This icon is used at the top left of the menu bar, at the top of the “File” menu and in “About”; on tablet it also becomes the launcher icon. The crab turns blue-violet in the light theme. Changing the launcher icon briefly returns to the home screen — tap the icon to reopen.
+D464	按小节选区：选中这些小节（所有轨），可进行剪切、拷贝、删除、重复或设为循环	ui/StatusBar.tsx:114	Select by bar: choose these bars (all tracks), then cut, copy, delete, duplicate or set as loop
+D465	滚轮快速选择小节	ui/StatusBar.tsx:134	Scroll wheel to pick bars quickly
+D466	同屏显示更多内容	ui/theme.ts:113	Fits more on one screen
+D467	文字与按钮更大，更易辨认	ui/theme.ts:115	Easier to read, larger buttons
+D468	最早的像素角色；浅色主题下为蓝紫色。平板上会同步为桌面图标	ui/theme.ts:224	The original pixel character; blue-violet in the light theme. Also becomes the launcher icon on tablet
+D469	棱角分明的 K 标，随主题显示黑白或紫白	ui/theme.ts:225	A sharp K, black and white or violet and white to match the theme
+D470	manifest.json 缺少 format 和 type（主题包 zip 中必须包含这两个字段）	ui/themes/customThemes.ts:117	manifest.json is missing format and type (both fields are required in a theme pack zip)
+D471	「{0}」是内置主题，请更换 id 后重试	ui/themes/customThemes.ts:65	“{0}” is a built-in theme; try another id
+D472	示例主题：粉紫浅底；展示如何用单个文件扩展主题	ui/themes/packs/sakura.ts:15	Sample theme: light pink-purple background, showing “one file, one theme”
+D473	按小节 / 拍选择跨轨范围，可剪切、拷贝或删除	ui/tools.ts:6	Select a range by bar / beat (across tracks), then cut, copy or delete
+D474	点击片段在该处切开	ui/tools.ts:7	Click a region to split it there
+D475	点击片段，与首尾相接的片段合并	ui/tools.ts:8	Click a region to join it with an adjacent one
+D476	点击片段删除	ui/tools.ts:10	Click a region to delete it
+D477	Flex 关：点击开启。开启后歌曲将跟随速度轨：修改速度时随之变速（音高不变）	ui/TrackHeader.tsx:111	Flex off: click to enable. Once on, this song follows the tempo track — change the tempo and it speeds up or slows down without changing pitch
+D478	Flex 开{0}（点击关闭；同一首歌的分轨同步）	ui/TrackHeader.tsx:110	Flex on{0} (click to turn off; applies to the song’s stems too)
+
+## D 段追加：新增文案（D479 起）
+
+D479	节拍型	ui/editors/editorHelp.ts:69	Beat pattern
+D480	节拍型（{0}/{1}）	ui/editors/MetronomeEditor.tsx:271	Beat pattern ({0}/{1})
+
+## D 段追加：新增文案（D481 起）
+
+D481	调性与移调	ui/editors/ChordEditor.tsx:136	Key & transposition
+D482	更多操作	ui/editors/ChordEditor.tsx:182	More actions
+
+## D 段追加：新增文案（D483 起）
+
+D483	，拍号 {0}/{1}	daw/ops.ts:163	
+D484	项目速度已设为恒速 {0} BPM{1}。	daw/ops.ts:165	
+D485	应用为项目速度（恒速）	ui/editors/TempoEditor.tsx:108	
+D486	速度模式	ui/editors/TempoEditor.tsx:86	
+D487	恒速	ui/editors/TempoEditor.tsx:88	
+D488	跟随拍点	ui/editors/TempoEditor.tsx:91	

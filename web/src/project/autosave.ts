@@ -6,6 +6,7 @@
  * 音频只在第一次出现时存一次（原始文件原样存，分轨 / 录音存 WAV），之后改工程只更新工程描述，很快。
  */
 import type { Unzipped } from 'fflate'
+import { isGuestActive } from '../collab/flags'
 import type { Session } from '../daw/sessionContext'
 import { docFile, isDirty, save, saveAs, newProject, setDocFile, type ProjectHandle } from './document'
 import { applyProject, projectManifest, sourceBlob, sourcePath, stringifyManifest } from './projectFile'
@@ -58,9 +59,14 @@ const saved = new Set<string>()
 let started = false
 let ready = false
 
-/** 打开网页时调用一次：有上次的工程就恢复。返回是否恢复了 */
+/** 打开网页时调用一次：有上一次的工程就恢复。返回是否恢复了 */
 export async function restoreAutosave(s: Session): Promise<boolean> {
   if (started) return false
+  // 远端查看模式下不把平板本机工程恢复进页面，避免和主机快照混在一起
+  if (isGuestActive()) {
+    ready = true
+    return false
+  }
   started = true
   try {
     return await restore(s)
@@ -86,7 +92,7 @@ async function restore(s: Session): Promise<boolean> {
     setDocFile({ name: meta.name, handle: meta.handle, withStems: meta.withStems })
     return false
   }
-  s.setStatus({ text: '正在恢复上次的工程…', busy: true })
+  s.setStatus({ text: '正在恢复上一次的工程…', busy: true })
   try {
     // 只带上存好了的音频（比如分轨刚算完还没来得及存就刷新了，那几轨就没有，重新分轨就行）
     const audio = manifest.audio ?? {}
@@ -101,17 +107,17 @@ async function restore(s: Session): Promise<boolean> {
     const cur = s.latest()
     if (meta.dirty) {
       cur.setStatus({
-        text: `已恢复上次的工程。有${meta.name ? `没保存到「${meta.name}」的` : '还没保存成文件的'}更改`,
+        text: `已恢复上一次的工程。有${meta.name ? `未保存到「${meta.name}」的` : '尚未保存到文件的'}更改`,
         actions: [
-          { label: '保存', title: meta.name ? `保存到「${meta.name}」` : '选个位置保存成 .kagami 文件', run: () => void save(s.latest()) },
+          { label: '保存', title: meta.name ? `保存到「${meta.name}」` : '选择位置并保存为 .kagami 文件', run: () => void save(s.latest()) },
           { label: '另存为…', run: () => void saveAs(s.latest()) },
-          { label: '不要了', title: '丢掉这些更改，新建一个空工程', run: () => void discard(s.latest()) },
+          { label: '放弃更改', title: '放弃这些更改并新建空工程', run: () => void discard(s.latest()) },
         ],
       })
-    } else cur.setStatus({ text: `已恢复「${meta.name ?? '上次的工程'}」` })
+    } else cur.setStatus({ text: `已恢复「${meta.name ?? '上一次的工程'}」` })
     return true
   } catch (e) {
-    s.setStatus({ text: `恢复上次的工程失败：${(e as Error).message || String(e)}`, error: true })
+    s.setStatus({ text: `恢复上一次的工程失败：${(e as Error).message || String(e)}`, error: true })
     return false
   }
 }
@@ -143,6 +149,8 @@ export function flushAutosave(): void {
 
 async function runAutosave(): Promise<void> {
   if (!getSession || !ready) return
+  // 远端副本不写入平板本机自动保存；断开主机后的刷新会恢复本机原来的工程
+  if (isGuestActive()) return
   if (running) {
     again = true
     return

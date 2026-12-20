@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kagami Studio</string>
+    <string name="title_activity_main">Kagami Studio</string>
+    <string name="package_name">studio.kagami.tablet</string>
+    <string name="custom_url_scheme">studio.kagami.tablet</string>
+</resources>

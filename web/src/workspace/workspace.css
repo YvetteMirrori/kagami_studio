@@ -1,0 +1,889 @@
+/* 模块拖拽移动与设备布局编辑器 */
+
+.module-tab-wrap {
+  display: inline-flex;
+  align-items: stretch;
+  flex: none;
+  min-width: 0;
+}
+
+.module-tab-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  min-height: 1.75rem;
+  padding: 0 0.2rem;
+  border: 1px solid var(--line);
+  border-left: none;
+  border-radius: 0 var(--r6) var(--r6) 0;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.module-tab-grip:hover {
+  color: var(--text);
+  background: var(--bg3);
+}
+
+.module-tab-grip:active {
+  cursor: grabbing;
+}
+
+.module-tab-wrap .side-tab.side-bottom {
+  border-radius: var(--r6) 0 0 var(--r6);
+}
+
+/* —— 拖动时的浮层 —— */
+
+.module-drag-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  pointer-events: none;
+}
+
+.module-drag-edge {
+  position: fixed;
+  pointer-events: none;
+  background: var(--accent);
+  box-shadow: 0 0 28px var(--accent);
+  opacity: 0.88;
+}
+
+.module-drag-edge.edge-left {
+  left: 0;
+  top: 0;
+  width: 9px;
+  height: 100vh;
+}
+
+.module-drag-edge.edge-right {
+  right: 0;
+  top: 0;
+  width: 9px;
+  height: 100vh;
+}
+
+.module-drag-edge.edge-top {
+  left: 0;
+  top: 0;
+  width: 100vw;
+  height: 9px;
+}
+
+.module-drag-edge.edge-bottom {
+  left: 0;
+  bottom: 0;
+  width: 100vw;
+  height: 9px;
+}
+
+.module-drag-edge.blocked {
+  background: var(--line-strong);
+  box-shadow: none;
+  opacity: 0.65;
+}
+
+/* 设备目标卡片放在窗口的安全区域里，替代（而不是取代）桌面端的边缘拖拽。 */
+.module-drop-tray {
+  position: fixed;
+  left: 50%;
+  top: clamp(76px, 13vh, 140px);
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: min(92vw, 760px);
+  pointer-events: none;
+}
+
+.module-drop-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.32);
+}
+
+.module-drop-title-name {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.module-drop-cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  max-width: 100%;
+}
+
+.module-drop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+  max-width: 240px;
+  padding: 0.65rem 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r10);
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.36);
+  pointer-events: auto;
+  user-select: none;
+  touch-action: none;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+
+.module-drop-card.host {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-strong));
+}
+
+.module-drop-card.active {
+  border-color: var(--accent);
+  background: var(--bg2);
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 14px 36px rgb(0 0 0 / 0.42);
+  transform: translateY(-2px);
+}
+
+.module-drop-card.edge-target {
+  border-color: var(--accent);
+  background: var(--bg2);
+}
+
+.module-drop-card-name {
+  overflow: hidden;
+  font-size: var(--font-md);
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.module-drop-card-kind {
+  color: var(--muted);
+  font-size: var(--font-xs);
+}
+
+.module-drag-ghost {
+  position: fixed;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 7rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--r8);
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  transform: translate(14px, 14px);
+}
+
+.module-drag-ghost-label {
+  font-size: var(--font-sm);
+  font-weight: 600;
+}
+
+.module-drag-ghost-sub {
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+
+.module-drag-hint {
+  max-width: min(86vw, 640px);
+  padding: 0.45rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text);
+  font-size: var(--font-sm);
+  text-align: center;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.3);
+}
+
+.module-drag-hint.ready {
+  border-color: var(--accent);
+}
+
+/* —— 主机设置：设备布局 —— */
+
+.layout-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s12);
+}
+
+.layout-canvas {
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r10);
+  background: var(--bg0);
+  touch-action: none;
+  user-select: none;
+}
+
+.layout-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.45;
+  background-image:
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size: 5% 5%;
+}
+
+.layout-device {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: clamp(5px, 0.55vw, 10px);
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r8);
+  background: var(--bg1);
+  color: var(--text);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.22);
+}
+
+.layout-device.host {
+  border-color: var(--accent);
+  background: var(--bg2);
+  cursor: default;
+}
+
+.layout-device.offline {
+  opacity: 0.55;
+}
+
+.layout-device.dragging {
+  z-index: 5;
+  cursor: grabbing;
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+}
+
+.layout-device-head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: clamp(9px, 0.8vw, 12px);
+  min-width: 0;
+}
+
+.layout-device-head strong {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layout-rename {
+  flex: none;
+  padding: 0 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: var(--r4);
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.82em;
+  cursor: pointer;
+}
+
+.layout-rename:hover {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.layout-device-name-input {
+  min-width: 0;
+  max-width: 55%;
+  padding: 0 0.3rem;
+  border: 1px solid var(--accent);
+  border-radius: var(--r4);
+  background: var(--bg0);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+.layout-device-kind {
+  margin-left: auto;
+  flex: none;
+  color: var(--muted);
+  font-size: 0.82em;
+}
+
+.layout-device-meta {
+  color: var(--muted);
+  font-size: clamp(8px, 0.68vw, 10px);
+  line-height: 1.25;
+}
+
+.layout-device-modules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.layout-device-empty {
+  color: var(--muted);
+  font-size: clamp(8px, 0.68vw, 10px);
+}
+
+.layout-module-chip {
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--bg2);
+  color: var(--text-dim);
+  font-size: clamp(8px, 0.66vw, 10px);
+  line-height: 1.4;
+  white-space: nowrap;
+}
+
+.layout-module-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.layout-module-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: var(--font-sm);
+}
+
+.layout-module-owner {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.layout-recall {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r6);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-xs);
+  cursor: pointer;
+}
+
+.layout-recall:hover {
+  border-color: var(--accent);
+  background: var(--bg3);
+}
+
+/* —— 底部模块栏：其它设备上的模块 / 移动提示 —— */
+
+.bottom-tab-list:empty {
+  display: none;
+}
+
+.remote-module-list {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  gap: 0.22rem;
+  max-width: 46vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-left: 0.25rem;
+  border-left: 1px dashed var(--line);
+}
+
+.remote-module-list::-webkit-scrollbar {
+  display: none;
+}
+
+.remote-module-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 16rem;
+  color: var(--text-dim);
+}
+
+.remote-module-tab:hover {
+  color: var(--text);
+}
+
+.remote-module-tab.offline {
+  opacity: 0.62;
+}
+
+.remote-module-device {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--font-xs);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.module-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 2.6rem;
+  z-index: 3100;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  max-width: min(88vw, 700px);
+  padding: 0.5rem 0.65rem 0.5rem 0.9rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--bg1);
+  color: var(--text);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.36);
+  font-size: var(--font-sm);
+  transform: translateX(-50%);
+}
+
+.module-toast-action {
+  flex: none;
+  padding: 0.15rem 0.55rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--font-xs);
+  cursor: pointer;
+}
+
+.module-toast-action:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.module-toast-close {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.4rem;
+  height: 1.4rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.module-toast-close:hover {
+  color: var(--text);
+  background: var(--bg3);
+}
+
+/* ── 远端模块全屏工作台 ────────────────────────────────────────────────
+   访客拥有模块时，隐藏主机编排区，让底部局部的模块页签和编辑器填满
+   剩余高度；它仍然复用 Dock 的握把、长按和右键菜单。点「查看主机编排」
+   切回主机画面时这些规则自动失效。 */
+.remote-stage-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-height: 2rem;
+  border: 1px solid var(--line, #30303a);
+  background: var(--panel-2, #202028);
+  color: var(--text, #eee);
+  border-radius: 999px;
+  padding: 0.28rem 0.75rem;
+  font-size: 0.78rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.remote-stage-toggle:hover {
+  border-color: var(--accent, #8a7dff);
+  color: var(--accent, #b8b0ff);
+}
+.shell.remote-module-stage .main-row {
+  display: none;
+}
+.shell.remote-module-stage .dock-bottom {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.shell.remote-module-stage .dock-bottom .bottom-tabs {
+  position: static;
+  transform: none;
+  align-self: center;
+  order: -1;
+  flex: none;
+  max-width: 100%;
+  margin-top: 0.35rem;
+}
+.shell.remote-module-stage .dock-bottom .bottom-tabs .resize-grip {
+  display: none;
+}
+.shell.remote-module-stage .dock-bottom > .editor-pane {
+  flex: 1;
+  height: auto;
+  min-height: 0;
+}
+
+.layout-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s8);
+  font-size: var(--font-xs);
+  color: var(--muted);
+}
+
+/* ── 远端设备外壳：手机面板优先 ─────────────────────────────────────────
+   手机是触控面板终端，不是缩小的桌面：隐藏主机菜单/工具、检查器和音轨
+   编排，只保留紧凑状态/走带条与当前面板。平板继续使用模块工作台；主机
+   保持编排和 Inspector。手动「主机编排」切换始终保留。 */
+.menubar.remote-minimal-menubar {
+  height: 42px;
+  padding: 0 var(--s12);
+}
+.menubar.remote-minimal-menubar > .app-name,
+.menubar.remote-minimal-menubar > .menubar-item,
+.menubar.remote-minimal-menubar > .quick-divider,
+.menubar.remote-minimal-menubar > .quick-btn,
+.menubar.remote-minimal-menubar > .quick-sep,
+.menubar.remote-minimal-menubar > .menubar-center {
+  display: none;
+}
+.remote-minimal-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s10);
+  flex: 1;
+  min-width: 0;
+}
+.remote-minimal-settings {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35em;
+  flex: none;
+  min-height: 2rem;
+  padding: 0 0.7em;
+  border: 1px solid var(--line);
+  border-radius: var(--r8);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+.remote-minimal-settings:hover {
+  border-color: var(--accent);
+  background: var(--bg3);
+}
+.remote-minimal-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.remote-control-compact .remote-host {
+  flex: 1;
+}
+.remote-control-compact .remote-host-name {
+  font-size: 0.82rem;
+}
+.remote-control-compact .remote-host-sub {
+  font-size: 0.68rem;
+}
+.remote-control-compact .cb-group.transport button {
+  width: 2.55rem;
+  height: 2.55rem;
+}
+.remote-control-compact .lcd-cell.big .lcd-value {
+  font-size: 1.05rem;
+}
+.remote-control-compact .lcd-cell:not(.big):not(.tempo) {
+  display: none;
+}
+
+.guest-mirror-note {
+  flex: none;
+  padding: 0.35rem 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--muted);
+  text-align: center;
+  font-size: 0.75rem;
+}
+.shell.phone-guest .main-row .dock-panel.inspector,
+.shell.phone-guest .main-row .side-rail-left {
+  display: none;
+}
+.shell.phone-guest.guest-mirror .main-row {
+  pointer-events: none;
+  user-select: none;
+}
+.phone-panel-empty {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem 1.25rem calc(2rem + env(safe-area-inset-bottom));
+  text-align: center;
+  color: var(--muted);
+  background: var(--bg0);
+}
+.phone-panel-empty strong {
+  color: var(--text);
+  font-size: 1.05rem;
+}
+.phone-panel-empty p {
+  max-width: 24rem;
+  margin: 0;
+  line-height: 1.65;
+  font-size: 0.85rem;
+}
+.phone-panel-empty span {
+  max-width: 24rem;
+  font-size: 0.78rem;
+  opacity: 0.85;
+}
+
+/* 手机面板工作台：面板页签移动到底部，并适配底部安全区。 */
+.shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs {
+  order: 2;
+  align-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  justify-content: center;
+  margin-top: 0;
+  padding: 0.35rem 0.6rem calc(0.35rem + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg1);
+}
+.shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .bottom-tab-list {
+  flex: 0 1 auto;
+}
+.shell.phone-guest.remote-module-stage .dock-bottom > .editor-pane {
+  order: 1;
+}
+
+@media (pointer: coarse) {
+  .remote-control-compact .remote-stage-toggle {
+    min-height: 44px;
+    padding: 0.35rem 0.9rem;
+  }
+  .remote-control-compact .cb-group.transport button {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+  .shell.phone-guest .remote-minimal-settings {
+    min-height: 40px;
+  }
+  .shell.remote-module-stage .module-tab-wrap .side-tab.side-bottom {
+    min-height: 44px;
+    height: 44px;
+    padding: 0 0.95rem;
+  }
+  .shell.remote-module-stage .module-tab-grip {
+    width: 44px;
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* 手机紧凑条由两行组成：状态+切换、走带+位置/速度。比单行 flex 换行更稳，
+   不会把主机名和 BPM 挤成省略号。 */
+.control-bar.remote-control-bar.remote-control-compact {
+  flex-direction: column;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  row-gap: 0.3rem;
+  min-height: 0;
+}
+.remote-compact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--s8);
+  min-width: 0;
+}
+.remote-compact-row .remote-status {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  gap: var(--s6);
+}
+.remote-compact-row .remote-stage-toggle {
+  flex: none;
+  margin-left: auto;
+}
+.remote-compact-row .cb-group.transport,
+.remote-compact-row .lcd {
+  order: 0;
+}
+.remote-compact-row .cb-group.transport {
+  flex: none;
+}
+.remote-compact-row .lcd {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 2.55rem;
+  justify-content: flex-end;
+}
+.remote-control-compact .lcd-cell,
+.remote-control-compact .lcd-cell.big,
+.remote-control-compact .lcd-cell.tempo {
+  min-width: 0;
+  padding: 0 0.38em;
+}
+.remote-control-compact .lcd-label {
+  white-space: nowrap;
+}
+
+@media (pointer: coarse) {
+  .control-bar.remote-control-compact .lcd {
+    height: 2.75rem;
+  }
+}
+
+/* 手机收到的模块提示在底部页签之上，避免挡住切换面板的入口。 */
+.shell.phone-guest .module-toast {
+  max-width: calc(100vw - 1.5rem);
+  border-radius: 1rem;
+  padding: 0.55rem 0.7rem 0.55rem 0.9rem;
+  line-height: 1.35;
+}
+.shell.phone-guest.remote-module-stage .module-toast {
+  bottom: calc(6.2rem + env(safe-area-inset-bottom));
+}
+
+/* 手机横屏：可用高度很短，传输条收成一行、面板页签改为左侧竖栏，
+   把高度留给当前面板；竖屏仍保持两行传输条和底部页签。 */
+@media (orientation: landscape) and (max-height: 500px) {
+  .shell.phone-guest .control-bar.remote-control-bar.remote-control-compact {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    column-gap: var(--s8);
+    row-gap: 0.2rem;
+    padding-top: 0.22rem;
+    padding-bottom: 0.22rem;
+  }
+  .shell.phone-guest .remote-compact-row:first-child {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .shell.phone-guest .remote-compact-row-main {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .shell.phone-guest .remote-compact-row .remote-status {
+    flex: 0 1 auto;
+    max-width: 13em;
+  }
+  .shell.phone-guest .remote-compact-row .remote-stage-toggle {
+    margin-left: 0;
+  }
+  .shell.phone-guest .phone-panel-empty {
+    overflow-y: auto;
+    justify-content: flex-start;
+    gap: 0.45rem;
+    padding: 0.9rem 1.25rem calc(0.9rem + env(safe-area-inset-bottom));
+  }
+  .shell.phone-guest .phone-panel-empty p,
+  .shell.phone-guest .phone-panel-empty span {
+    max-width: 34rem;
+  }
+  .shell.phone-guest.remote-module-stage .module-toast {
+    bottom: calc(3.2rem + env(safe-area-inset-bottom));
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs {
+    grid-column: 1;
+    grid-row: 1;
+    flex-direction: column;
+    align-items: stretch;
+    align-self: stretch;
+    justify-content: flex-start;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0.35rem 0.3rem calc(0.35rem + env(safe-area-inset-bottom));
+    border-top: 0;
+    border-right: 1px solid var(--line);
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .bottom-tab-list {
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    gap: 0.3rem;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .module-tab-wrap {
+    width: 100%;
+    justify-content: center;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .side-tab.side-bottom {
+    flex: 1;
+    border-radius: var(--r6) 0 0 var(--r6);
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom .bottom-tabs .module-tab-grip {
+    border-radius: 0 var(--r6) var(--r6) 0;
+  }
+  .shell.phone-guest.remote-module-stage .dock-bottom > .editor-pane {
+    grid-column: 2;
+    grid-row: 1;
+    height: auto;
+    min-height: 0;
+    order: 0;
+  }
+}

@@ -1,7 +1,8 @@
+import { apiUrl } from '../apiBase'
+
 /** 发给后端分析用的采样率：单声道 22.05 kHz，传输量小，模型也够用 */
 export const ANALYSIS_SR = 22050
-
-const BACKEND_DOWN = '连不上分析后端，请确认后端已经启动（见 README）'
+const BACKEND_DOWN = '无法连接分析后端，请确认后端已启动（见 README）'
 
 /** 把片段混成单声道并重采样 */
 export async function toMono(buffer: AudioBuffer, sampleRate = ANALYSIS_SR): Promise<Float32Array> {
@@ -15,11 +16,19 @@ export async function toMono(buffer: AudioBuffer, sampleRate = ANALYSIS_SR): Pro
 }
 
 /** 把片段发给后端的某个分析接口（例如 /api/analyze/beats），返回 JSON */
-export async function analyzeOnBackend<T>(path: string, buffer: AudioBuffer, signal?: AbortSignal, sampleRate = ANALYSIS_SR): Promise<T> {
+export async function analyzeOnBackend<T>(
+  path: string,
+  buffer: AudioBuffer,
+  signal?: AbortSignal,
+  sampleRate = ANALYSIS_SR,
+  /** 额外的查询参数，例如音高识别要指定 model=tiny|full */
+  params?: Record<string, string>,
+): Promise<T> {
   const mono = await toMono(buffer, sampleRate)
+  const query = new URLSearchParams({ sr: String(sampleRate), ...params })
   let res: Response
   try {
-    res = await fetch(`${path}?sr=${sampleRate}`, {
+    res = await fetch(apiUrl(`${path}?${query}`), {
       method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' },
       body: mono as Float32Array<ArrayBuffer>,

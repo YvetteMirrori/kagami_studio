@@ -1,0 +1,241 @@
+/* 菜单栏：App 图标、性能基准弹窗、工程名、快速功能区与分隔线。 */
+/* ============================== 菜单栏 ============================== */
+.menubar {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  /* 原来是 24px；翻倍后两行应用名和菜单项都有足够空间，平板触控也更好点 */
+  height: 48px;
+  padding: 0 var(--s12);
+  background: var(--bg1);
+  border-bottom: 1px solid var(--line);
+  flex: none;
+}
+
+/* 左上角现在是 App 图标（原来是竖排两行 «Kagami / Studio»），
+   点击仍然打开「文件」菜单 */
+.app-name {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--ctl-h) + 0.15em);
+  width: calc(var(--ctl-h) + 0.7em);
+  padding: 0;
+  margin-right: var(--s10);
+  border: none;
+  border-radius: var(--r8);
+  background: transparent;
+  cursor: pointer;
+  flex: none;
+}
+
+.app-name.open {
+  background: var(--bg3);
+}
+
+@media (hover: hover) {
+
+
+.app-name:hover {
+  background: var(--bg3);
+}
+}
+
+
+.app-logo {
+  width: calc(var(--ctl-h) - 0.35em);
+  height: calc(var(--ctl-h) - 0.35em);
+  display: block;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+.app-name-line {
+  background: linear-gradient(90deg, #b9a1ff, #ff8fc0 60%, #6fe3d8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.menubar-item {
+  border: none;
+  background: transparent;
+  height: 40px;
+  padding: 0 var(--s16);
+  font-size: 0.867rem;
+  border-radius: var(--r6);
+}
+
+.menubar-item.open {
+  background: var(--bg3);
+}
+
+@media (hover: hover) {
+
+
+.menubar-item:hover {
+  background: var(--bg3);
+}
+}
+
+
+/* ---- 性能基准：居中弹窗 + 半透明遮罩 ---- */
+.bench-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.5em;
+  /* 半透明遮罩：后面还能看见编辑器，比整页盖住更像「弹窗」 */
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.bench-panel {
+  width: min(60rem, 100%);
+  height: min(44rem, 100%);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r12);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.45);
+  overflow: hidden;
+}
+
+.bench-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.7em 1em;
+  border-bottom: 1px solid var(--line);
+  font-size: 1rem;
+  font-weight: 600;
+  flex: 0 0 auto;
+}
+
+.bench-x {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.4rem;
+  line-height: 1;
+  width: 2.2em;
+  height: 2.2em;
+  padding: 0;
+  border-radius: var(--r8);
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.bench-x:hover {
+  background: var(--bg3);
+}
+}
+
+
+.bench-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  border: none;
+  background: transparent;
+}
+
+/* 快速功能区右边剩余的这一段，工程名在里面居中 */
+.menubar-center {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.menubar-title {
+  color: var(--muted);
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 0 var(--s12);
+}
+
+/* ---- 基准菜单 | 快速功能区 的分隔线 ---- */
+.quick-divider {
+  width: 2px;
+  height: 28px;
+  margin: 0 var(--s10);
+  background: var(--dim);
+  border-radius: 1px;
+  flex: none;
+}
+
+.quick-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 var(--s4);
+  background: var(--line);
+  opacity: 0.6;
+  flex: none;
+}
+
+.quick-btn {
+  border: none;
+  background: transparent;
+  color: var(--fg);
+  height: 40px;
+  padding: 0 var(--s12);
+  font-size: 0.867rem;
+  border-radius: var(--r6);
+  flex: none;
+  cursor: pointer;
+}
+@media (hover: hover) {
+
+
+.quick-btn:hover:not(:disabled) {
+  background: var(--bg3);
+}
+}
+
+
+.quick-btn:active:not(:disabled) {
+  background: var(--bg4, var(--bg3));
+}
+
+.quick-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/*
+ * 模式类按钮（选择 / 框选这类一次只能选一个的工具）激活时的样子。
+ * 普通动作按钮（剪切 / 撤销）不会有这个状态 —— 它们点一下就执行完，不表示「当前模式」。
+ * 用整块强调色填充而不是只改文字色：选项栏里一眼就能看出现在在哪个模式。
+ */
+.quick-btn.on {
+  background: var(--accent);
+  color: #fff;
+}
+@media (hover: hover) {
+  .quick-btn.on:hover:not(:disabled) {
+    background: var(--accent);
+    filter: brightness(1.08);
+  }
+}
+
+/* 图标按钮：里面放的是 SVG，按钮自己居中，图标 24px */
+.quick-btn.icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 var(--s12);
+}
+
+.quick-btn.icon svg {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+

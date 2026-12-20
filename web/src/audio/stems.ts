@@ -1,5 +1,7 @@
 import * as Tone from 'tone'
 
+import { apiUrl } from '../apiBase'
+
 /** Demucs 分出来的轨，按显示顺序；吉他和钢琴只有六轨模型才有 */
 export const STEM_IDS = ['vocals', 'drums', 'bass', 'guitar', 'piano', 'other'] as const
 export type StemId = (typeof STEM_IDS)[number]
@@ -40,7 +42,7 @@ interface JobStatus {
 /** Demucs 模型的采样率 */
 const SEPARATION_SR = 44100
 const POLL_MS = 500
-const BACKEND_DOWN = '连不上分析后端，请确认后端已经启动（见 README）'
+const BACKEND_DOWN = '无法连接分析后端，请确认后端已启动（见 README）'
 
 /** 片段 → 44.1 kHz 立体声，按声道依次排列（先左声道全部，再右声道全部） */
 async function toStereoPlanar(buffer: AudioBuffer): Promise<Float32Array> {
@@ -101,7 +103,7 @@ export async function separateStems(
   onProgress('uploading', 0)
   const pcm = await toStereoPlanar(buffer)
   signal.throwIfAborted()
-  let job = await request<JobStatus>(`/api/separate?model=${model}&channels=2`, {
+  let job = await request<JobStatus>(apiUrl(`/api/separate?model=${model}&channels=2`), {
     method: 'POST',
     headers: { 'Content-Type': 'application/octet-stream' },
     body: pcm as Float32Array<ArrayBuffer>,
@@ -113,13 +115,13 @@ export async function separateStems(
       if (job.state === 'cancelled') throw new DOMException('cancelled', 'AbortError')
       onProgress(job.state, job.progress)
       await sleep(POLL_MS, signal)
-      job = await request<JobStatus>(`/api/separate/${job.id}`, { signal })
+      job = await request<JobStatus>(apiUrl(`/api/separate/${job.id}`), { signal })
     }
     onProgress('downloading', 1)
     const ctx = Tone.getContext().rawContext
     const stems = await Promise.all(
       STEM_IDS.filter((id) => job.stems.includes(id)).map(async (id) => {
-        const res = await fetch(`/api/separate/${job.id}/${id}`, { signal })
+        const res = await fetch(apiUrl(`/api/separate/${job.id}/${id}`), { signal })
         if (!res.ok) throw new Error(`下载「${STEM_LABELS[id]}」失败（HTTP ${res.status}）`)
         // 用播放端同一个 AudioContext 解码，采样率和播放端一致
         return { id, buffer: await ctx.decodeAudioData(await res.arrayBuffer()) }
@@ -128,7 +130,7 @@ export async function separateStems(
     return stems
   } finally {
     // 取消时通知后端停下；完成后结果已经在前端了，让后端释放内存
-    void fetch(`/api/separate/${job.id}`, { method: 'DELETE' }).catch(() => {})
+    void fetch(apiUrl(`/api/separate/${job.id}`), { method: 'DELETE' }).catch(() => {})
   }
 }
 

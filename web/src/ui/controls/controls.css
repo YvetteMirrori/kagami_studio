@@ -1,0 +1,186 @@
+/**
+ * 控件的公共样式。
+ *
+ * 这里只放「原来没有、新控件需要」的少量补充；按钮、开关、滑块的主体外观
+ * 仍然复用 `.quick-cfg-btn` / `.mem-toggle` / `.mem-field`，保证迁移时视觉零变化。
+ *
+ * 尺寸一律走 token（见 tokens.css），这样「紧凑 / 宽松」这类个性化只要改 token。
+ */
+
+.ctl-sm {
+  height: 28px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+}
+
+.ctl-block {
+  width: 100%;
+}
+
+/* 按钮变体：default / primary 已有，这里补 ghost 和 danger */
+.quick-cfg-btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-dim);
+}
+
+.quick-cfg-btn.ghost:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.quick-cfg-btn.danger {
+  border-color: var(--danger-line, rgba(255, 107, 107, 0.4));
+  color: var(--danger, #ff6b6b);
+}
+
+.quick-cfg-btn.danger:hover {
+  background: var(--danger-soft, rgba(255, 107, 107, 0.12));
+}
+
+.quick-cfg-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- Section：标题 + 右侧操作 ---- */
+
+.ctl-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ctl-section-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ---- Row：标签 + 控件 ---- */
+
+.ctl-row-center {
+  align-items: center;
+}
+
+.ctl-row-start {
+  align-items: flex-start;
+}
+
+.ctl-row-label {
+  flex: none;
+  min-width: var(--row-label-w);
+  color: var(--text-dim);
+  font-size: var(--font-sm);
+}
+
+.ctl-row-body {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* ---- Field：标签在上、控件在下 ---- */
+
+.ctl-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ctl-disabled {
+  opacity: 0.5;
+}
+
+.ctl-field-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ctl-field-label {
+  font-size: var(--font-sm);
+  color: var(--text-dim);
+}
+
+.ctl-field-extra {
+  font-family: var(--font-mono);
+  font-size: var(--font-sm);
+  color: var(--text);
+}
+
+/* ---- 说明文字 ---- */
+
+.ctl-hint {
+  margin: var(--space-1) 0 0;
+  font-size: var(--font-xs);
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.ctl-hint-inline {
+  margin-left: var(--space-2);
+  font-size: var(--font-xs);
+  color: var(--text-dim);
+}
+
+.mem-toggle.off,
+.mem-field.off {
+  opacity: 0.5;
+}
+
+/* ---- 面板标题右侧的操作区 ---- */
+
+.ed-head-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* ---- Collapse：可折叠的附加设置（和 .quick-sec 同一种交互）---- */
+
+.ctl-collapse {
+  margin-top: var(--s6);
+  border-top: 1px solid var(--line);
+}
+
+.ctl-collapse-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  width: 100%;
+  height: auto;
+  padding: var(--s4) 0;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.ctl-collapse-head:hover:not(:disabled),
+.ctl-collapse.open .ctl-collapse-head {
+  background: none;
+  color: var(--text);
+}
+
+.ctl-collapse-caret {
+  flex: none;
+  width: 0.9em;
+  font-size: 0.733rem;
+  color: var(--muted);
+}
+
+.ctl-collapse-title {
+  flex: 1 1 auto;
+}
+
+.ctl-collapse-body {
+  padding-bottom: var(--s4);
+}
