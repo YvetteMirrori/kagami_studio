@@ -113,15 +113,15 @@ async def decode(request: Request, name: str = Query("input.bin")) -> Response:
     请求体就是文件原始字节；name 只用来给 ffmpeg 一个扩展名提示（它对有些容器
     靠扩展名判断格式）。
     """
-    exe = ffmpeg_path()
-    if not exe:
-        raise HTTPException(503, "没找到 ffmpeg，无法解码这个格式；装个 ffmpeg 或先转成 WAV/FLAC")
-
     body = await request.body()
     if not body:
         raise HTTPException(400, "请求体为空")
     if len(body) > MAX_BYTES:
         raise HTTPException(413, f"文件太大，最多 {MAX_BYTES // (1024 * 1024)} MB")
+
+    exe = ffmpeg_path()
+    if not exe:
+        raise HTTPException(503, "没找到 ffmpeg，无法解码这个格式；装个 ffmpeg 或先转成 WAV/FLAC")
 
     # 保留扩展名（ffmpeg 依赖它判断容器），文件名本身用临时名避免注入
     suffix = Path(name).suffix[:12] or ".bin"
